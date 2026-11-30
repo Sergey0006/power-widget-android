@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -22,6 +23,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSensor: TextView
     private lateinit var tvTodaySchedule: TextView
     private lateinit var tvVersion: TextView
+    private lateinit var tvWidgetTransparency: TextView
+    private lateinit var seekWidgetTransparency: SeekBar
 
     private lateinit var btnQ12: Button
     private lateinit var btnQ21: Button
@@ -52,6 +55,8 @@ class MainActivity : AppCompatActivity() {
         tvSensor = findViewById(R.id.tv_sensor)
         tvTodaySchedule = findViewById(R.id.tv_today_schedule)
         tvVersion = findViewById(R.id.tv_version)
+        tvWidgetTransparency = findViewById(R.id.tv_widget_transparency)
+        seekWidgetTransparency = findViewById(R.id.seek_widget_transparency)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
         btnQ21 = findViewById(R.id.btn_q_2_1)
@@ -67,6 +72,27 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         currentQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
         updateQueueButtonsUi()
+
+        val transparency = getSharedPreferences(
+            PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE
+        ).getInt(
+            PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY,
+            PowerWidgetProvider.DEFAULT_WIDGET_TRANSPARENCY
+        ).coerceIn(0, 100)
+
+        seekWidgetTransparency.progress = transparency
+        updateTransparencyLabel(transparency)
+    }
+
+    private fun updateTransparencyLabel(value: Int) {
+        tvWidgetTransparency.text = "Прозрачность фона виджета: $value%"
+    }
+
+    private fun refreshWidgets() {
+        val intent = Intent(this, PowerWidgetProvider::class.java).apply {
+            action = PowerWidgetProvider.ACTION_REFRESH
+        }
+        sendBroadcast(intent)
     }
 
     private fun selectQueue(q: String) {
@@ -106,6 +132,23 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.setOnClickListener {
             AppUpdater.checkForUpdate(this, showToastIfLatest = true)
         }
+
+        seekWidgetTransparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                updateTransparencyLabel(progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                val value = seekBar?.progress ?: return
+                getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, value)
+                    .apply()
+                refreshWidgets()
+            }
+        })
     }
 
     private fun loadStatusData() {

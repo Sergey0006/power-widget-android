@@ -23,6 +23,8 @@ class PowerWidgetProvider : AppWidgetProvider() {
         private const val BASE_API_URL = "https://pm-schedule-bot.onrender.com/api/status?queue="
         const val PREFS_NAME = "power_widget_prefs"
         const val KEY_QUEUE = "selected_queue"
+        const val KEY_WIDGET_TRANSPARENCY = "widget_transparency"
+        const val DEFAULT_WIDGET_TRANSPARENCY = 0
         const val DEFAULT_QUEUE = "2.1"
     }
 
@@ -49,6 +51,10 @@ class PowerWidgetProvider : AppWidgetProvider() {
         val queue = prefs.getString(KEY_QUEUE, DEFAULT_QUEUE) ?: DEFAULT_QUEUE
 
         val views = RemoteViews(context.packageName, R.layout.widget_power)
+        val transparency = prefs.getInt(KEY_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)
+            .coerceIn(0, 100)
+        val alphaInt = (255 * (100 - transparency)) / 100
+        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
 
         // Клик по телу виджета открывает главное приложение
         val openAppIntent = Intent(context, MainActivity::class.java)
@@ -100,10 +106,10 @@ class PowerWidgetProvider : AppWidgetProvider() {
 
                         if (isPower) {
                             views.setTextViewText(R.id.widget_status_text, "🟢 СВЕТ ЕСТЬ")
-                            views.setInt(R.id.widget_badge_layout, "setBackgroundResource", R.drawable.bg_badge_on)
+                            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_on)
                         } else {
                             views.setTextViewText(R.id.widget_status_text, "🔴 СВЕТА НЕТ")
-                            views.setInt(R.id.widget_badge_layout, "setBackgroundResource", R.drawable.bg_badge_off)
+                            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
                         }
 
                         views.setTextViewText(R.id.widget_next_event, nextEvent)

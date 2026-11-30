@@ -109,6 +109,24 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- Прозрачность фона виджета -->
+        <TextView
+            android:id="@+id/tv_widget_transparency"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Прозрачность фона виджета: 0%"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/seek_widget_transparency"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="Прозрачность фона виджета"
+            android:max="100"
+            android:progress="0" />
+
         <!-- Кнопки действий -->
         <Button
             android:id="@+id/btn_refresh"

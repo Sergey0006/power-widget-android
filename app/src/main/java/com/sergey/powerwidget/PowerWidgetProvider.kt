@@ -70,9 +70,12 @@ class PowerWidgetProvider : AppWidgetProvider() {
         val queue = prefs.getString("${KEY_QUEUE}_$appWidgetId",
             prefs.getString(KEY_QUEUE, DEFAULT_QUEUE) ?: DEFAULT_QUEUE) ?: DEFAULT_QUEUE
 
-        val showSensor = prefs.getBoolean("widget_show_sensor_$appWidgetId", true)
-        val showTimer = prefs.getBoolean("widget_show_timer_$appWidgetId", true)
-        val showTimeline = prefs.getBoolean("widget_show_timeline_$appWidgetId", true)
+        val showSensor = prefs.getBoolean("widget_show_sensor_$appWidgetId",
+            prefs.getBoolean("widget_show_sensor_global", true))
+        val showTimer = prefs.getBoolean("widget_show_timer_$appWidgetId",
+            prefs.getBoolean("widget_show_timer_global", true))
+        val showTimeline = prefs.getBoolean("widget_show_timeline_$appWidgetId",
+            prefs.getBoolean("widget_show_timeline_global", true))
 
         val transparency = prefs.getInt("widget_transparency_$appWidgetId",
             prefs.getInt(KEY_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)).coerceIn(0, 100)
@@ -148,7 +151,8 @@ class PowerWidgetProvider : AppWidgetProvider() {
                         val nextEvent = activeQ.optString("next_event_text", "")
                         val sensorObj = activeQ.optJSONObject("sensor")
                         val updatedTime = json.optString("now", "")
-                        val todaySchedule: JSONArray? = activeQ.optJSONArray("today_schedule")
+                        val todaySchedule: JSONArray? = activeQ.optJSONArray("schedule_today")
+                            ?: activeQ.optJSONArray("today_schedule")
 
                         views.setTextViewText(R.id.widget_queue_title, "⚡️ Очередь $queue")
                         if (layoutId != R.layout.widget_power_small) {
@@ -178,13 +182,17 @@ class PowerWidgetProvider : AppWidgetProvider() {
                             views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
                         }
 
-                        if (layoutId == R.layout.widget_power_large) {
+                        if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
                             if (showTimeline && todaySchedule != null && todaySchedule.length() > 0) {
                                 val list = mutableListOf<String>()
                                 for (i in 0 until todaySchedule.length()) {
                                     list.add(todaySchedule.getString(i))
                                 }
-                                val timelineStr = "• " + list.joinToString("\n• ")
+                                val timelineStr = if (layoutId == R.layout.widget_power_large) {
+                                    "• " + list.joinToString("\n• ")
+                                } else {
+                                    "📅 " + list.joinToString(", ")
+                                }
                                 views.setTextViewText(R.id.widget_timeline_text, timelineStr)
                                 views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
                             } else {

@@ -10,22 +10,45 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <!-- Верхняя строка: Заголовок и кнопка Настройки -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="⚡️ Монитор Света (ЦЕК)"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Загрузка данных..."
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⚡️ Монитор Света (ЦЕК)"
+                    android:textColor="@color/text_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_date"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Загрузка данных..."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_open_settings"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="⚙️ Настройки"
+                android:textColor="@color/text_primary" />
+        </LinearLayout>
 
         <!-- Выбор очереди -->
         <LinearLayout
@@ -109,24 +132,6 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Прозрачность фона виджета -->
-        <TextView
-            android:id="@+id/tv_widget_transparency"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="Прозрачность фона виджета: 0%"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
-
-        <SeekBar
-            android:id="@+id/seek_widget_transparency"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:contentDescription="Прозрачность фона виджета"
-            android:max="100"
-            android:progress="0" />
-
         <!-- Кнопки действий -->
         <Button
             android:id="@+id/btn_refresh"
@@ -135,22 +140,13 @@
             android:layout_marginTop="16dp"
             android:text="🔄 Обновить статус" />
 
-        <Button
-            android:id="@+id/btn_check_update"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="🚀 Проверить обновления приложения"
-            android:textColor="@color/accent_blue" />
-
         <TextView
             android:id="@+id/tv_version"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="Версия: 1.0.0"
+            android:text="Версия: 1.0.4"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 

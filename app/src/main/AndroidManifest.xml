@@ -32,6 +32,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Активность настроек приложения -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
         <!-- Виджет рабочего стола -->
         <receiver
             android:name=".PowerWidgetProvider"

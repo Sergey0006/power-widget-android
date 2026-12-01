@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Dark Theme Colors -->
+    <color name="widget_bg">#121418</color>
+    <color name="widget_card_bg">#1E222B</color>
+    <color name="widget_stroke">#2C3240</color>
+
+    <color name="text_primary">#F3F4F6</color>
+    <color name="text_secondary">#9CA3AF</color>
+
+    <color name="badge_on_bg">#0E2F1F</color>
+    <color name="badge_on_stroke">#059669</color>
+    <color name="badge_on_text">#34D399</color>
+    <color name="green_light">#2ECC71</color>
+
+    <color name="badge_off_bg">#331418</color>
+    <color name="badge_off_stroke">#DC2626</color>
+    <color name="badge_off_text">#F87171</color>
+    <color name="red_light">#E74C3C</color>
+
+    <color name="accent_blue">#3B82F6</color>
+    <color name="timeline_power_on">#10B981</color>
+    <color name="timeline_power_off">#F43F5E</color>
+    <color name="timeline_bg">#374151</color>
+</resources>

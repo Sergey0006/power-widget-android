@@ -2,11 +2,27 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="widget_bg">#181A20</color>
-    <color name="widget_card_bg">#232732</color>
-    <color name="text_primary">#F0F4F8</color>
-    <color name="text_secondary">#9DA7B3</color>
-    <color name="green_light">#2ECC71</color>
-    <color name="red_light">#E74C3C</color>
-    <color name="accent_blue">#3498DB</color>
+
+    <!-- Light Theme Colors -->
+    <color name="widget_bg">#F8FAFC</color>
+    <color name="widget_card_bg">#FFFFFF</color>
+    <color name="widget_stroke">#E2E8F0</color>
+
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+
+    <color name="badge_on_bg">#E6F4EA</color>
+    <color name="badge_on_stroke">#A8DADC</color>
+    <color name="badge_on_text">#137333</color>
+    <color name="green_light">#16A34A</color>
+
+    <color name="badge_off_bg">#FCE8E6</color>
+    <color name="badge_off_stroke">#F5C6CB</color>
+    <color name="badge_off_text">#C5221F</color>
+    <color name="red_light">#DC2626</color>
+
+    <color name="accent_blue">#2563EB</color>
+    <color name="timeline_power_on">#22C55E</color>
+    <color name="timeline_power_off">#EF4444</color>
+    <color name="timeline_bg">#E2E8F0</color>
 </resources>

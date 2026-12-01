@@ -1,0 +1,67 @@
+name: Build and Release PowerWidget APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Extract version
+        id: version
+        run: |
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          echo "tag=v$VER" >> $GITHUB_OUTPUT
+          echo "name=PowerWidget v$VER" >> $GITHUB_OUTPUT
+
+      - name: Build APK with Gradle
+        run: gradle assembleRelease --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p release-output
+          cp app/build/outputs/apk/release/app-release.apk release-output/PowerWidget.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PowerWidget-APK
+          path: release-output/PowerWidget.apk
+
+      - name: Create or Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.name }}
+          body: |
+            🚀 Обновление виджета отключений света для Android!
+
+            ### Что нового в v1.0.5:
+            - 🎨 Настройка прозрачности фона виджета с предпросмотром
+            - 📐 Адаптивные размеры виджета (компактный, стандартный и большой)
+            - 📅 Исправлено отображение графика отключений прямо на виджете
+            - ⚙️ Настройки по клику на заголовок очереди
+          files: release-output/PowerWidget.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

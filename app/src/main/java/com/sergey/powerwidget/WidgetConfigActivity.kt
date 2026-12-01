@@ -112,7 +112,12 @@ class WidgetConfigActivity : AppCompatActivity() {
         prefs.apply()
 
         val appWidgetManager = AppWidgetManager.getInstance(this)
-        PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+        val providerClass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className
+        if (providerClass == ColorPowerWidgetProvider::class.java.name) {
+            ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+        } else {
+            PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+        }
 
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(Activity.RESULT_OK, resultValue)

@@ -37,7 +37,7 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
-        <!-- Виджет рабочего стола -->
+        <!-- Виджет рабочего стола (классический) -->
         <receiver
             android:name=".PowerWidgetProvider"
             android:exported="true">
@@ -48,6 +48,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/power_widget_info" />
+        </receiver>
+
+        <!-- Цветной виджет рабочего стола (карточка) -->
+        <receiver
+            android:name=".ColorPowerWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_color_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sergey.powerwidget.ACTION_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/power_widget_color_info" />
         </receiver>
 
         <!-- Провайдер для установки обновлений APK -->

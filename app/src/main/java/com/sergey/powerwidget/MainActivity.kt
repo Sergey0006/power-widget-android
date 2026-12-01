@@ -135,10 +135,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWidgets() {
-        val intent = Intent(this, PowerWidgetProvider::class.java).apply {
-            action = PowerWidgetProvider.ACTION_REFRESH
+        listOf(PowerWidgetProvider::class.java, ColorPowerWidgetProvider::class.java).forEach { cls ->
+            val intent = Intent(this, cls).apply {
+                action = PowerWidgetProvider.ACTION_REFRESH
+            }
+            sendBroadcast(intent)
         }
-        sendBroadcast(intent)
     }
 
     private fun showLoadingState() {

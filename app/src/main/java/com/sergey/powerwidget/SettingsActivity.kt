@@ -151,11 +151,13 @@ class SettingsActivity : AppCompatActivity() {
         prefs.putInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, seekTransparency.progress)
         prefs.apply()
 
-        // Обновляем виджеты
-        val intent = Intent(this, PowerWidgetProvider::class.java).apply {
-            action = PowerWidgetProvider.ACTION_REFRESH
+        // Обновляем оба типа виджетов
+        listOf(PowerWidgetProvider::class.java, ColorPowerWidgetProvider::class.java).forEach { cls ->
+            val intent = Intent(this, cls).apply {
+                action = PowerWidgetProvider.ACTION_REFRESH
+            }
+            sendBroadcast(intent)
         }
-        sendBroadcast(intent)
 
         Toast.makeText(this, "Настройки сохранены!", Toast.LENGTH_SHORT).show()
         finish()

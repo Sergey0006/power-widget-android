@@ -1,21 +1,47 @@
 package com.sergey.powerwidget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
 
-    private var selectedQueue = "2.1"
+    private enum class Section { MENU, WIDGETS, SOURCES, GITHUB, CONTACT }
 
+    private var currentSection = Section.MENU
+    private var selectedQueue = "2.1"
+    private var initialQueue = "2.1"
+
+    private lateinit var settingsScroll: ScrollView
     private lateinit var btnBack: Button
+    private lateinit var headerTitle: TextView
+
+    // Контейнеры разделов
+    private lateinit var menuHub: View
+    private lateinit var sectionWidgets: View
+    private lateinit var sectionSources: View
+    private lateinit var sectionGithub: View
+    private lateinit var sectionContact: View
+
+    // Пункты меню
+    private lateinit var menuItemWidgets: View
+    private lateinit var menuItemSources: View
+    private lateinit var menuItemGithub: View
+    private lateinit var menuItemContact: View
+
+    // Настройка виджетов
     private lateinit var btnQ12: Button
     private lateinit var btnQ21: Button
     private lateinit var btnQ41: Button
@@ -28,13 +54,24 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnCheckUpdate: Button
     private lateinit var tvVersion: TextView
 
-    // Preview views
+    // Предпросмотр виджета
     private lateinit var previewWidgetBg: View
     private lateinit var previewQueueTitle: TextView
     private lateinit var previewStatusText: TextView
     private lateinit var previewNextEvent: TextView
     private lateinit var previewSensorLine: TextView
     private lateinit var previewBadgeLayout: View
+
+    // Источники, GitHub и связь
+    private lateinit var btnSourceCekSite: Button
+    private lateinit var btnSourceCekTg: Button
+    private lateinit var btnSourceSvitlobotSite: Button
+    private lateinit var btnSourceSvitlobotMap: Button
+    private lateinit var btnGithubRepo: Button
+    private lateinit var btnGithubReleases: Button
+    private lateinit var btnGithubCheckUpdate: Button
+    private lateinit var btnContactIssues: Button
+    private lateinit var btnContactEmail: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,10 +81,35 @@ class SettingsActivity : AppCompatActivity() {
         loadSavedConfig()
         setupListeners()
         updatePreview()
+        openSection(Section.MENU)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentSection != Section.MENU) {
+                    openSection(Section.MENU)
+                } else {
+                    finish()
+                }
+            }
+        })
     }
 
     private fun initViews() {
+        settingsScroll = findViewById(R.id.settings_scroll)
         btnBack = findViewById(R.id.settings_btn_back)
+        headerTitle = findViewById(R.id.settings_header_title)
+
+        menuHub = findViewById(R.id.settings_menu_hub)
+        sectionWidgets = findViewById(R.id.section_widgets)
+        sectionSources = findViewById(R.id.section_sources)
+        sectionGithub = findViewById(R.id.section_github)
+        sectionContact = findViewById(R.id.section_contact)
+
+        menuItemWidgets = findViewById(R.id.menu_item_widgets)
+        menuItemSources = findViewById(R.id.menu_item_sources)
+        menuItemGithub = findViewById(R.id.menu_item_github)
+        menuItemContact = findViewById(R.id.menu_item_contact)
+
         btnQ12 = findViewById(R.id.settings_btn_q12)
         btnQ21 = findViewById(R.id.settings_btn_q21)
         btnQ41 = findViewById(R.id.settings_btn_q41)
@@ -67,13 +129,43 @@ class SettingsActivity : AppCompatActivity() {
         previewSensorLine = findViewById(R.id.preview_sensor_line)
         previewBadgeLayout = findViewById(R.id.preview_badge_layout)
 
+        btnSourceCekSite = findViewById(R.id.btn_source_cek_site)
+        btnSourceCekTg = findViewById(R.id.btn_source_cek_tg)
+        btnSourceSvitlobotSite = findViewById(R.id.btn_source_svitlobot_site)
+        btnSourceSvitlobotMap = findViewById(R.id.btn_source_svitlobot_map)
+        btnGithubRepo = findViewById(R.id.btn_github_repo)
+        btnGithubReleases = findViewById(R.id.btn_github_releases)
+        btnGithubCheckUpdate = findViewById(R.id.btn_github_check_update)
+        btnContactIssues = findViewById(R.id.btn_contact_issues)
+        btnContactEmail = findViewById(R.id.btn_contact_email)
+
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName
         tvVersion.text = "Версия: $versionName"
+    }
+
+    /** Переключает отображаемый раздел настроек и обновляет заголовок. */
+    private fun openSection(section: Section) {
+        currentSection = section
+        menuHub.visibility = if (section == Section.MENU) View.VISIBLE else View.GONE
+        sectionWidgets.visibility = if (section == Section.WIDGETS) View.VISIBLE else View.GONE
+        sectionSources.visibility = if (section == Section.SOURCES) View.VISIBLE else View.GONE
+        sectionGithub.visibility = if (section == Section.GITHUB) View.VISIBLE else View.GONE
+        sectionContact.visibility = if (section == Section.CONTACT) View.VISIBLE else View.GONE
+
+        headerTitle.text = when (section) {
+            Section.MENU -> "⚙️ Настройки"
+            Section.WIDGETS -> "🧩 Настройка виджетов"
+            Section.SOURCES -> "📡 Источники данных"
+            Section.GITHUB -> "💻 Проект на GitHub"
+            Section.CONTACT -> "✉️ Связь"
+        }
+        settingsScroll.scrollTo(0, 0)
     }
 
     private fun loadSavedConfig() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         selectedQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        initialQueue = selectedQueue
         updateQueueButtonsUi()
 
         switchSensor.isChecked = prefs.getBoolean("widget_show_sensor_global", true)
@@ -104,7 +196,18 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        btnBack.setOnClickListener { finish() }
+        btnBack.setOnClickListener {
+            if (currentSection != Section.MENU) {
+                openSection(Section.MENU)
+            } else {
+                finish()
+            }
+        }
+
+        menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
+        menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
+        menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
+        menuItemContact.setOnClickListener { openSection(Section.CONTACT) }
 
         btnQ12.setOnClickListener { selectQueue("1.2") }
         btnQ21.setOnClickListener { selectQueue("2.1") }
@@ -121,12 +224,38 @@ class SettingsActivity : AppCompatActivity() {
         switchSensor.setOnCheckedChangeListener { _, _ -> updatePreview() }
         switchTimer.setOnCheckedChangeListener { _, _ -> updatePreview() }
 
-        btnSave.setOnClickListener {
-            saveConfig()
-        }
+        btnSave.setOnClickListener { saveConfig() }
+        btnCheckUpdate.setOnClickListener { AppUpdater.checkForUpdate(this, showToastIfLatest = true) }
 
-        btnCheckUpdate.setOnClickListener {
-            AppUpdater.checkForUpdate(this, showToastIfLatest = true)
+        btnSourceCekSite.setOnClickListener { openUrl("https://cek.dp.ua") }
+        btnSourceCekTg.setOnClickListener { openUrl("https://t.me/cek_info") }
+        btnSourceSvitlobotSite.setOnClickListener { openUrl("https://svitlobot.in.ua") }
+        btnSourceSvitlobotMap.setOnClickListener { openUrl("https://svitlobot.in.ua/map") }
+
+        btnGithubRepo.setOnClickListener { openUrl("https://github.com/Sergey0006/power-widget-android") }
+        btnGithubReleases.setOnClickListener { openUrl("https://github.com/Sergey0006/power-widget-android/releases") }
+        btnGithubCheckUpdate.setOnClickListener { AppUpdater.checkForUpdate(this, showToastIfLatest = true) }
+
+        btnContactIssues.setOnClickListener { openUrl("https://github.com/Sergey0006/power-widget-android/issues") }
+        btnContactEmail.setOnClickListener { sendEmail() }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun sendEmail() {
+        try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CONTACT_EMAIL")).apply {
+                putExtra(Intent.EXTRA_SUBJECT, "Монитор Света — Обратная связь")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Почтовое приложение не найдено ($CONTACT_EMAIL)", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -143,23 +272,40 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveConfig() {
+        val appWidgetManager = AppWidgetManager.getInstance(this)
+        val classicIds = appWidgetManager.getAppWidgetIds(ComponentName(this, PowerWidgetProvider::class.java))
+        val colorIds = appWidgetManager.getAppWidgetIds(ComponentName(this, ColorPowerWidgetProvider::class.java))
+
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE).edit()
         prefs.putString(PowerWidgetProvider.KEY_QUEUE, selectedQueue)
         prefs.putBoolean("widget_show_sensor_global", switchSensor.isChecked)
         prefs.putBoolean("widget_show_timer_global", switchTimer.isChecked)
         prefs.putBoolean("widget_show_timeline_global", switchTimeline.isChecked)
         prefs.putInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, seekTransparency.progress)
-        prefs.apply()
 
-        // Обновляем оба типа виджетов
-        listOf(PowerWidgetProvider::class.java, ColorPowerWidgetProvider::class.java).forEach { cls ->
-            val intent = Intent(this, cls).apply {
-                action = PowerWidgetProvider.ACTION_REFRESH
+        // Применяем настройки и к уже размещённым виджетам, чтобы не перекрывались старыми индивидуальными ключами
+        val queueChanged = selectedQueue != initialQueue
+        (classicIds.toList() + colorIds.toList()).forEach { id ->
+            prefs.putBoolean("widget_show_sensor_$id", switchSensor.isChecked)
+            prefs.putBoolean("widget_show_timer_$id", switchTimer.isChecked)
+            prefs.putBoolean("widget_show_timeline_$id", switchTimeline.isChecked)
+            prefs.putInt("widget_transparency_$id", seekTransparency.progress)
+            if (queueChanged) {
+                prefs.putString("${PowerWidgetProvider.KEY_QUEUE}_$id", selectedQueue)
             }
-            sendBroadcast(intent)
         }
+        prefs.apply()
+        initialQueue = selectedQueue
+
+        // Сразу перерисовываем все активные виджеты обоих типов
+        classicIds.forEach { PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
+        colorIds.forEach { ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
 
         Toast.makeText(this, "Настройки сохранены!", Toast.LENGTH_SHORT).show()
-        finish()
+        openSection(Section.MENU)
+    }
+
+    companion object {
+        private const val CONTACT_EMAIL = "sergejgardubej49@gmail.com"
     }
 }

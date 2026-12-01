@@ -8,5 +8,5 @@
     <string name="queue_default">Очередь 2.1</string>
     <string name="refresh">Обновить</string>
     <string name="check_updates">Проверить обновления</string>
-    <string name="disclaimer">Неофициальное приложение. Данные получены из открытых публичных источников.</string>
+    <string name="disclaimer">Неофициальное некоммерческое справочное приложение. Не связано с ПрАТ «ПЕЕМ «ЦЕК» и проектом «СвітлоБот». Официальные графики — cek.dp.ua, данные датчиков — svitlobot.in.ua.</string>
 </resources>

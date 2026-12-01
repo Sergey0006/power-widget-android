@@ -57,6 +57,19 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val editor = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE).edit()
+        for (id in appWidgetIds) {
+            editor.remove("${PowerWidgetProvider.KEY_QUEUE}_$id")
+                .remove("widget_show_sensor_$id")
+                .remove("widget_show_timer_$id")
+                .remove("widget_show_timeline_$id")
+                .remove("widget_transparency_$id")
+        }
+        editor.apply()
+    }
+
     private fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -165,6 +178,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                         R.id.widget_background,
                         if (isPower) R.drawable.bg_hero_on else R.drawable.bg_hero_off
                     )
+                    views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
 
                     if (layoutId == R.layout.widget_power_color_small) {
                         views.setTextViewText(

@@ -64,6 +64,19 @@ class PowerWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        for (id in appWidgetIds) {
+            editor.remove("${KEY_QUEUE}_$id")
+                .remove("widget_show_sensor_$id")
+                .remove("widget_show_timer_$id")
+                .remove("widget_show_timeline_$id")
+                .remove("widget_transparency_$id")
+        }
+        editor.apply()
+    }
+
     private fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -200,6 +213,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
                             }
                         }
 
+                        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
                         appWidgetManager.updateAppWidget(appWidgetId, views)
                     }
                 }

@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
 
 /**
  * Провайдер виджета отключений света на рабочем столе Android.
- * Поддерживает адаптивные размеры (Small, Medium, Large) и кастомизацию.
+ * Поддерживает адаптивные размеры (Small, Medium, Large), кастомизацию и повторную настройку по клику на заголовок.
  */
 class PowerWidgetProvider : AppWidgetProvider() {
 
@@ -81,9 +81,10 @@ class PowerWidgetProvider : AppWidgetProvider() {
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 100)
 
+        // Динамический выбор макета в зависимости от высоты/ширины при изменении размера
         val layoutId = when {
-            minWidth < 180 || minHeight < 90 -> R.layout.widget_power_small
-            minWidth >= 240 && minHeight >= 140 -> R.layout.widget_power_large
+            minHeight < 90 || minWidth < 160 -> R.layout.widget_power_small
+            minHeight >= 140 && minWidth >= 220 -> R.layout.widget_power_large
             else -> R.layout.widget_power
         }
 
@@ -102,11 +103,21 @@ class PowerWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
 
+        // Клик по заголовку очереди открывает настройки этого виджета (повторная кастомизация)
+        val configIntent = Intent(context, WidgetConfigActivity::class.java)
+        configIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        val configPendingIntent = PendingIntent.getActivity(
+            context,
+            appWidgetId + 5000,
+            configIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
+
         // Клик по кнопке Обновить вызывает принудительный перерасчет
         if (layoutId != R.layout.widget_power_small) {
-            val refreshIntent = Intent(context, PowerWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH
-            }
+            val refreshIntent = Intent(context, PowerWidgetProvider::class.java)
+            refreshIntent.action = ACTION_REFRESH
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
                 appWidgetId,

@@ -1,5 +1,6 @@
 package com.sergey.powerwidget
 
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -36,6 +37,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var sectionContact: View
 
     // Пункты меню
+    private lateinit var menuItemStyle: View
+    private lateinit var tvCurrentStyleSubtitle: TextView
     private lateinit var menuItemWidgets: View
     private lateinit var menuItemSources: View
     private lateinit var menuItemGithub: View
@@ -105,6 +108,8 @@ class SettingsActivity : AppCompatActivity() {
         sectionGithub = findViewById(R.id.section_github)
         sectionContact = findViewById(R.id.section_contact)
 
+        menuItemStyle = findViewById(R.id.menu_item_style)
+        tvCurrentStyleSubtitle = findViewById(R.id.tv_current_style_subtitle)
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
         menuItemSources = findViewById(R.id.menu_item_sources)
         menuItemGithub = findViewById(R.id.menu_item_github)
@@ -179,6 +184,39 @@ class SettingsActivity : AppCompatActivity() {
 
         seekTransparency.progress = transparency
         updateTransparencyLabel(transparency)
+        updateStyleSubtitle()
+    }
+
+    private fun updateStyleSubtitle() {
+        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val style = prefs.getString(MainActivity.KEY_APP_STYLE, MainActivity.STYLE_AURORA) ?: MainActivity.STYLE_AURORA
+        tvCurrentStyleSubtitle.text = when (style) {
+            MainActivity.STYLE_ECOFLOW -> "⚡ Кольцо EcoFlow"
+            MainActivity.STYLE_CLASSIC -> "📋 Классический"
+            else -> "🌌 Аврора Glass"
+        }
+    }
+
+    private fun showStylePickerDialog() {
+        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val currentStyle = prefs.getString(MainActivity.KEY_APP_STYLE, MainActivity.STYLE_AURORA) ?: MainActivity.STYLE_AURORA
+        val labels = arrayOf(
+            "🌌 Аврора Glass (сияние и волна)",
+            "⚡ Кольцо EcoFlow (приборная панель)",
+            "📋 Классический (светлая / тёмная тема)"
+        )
+        val keys = arrayOf(MainActivity.STYLE_AURORA, MainActivity.STYLE_ECOFLOW, MainActivity.STYLE_CLASSIC)
+        val currentIdx = keys.indexOf(currentStyle).coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle("Стиль главного экрана")
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                prefs.edit().putString(MainActivity.KEY_APP_STYLE, keys[which]).apply()
+                updateStyleSubtitle()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     private fun updateTransparencyLabel(value: Int) {
@@ -204,6 +242,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        menuItemStyle.setOnClickListener { showStylePickerDialog() }
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
         menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }

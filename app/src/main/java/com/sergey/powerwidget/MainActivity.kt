@@ -73,6 +73,14 @@ class MainActivity : AppCompatActivity() {
     private var lastStatus: PowerStatusData? = null
     private var skipFirstNetworkFetch = false
 
+    private val minuteTickerHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val minuteTickerRunnable = object : Runnable {
+        override fun run() {
+            tickLocalClock()
+            scheduleNextMinuteTick()
+        }
+    }
+
     companion object {
         const val EXTRA_FROM_SPLASH = "extra_from_splash"
         const val EXTRA_FRESH_FETCHED = "extra_fresh_fetched"
@@ -131,6 +139,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         PowerNotificationManager.clearActiveNotifications(this)
+        scheduleNextMinuteTick()
         loadSavedQueue()
         if (skipFirstNetworkFetch) {
             skipFirstNetworkFetch = false
@@ -149,10 +158,55 @@ class MainActivity : AppCompatActivity() {
         loadStatusData()
     }
 
+    override fun onPause() {
+        minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
         refreshAnimator?.cancel()
         refreshAnimator = null
         super.onDestroy()
+    }
+
+    private fun scheduleNextMinuteTick() {
+        minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
+        val nowMs = System.currentTimeMillis()
+        val delayMs = (60_000L - (nowMs % 60_000L)) + 200L
+        minuteTickerHandler.postDelayed(minuteTickerRunnable, delayMs)
+    }
+
+    private fun tickLocalClock() {
+        if (isFinishing || isDestroyed) return
+        val current = lastStatus ?: return
+        val cal = Calendar.getInstance()
+        val nowHm = String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        if (nowHm == current.nowTime) return
+
+        val recalculated = PowerRepository.getCachedStatus(this, currentQueue)
+        if (recalculated != null) {
+            val updated = current.copy(
+                isPowerOn = if (current.hasSensor && current.sensorPower != null && !current.isFromCache) {
+                    current.sensorPower
+                } else {
+                    recalculated.isPowerOn
+                },
+                nowTime = nowHm,
+                dayRu = recalculated.dayRu,
+                scheduleToday = recalculated.scheduleToday,
+                scheduleTomorrow = recalculated.scheduleTomorrow,
+                totalOffToday = recalculated.totalOffToday,
+                nextEventTime = recalculated.nextEventTime,
+                nextEventType = recalculated.nextEventType,
+                nextEventText = recalculated.nextEventText,
+                nextEventShort = recalculated.nextEventShort,
+                isNextEventTomorrow = recalculated.isNextEventTomorrow
+            )
+            renderStatus(updated)
+        } else {
+            renderStatus(current.copy(nowTime = nowHm))
+        }
     }
 
     private fun configureStatusBar() {

@@ -60,9 +60,10 @@
     <string name="without_power_fmt">без світла: %1$s</string>
     <string name="wave_hint">Проведіть по графіку, щоб перевірити годину</string>
     <string name="no_outages_today">Відключень на сьогодні не заплановано</string>
+    <string name="tomorrow_not_published">Графік на завтра ще не опубліковано</string>
 
-    <string name="sensor_online_on">За датчиком: Світло є%1$s</string>
-    <string name="sensor_online_off">За датчиком: Світла немає%1$s</string>
+    <string name="sensor_online_on">Світло є%1$s</string>
+    <string name="sensor_online_off">Світла немає%1$s</string>
     <string name="sensor_since_fmt">\u0020(з %1$s)</string>
     <string name="sensor_not_connected_fmt">Для черги %1$s датчик не підключено</string>
     <string name="sensor_offline_with_sensor">Датчик недоступний офлайн • розрахунок за графіком</string>

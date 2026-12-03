@@ -60,9 +60,10 @@
     <string name="without_power_fmt">outage: %1$s</string>
     <string name="wave_hint">Slide across the chart to inspect any hour</string>
     <string name="no_outages_today">No outages scheduled for today</string>
+    <string name="tomorrow_not_published">Tomorrow\'s schedule is not published yet</string>
 
-    <string name="sensor_online_on">By sensor: Power on%1$s</string>
-    <string name="sensor_online_off">By sensor: No power%1$s</string>
+    <string name="sensor_online_on">Power on%1$s</string>
+    <string name="sensor_online_off">No power%1$s</string>
     <string name="sensor_since_fmt">\u0020(since %1$s)</string>
     <string name="sensor_not_connected_fmt">No sensor connected for queue %1$s</string>
     <string name="sensor_offline_with_sensor">Sensor unavailable offline • using schedule</string>

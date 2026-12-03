@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvWaveInspect: TextView
     private lateinit var tvTodaySchedule: TextView
     private lateinit var cardTomorrow: LinearLayout
+    private lateinit var tvTomorrowTotalOff: TextView
     private lateinit var tvTomorrowSchedule: TextView
     private lateinit var bannerOffline: View
 
@@ -144,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         tvWaveInspect = findViewById(R.id.tv_wave_inspect)
         tvTodaySchedule = findViewById(R.id.tv_today_schedule)
         cardTomorrow = findViewById(R.id.card_tomorrow)
+        tvTomorrowTotalOff = findViewById(R.id.tv_tomorrow_total_off)
         tvTomorrowSchedule = findViewById(R.id.tv_tomorrow_schedule)
         bannerOffline = findViewById(R.id.banner_offline)
 
@@ -371,11 +373,16 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.no_outages_today)
         }
 
+        cardTomorrow.visibility = View.VISIBLE
         if (tomorrowList.isNotEmpty()) {
-            cardTomorrow.visibility = View.VISIBLE
+            val tomOff = PowerRepository.formatDuration(this, PowerRepository.totalOffMinutes(tomorrowList))
+            tvTomorrowTotalOff.text = getString(R.string.without_power_fmt, tomOff)
             tvTomorrowSchedule.text = buildScheduleText(tomorrowList)
+            tvTomorrowSchedule.setTextColor(Color.WHITE)
         } else {
-            cardTomorrow.visibility = View.GONE
+            tvTomorrowTotalOff.text = ""
+            tvTomorrowSchedule.text = getString(R.string.tomorrow_not_published)
+            tvTomorrowSchedule.setTextColor(Color.parseColor("#8CFFFFFF"))
         }
     }
 

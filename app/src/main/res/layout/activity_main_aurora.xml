@@ -493,11 +493,10 @@
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_glass_card"
             android:orientation="vertical"
-            android:padding="16dp"
-            android:visibility="gone">
+            android:padding="16dp">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -511,12 +510,21 @@
                     app:tint="#2DD4BF" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:text="@string/label_tomorrow"
                     android:textColor="#99FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_tomorrow_total_off"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
@@ -525,7 +533,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingExtra="4dp"
-                android:textColor="#FFFFFFFF"
+                android:text="@string/tomorrow_not_published"
+                android:textColor="#8CFFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
 

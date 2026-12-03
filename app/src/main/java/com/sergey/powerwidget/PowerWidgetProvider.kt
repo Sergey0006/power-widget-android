@@ -9,10 +9,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.concurrent.thread
 
 /**
@@ -23,7 +19,6 @@ class PowerWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.sergey.powerwidget.ACTION_REFRESH"
-        private const val BASE_API_URL = "https://pm-schedule-bot.onrender.com/api/status?queue="
         const val PREFS_NAME = "power_widget_prefs"
         const val KEY_QUEUE = "selected_queue"
         const val KEY_WIDGET_TRANSPARENCY = "widget_transparency"
@@ -130,6 +125,11 @@ class PowerWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
 
+        // Сразу показываем кэш на текущую минуту, чтобы виджет не был пустым без сети
+        PowerRepository.getCachedStatus(context, queue)?.let { cached ->
+            applyStatusToViews(views, layoutId, cached, showTimer, showSensor, showTimeline, alphaInt)
+        }
+
         // Клик по кнопке Обновить вызывает принудительный перерасчет
         if (layoutId != R.layout.widget_power_small) {
             val refreshIntent = Intent(context, PowerWidgetProvider::class.java)
@@ -146,83 +146,72 @@ class PowerWidgetProvider : AppWidgetProvider() {
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
 
-        // Фоновый запрос к серверу
+        // Фоновый запрос к серверу через единый репозиторий
         thread {
-            try {
-                val url = URL(BASE_API_URL + queue)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.connectTimeout = 10000
-                conn.readTimeout = 10000
-
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    val activeQ: JSONObject? = json.optJSONObject("active_queue")
-
-                    if (activeQ != null) {
-                        val isPower = activeQ.optBoolean("power", true)
-                        val nextEvent = activeQ.optString("next_event_text", "")
-                        val sensorObj = activeQ.optJSONObject("sensor")
-                        val updatedTime = json.optString("now", "")
-                        val todaySchedule: JSONArray? = activeQ.optJSONArray("schedule_today")
-                            ?: activeQ.optJSONArray("today_schedule")
-
-                        views.setTextViewText(R.id.widget_queue_title, "⚡️ Очередь $queue")
-                        if (layoutId != R.layout.widget_power_small) {
-                            views.setTextViewText(R.id.widget_updated_at, updatedTime)
-                        }
-
-                        if (isPower) {
-                            views.setTextViewText(R.id.widget_status_text, "🟢 СВЕТ ЕСТЬ")
-                            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_on)
-                        } else {
-                            views.setTextViewText(R.id.widget_status_text, "🔴 СВЕТА НЕТ")
-                            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
-                        }
-
-                        if (showTimer && nextEvent.isNotEmpty()) {
-                            views.setTextViewText(R.id.widget_next_event, nextEvent)
-                            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
-                        } else {
-                            views.setViewVisibility(R.id.widget_next_event, View.GONE)
-                        }
-
-                        if (layoutId != R.layout.widget_power_small && showSensor && sensorObj != null && sensorObj.optBoolean("has_sensor", false)) {
-                            val sensorLine = sensorObj.optString("status_line", "").replace(Regex("<[^>]*>"), "")
-                            views.setTextViewText(R.id.widget_sensor_line, sensorLine)
-                            views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
-                        } else if (layoutId != R.layout.widget_power_small) {
-                            views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
-                        }
-
-                        if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
-                            if (showTimeline && todaySchedule != null && todaySchedule.length() > 0) {
-                                val list = mutableListOf<String>()
-                                for (i in 0 until todaySchedule.length()) {
-                                    list.add(todaySchedule.getString(i))
-                                }
-                                val timelineStr = if (layoutId == R.layout.widget_power_large) {
-                                    "• " + list.joinToString("\n• ")
-                                } else {
-                                    "📅 " + list.joinToString(", ")
-                                }
-                                views.setTextViewText(R.id.widget_timeline_text, timelineStr)
-                                views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
-                            } else {
-                                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
-                            }
-                        }
-
-                        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-                        appWidgetManager.updateAppWidget(appWidgetId, views)
-                    }
-                }
-            } catch (e: Exception) {
-                if (layoutId != R.layout.widget_power_small) {
-                    views.setTextViewText(R.id.widget_updated_at, "Ошибка сети")
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                }
+            val outcome = PowerRepository.fetchStatus(context, queue)
+            val status = outcome.status ?: PowerRepository.getCachedStatus(context, queue)
+            if (status != null) {
+                applyStatusToViews(views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+            } else if (layoutId != R.layout.widget_power_small) {
+                views.setTextViewText(R.id.widget_updated_at, "Ошибка сети")
+                views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+                appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }
+    }
+
+    private fun applyStatusToViews(
+        views: RemoteViews,
+        layoutId: Int,
+        status: PowerStatusData,
+        showTimer: Boolean,
+        showSensor: Boolean,
+        showTimeline: Boolean,
+        alphaInt: Int
+    ) {
+        views.setTextViewText(R.id.widget_queue_title, "⚡️ Очередь ${status.queue}")
+        if (layoutId != R.layout.widget_power_small) {
+            val timeLabel = if (status.isFromCache) "офлайн ${status.nowTime}" else status.nowTime
+            views.setTextViewText(R.id.widget_updated_at, timeLabel)
+        }
+
+        if (status.isPowerOn) {
+            views.setTextViewText(R.id.widget_status_text, "🟢 СВЕТ ЕСТЬ")
+            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_on)
+        } else {
+            views.setTextViewText(R.id.widget_status_text, "🔴 СВЕТА НЕТ")
+            views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
+        }
+
+        if (showTimer && status.nextEventText.isNotEmpty()) {
+            views.setTextViewText(R.id.widget_next_event, status.nextEventText)
+            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_next_event, View.GONE)
+        }
+
+        if (layoutId != R.layout.widget_power_small && showSensor && status.hasSensor) {
+            views.setTextViewText(R.id.widget_sensor_line, status.sensorText)
+            views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
+        } else if (layoutId != R.layout.widget_power_small) {
+            views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+        }
+
+        if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
+            if (showTimeline && status.scheduleToday.isNotEmpty()) {
+                val timelineStr = if (layoutId == R.layout.widget_power_large) {
+                    "• " + status.scheduleToday.joinToString("\n• ")
+                } else {
+                    "📅 " + status.scheduleToday.joinToString(", ")
+                }
+                views.setTextViewText(R.id.widget_timeline_text, timelineStr)
+                views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+            }
+        }
+
+        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
     }
 }

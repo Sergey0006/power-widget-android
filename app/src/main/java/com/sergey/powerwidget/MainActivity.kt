@@ -15,10 +15,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -59,8 +55,7 @@ class MainActivity : AppCompatActivity() {
 
     private var currentQueue = "2.1"
     private var currentStyle = STYLE_AURORA
-    private var lastJson: JSONObject? = null
-    private val apiUrl = "https://pm-schedule-bot.onrender.com/api/status?queue="
+    private var lastStatus: PowerStatusData? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,7 +93,7 @@ class MainActivity : AppCompatActivity() {
         initViews()
         loadSavedQueue()
         setupListeners()
-        lastJson?.let { renderStatus(it) }
+        lastStatus?.let { renderStatus(it) }
     }
 
     private fun updateStatusBarForStyle(style: String) {
@@ -203,7 +198,7 @@ class MainActivity : AppCompatActivity() {
         btnQ41.setOnClickListener { selectQueue("4.1") }
 
         btnRefresh.setOnClickListener {
-            loadStatusData()
+            loadStatusData(userInitiated = true)
             refreshWidgets()
         }
 
@@ -266,57 +261,62 @@ class MainActivity : AppCompatActivity() {
         btnRefresh.text = "🔄 Обновить статус"
     }
 
-    private fun loadStatusData() {
-        showLoadingState()
+    private fun loadStatusData(userInitiated: Boolean = false) {
         val queue = currentQueue
-        thread {
-            try {
-                val conn = URL(apiUrl + queue).openConnection() as HttpURLConnection
-                conn.connectTimeout = 10000
-                conn.readTimeout = 10000
+        // Сначала мгновенно показываем пересчитанный офлайн-кэш (если есть), чтобы в блекаут не мигал пустой экран
+        PowerRepository.getCachedStatus(this, queue)?.let { cached ->
+            if (queue == currentQueue) {
+                lastStatus = cached
+                renderStatus(cached)
+            }
+        }
 
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    runOnUiThread {
-                        hideLoadingState()
-                        if (queue == currentQueue) {
-                            lastJson = json
-                            renderStatus(json)
-                        }
-                    }
+        showLoadingState()
+        thread {
+            val outcome = PowerRepository.fetchStatus(this, queue)
+            runOnUiThread {
+                hideLoadingState()
+                if (queue != currentQueue) return@runOnUiThread
+
+                val online = outcome.status
+                if (online != null) {
+                    lastStatus = online
+                    renderStatus(online)
                 } else {
-                    runOnUiThread {
-                        hideLoadingState()
-                        Toast.makeText(this, "Сервер ответил кодом ${conn.responseCode}", Toast.LENGTH_SHORT).show()
+                    val fallback = PowerRepository.getCachedStatus(this, queue)
+                    if (fallback != null) {
+                        lastStatus = fallback
+                        renderStatus(fallback)
+                        if (userInitiated) {
+                            Toast.makeText(this, "Нет сети — показан офлайн-кэш", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(this, outcome.errorMessage ?: "Ошибка соединения", Toast.LENGTH_SHORT).show()
                     }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    hideLoadingState()
-                    Toast.makeText(this, "Ошибка соединения: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
     }
 
-    private fun renderStatus(json: JSONObject) {
-        val activeQ = json.optJSONObject("active_queue") ?: return
+    private fun renderStatus(status: PowerStatusData) {
+        val isPower = status.isPowerOn
+        val nextEvent = status.nextEventText
+        val nextEventTime = status.nextEventTime
+        val totalOff = status.totalOffToday
+        val dayRu = status.dayRu
+        val nowTime = status.nowTime
+        val hasSensor = status.hasSensor
+        val isOffline = status.isFromCache
 
-        val isPower = activeQ.optBoolean("power", true)
-        val nextEvent = activeQ.optString("next_event_text", "")
-        val nextEventTime = activeQ.optString("next_event_time", "")
-        val totalOff = activeQ.optString("total_off_today", "")
-        val dayRu = json.optString("day_ru", "")
-        val nowTime = json.optString("now", "")
-        val sensorObj = activeQ.optJSONObject("sensor")
-        val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
+        tvDate.text = if (isOffline) {
+            if (dayRu.isNotEmpty()) "$dayRu • офлайн-кэш ($nowTime)" else "Офлайн-кэш ($nowTime)"
+        } else {
+            if (dayRu.isNotEmpty()) "$dayRu • обновлено в $nowTime" else "Обновлено в $nowTime"
+        }
 
-        tvDate.text = if (dayRu.isNotEmpty()) "$dayRu • обновлено в $nowTime" else "Обновлено в $nowTime"
-
-        val todayList = jsonArrayToList(activeQ.optJSONArray("schedule_today"))
-        val tomorrowList = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow"))
-        val progress = segmentProgress(todayList, nowTime)
+        val todayList = status.scheduleToday
+        val tomorrowList = status.scheduleTomorrow
+        val progress = PowerRepository.segmentProgress(todayList, nowTime)
 
         // Статусные блоки в зависимости от активного стиля
         when (currentStyle) {
@@ -324,19 +324,31 @@ class MainActivity : AppCompatActivity() {
                 auroraRoot?.setPowerState(isPower)
                 tvStatusBadge.text = if (isPower) "СВЕТ ЕСТЬ" else "СВЕТА НЕТ"
                 tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#34D399" else "#F87171"))
-                tvStatusSource.text = if (hasSensor) "LIVE • по датчику • оч. $currentQueue" else "по графику ЦЕК • оч. $currentQueue"
-                tvBigTimer?.text = formatRemainingTimer(nowTime, nextEventTime)
+                tvStatusSource.text = when {
+                    isOffline -> "офлайн-кэш (график ЦЕК) • оч. $currentQueue"
+                    hasSensor -> "LIVE • по датчику • оч. $currentQueue"
+                    else -> "по графику ЦЕК • оч. $currentQueue"
+                }
+                tvBigTimer?.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
                 auroraWave?.setData(todayList, nowTime, isPower)
             }
             STYLE_ECOFLOW -> {
                 energyRing?.setState(progress ?: if (isPower) 0.7f else 0.35f, isPower)
                 tvStatusBadge.text = if (isPower) "Свет есть" else "Света нет"
                 tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#10B981" else "#EF4444"))
-                tvStatusSource.text = if (hasSensor) "по данным датчика • оч. $currentQueue" else "по графику ЦЕК • оч. $currentQueue"
-                tvBigTimer?.text = formatRemainingTimer(nowTime, nextEventTime)
+                tvStatusSource.text = when {
+                    isOffline -> "офлайн-кэш • оч. $currentQueue"
+                    hasSensor -> "по данным датчика • оч. $currentQueue"
+                    else -> "по графику ЦЕК • оч. $currentQueue"
+                }
+                tvBigTimer?.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
                 tvLivePill?.apply {
-                    text = if (hasSensor) (if (isPower) "● LIVE 220V" else "● LIVE 0V") else "● ЦЕК $currentQueue"
-                    setTextColor(Color.parseColor(if (isPower) "#10B981" else "#EF4444"))
+                    text = when {
+                        isOffline -> "● ОФЛАЙН"
+                        hasSensor -> if (isPower) "● LIVE 220V" else "● LIVE 0V"
+                        else -> "● ЦЕК $currentQueue"
+                    }
+                    setTextColor(Color.parseColor(if (isOffline) "#F59E0B" else if (isPower) "#10B981" else "#EF4444"))
                 }
                 equalizerBar?.setData(todayList, nowTime)
             }
@@ -350,7 +362,11 @@ class MainActivity : AppCompatActivity() {
                     tvStatusIcon?.text = "🕯️"
                     tvStatusBadge.text = "Света нет"
                 }
-                tvStatusSource.text = if (hasSensor) "по данным датчика • очередь $currentQueue" else "по графику ЦЕК • очередь $currentQueue"
+                tvStatusSource.text = when {
+                    isOffline -> "офлайн-кэш • очередь $currentQueue"
+                    hasSensor -> "по данным датчика • очередь $currentQueue"
+                    else -> "по графику ЦЕК • очередь $currentQueue"
+                }
                 if (progress != null) {
                     progressSegment?.visibility = View.VISIBLE
                     progressSegment?.setProgressCompat((progress * 1000).toInt(), true)
@@ -364,16 +380,10 @@ class MainActivity : AppCompatActivity() {
         tvNextEvent.text = if (nextEvent.isNotEmpty()) "⏳ $nextEvent" else "Изменений не ожидается"
 
         // Датчик
-        tvSensor.text = if (hasSensor) {
-            sensorObj!!.optString("status_line", "")
-                .replace(Regex("<[^>]*>"), "")
-                .replace("📡 ", "")
-        } else {
-            "Для очереди $currentQueue датчик пока не подключён"
-        }
+        tvSensor.text = status.sensorText
 
         // Баланс суток (для Авроры и EcoFlow)
-        val offMins = totalOffMinutes(todayList)
+        val offMins = PowerRepository.totalOffMinutes(todayList)
         val onHours = (1440 - offMins) / 60.0
         val offHours = offMins / 60.0
         tvDayBalance?.text = String.format(Locale.US, "🟢 %.1f ч  •  🔴 %.1f ч", onHours, offHours)
@@ -392,60 +402,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             cardTomorrow.visibility = View.GONE
         }
-    }
-
-    private fun jsonArrayToList(arr: JSONArray?): List<String> {
-        if (arr == null) return emptyList()
-        return (0 until arr.length()).map { arr.getString(it) }
-    }
-
-    private fun formatRemainingTimer(nowHm: String, targetHm: String): String {
-        val nowM = hmToMinutes(nowHm) ?: return "--:--"
-        val targetM = hmToMinutes(targetHm) ?: return "--:--"
-        val diff = ((targetM - nowM) + 1440) % 1440
-        if (diff == 0) return "00:00"
-        return String.format(Locale.US, "%02d:%02d", diff / 60, diff % 60)
-    }
-
-    private fun totalOffMinutes(intervals: List<String>): Int {
-        var total = 0
-        intervals.forEach { iv ->
-            val p = iv.split("-")
-            if (p.size == 2) {
-                val s = hmToMinutes(p[0])
-                var e = hmToMinutes(p[1])
-                if (s != null && e != null) {
-                    if (e == 0) e = 1440
-                    if (e > s) total += (e - s)
-                }
-            }
-        }
-        return total.coerceIn(0, 1440)
-    }
-
-    /** Доля прошедшего времени в текущем отрезке между сменами состояния. */
-    private fun segmentProgress(intervals: List<String>, now: String): Float? {
-        val nowMin = hmToMinutes(now) ?: return null
-        val bounds = sortedSetOf(0, 24 * 60)
-        intervals.forEach { iv ->
-            val parts = iv.split("-")
-            if (parts.size == 2) {
-                hmToMinutes(parts[0])?.let { bounds.add(it) }
-                hmToMinutes(parts[1])?.let { bounds.add(it) }
-            }
-        }
-        val prev = bounds.filter { it <= nowMin }.maxOrNull() ?: return null
-        val next = bounds.filter { it > nowMin }.minOrNull() ?: return null
-        if (next <= prev) return null
-        return (nowMin - prev).toFloat() / (next - prev)
-    }
-
-    private fun hmToMinutes(hm: String): Int? {
-        val p = hm.trim().split(":")
-        if (p.size != 2) return null
-        val h = p[0].toIntOrNull() ?: return null
-        val m = p[1].toIntOrNull() ?: return null
-        return h * 60 + m
     }
 
     companion object {

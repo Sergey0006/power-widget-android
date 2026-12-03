@@ -31,6 +31,11 @@
     <string name="unit_h_short">г</string>
     <string name="unit_m_short">хв</string>
 
+    <string name="timer_caption_on">Ввімкнення через</string>
+    <string name="timer_caption_off">Вимкнення через</string>
+    <string name="at_time_fmt">о %1$s</string>
+    <string name="at_time_tomorrow_fmt">завтра о %1$s</string>
+
     <string name="until_on_fmt">До ввімкнення о %1$s</string>
     <string name="until_off_fmt">До вимкнення о %1$s</string>
     <string name="until_off_tomorrow_fmt">До вимкнення завтра о %1$s</string>

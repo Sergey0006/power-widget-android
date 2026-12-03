@@ -31,6 +31,11 @@
     <string name="unit_h_short">ч</string>
     <string name="unit_m_short">м</string>
 
+    <string name="timer_caption_on">Включение через</string>
+    <string name="timer_caption_off">Отключение через</string>
+    <string name="at_time_fmt">в %1$s</string>
+    <string name="at_time_tomorrow_fmt">завтра в %1$s</string>
+
     <string name="until_on_fmt">До включения в %1$s</string>
     <string name="until_off_fmt">До отключения в %1$s</string>
     <string name="until_off_tomorrow_fmt">До отключения завтра в %1$s</string>

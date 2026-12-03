@@ -31,6 +31,11 @@
     <string name="unit_h_short">h</string>
     <string name="unit_m_short">m</string>
 
+    <string name="timer_caption_on">Power on in</string>
+    <string name="timer_caption_off">Outage in</string>
+    <string name="at_time_fmt">at %1$s</string>
+    <string name="at_time_tomorrow_fmt">tomorrow at %1$s</string>
+
     <string name="until_on_fmt">Until power on at %1$s</string>
     <string name="until_off_fmt">Until outage at %1$s</string>
     <string name="until_off_tomorrow_fmt">Until outage tomorrow at %1$s</string>

@@ -38,7 +38,8 @@ data class PowerStatusData(
     val sensorPower: Boolean? = null,
     val sensorSince: String = "",
     val widgetSensorText: String = "",
-    val nextEventShort: String = ""
+    val nextEventShort: String = "",
+    val isNextEventTomorrow: Boolean = false
 )
 
 /**
@@ -316,7 +317,8 @@ object PowerRepository {
             sensorPower = sensorPower,
             sensorSince = sensorSince,
             widgetSensorText = widgetSensorText,
-            nextEventShort = nextEventShort
+            nextEventShort = nextEventShort,
+            isNextEventTomorrow = isTomorrowEvent
         )
     }
 
@@ -354,6 +356,7 @@ object PowerRepository {
         var nextEventType = ""
         var nextEventText = ""
         var nextEventShort = ""
+        var isTomorrowEvent = false
 
         if (!isPowerOn && activeOff != null) {
             nextEventType = "on"
@@ -383,6 +386,7 @@ object PowerRepository {
                 nextEventShort = buildShortEventText(ctx, "off", startHm, isTomorrow = false)
             } else if (parsedTomorrow.isNotEmpty()) {
                 nextEventType = "off"
+                isTomorrowEvent = true
                 val nextTom = parsedTomorrow.first()
                 val startHm = String.format(Locale.US, "%02d:%02d", nextTom.first / 60, nextTom.first % 60)
                 nextEventTime = startHm
@@ -419,7 +423,8 @@ object PowerRepository {
             sensorPower = null,
             sensorSince = "",
             widgetSensorText = widgetSensorText,
-            nextEventShort = nextEventShort
+            nextEventShort = nextEventShort,
+            isNextEventTomorrow = isTomorrowEvent
         )
     }
 

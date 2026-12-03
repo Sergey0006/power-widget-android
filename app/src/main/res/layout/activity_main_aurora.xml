@@ -206,10 +206,20 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tv_timer_caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text=""
+                android:textColor="#A6FFFFFF"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/tv_big_timer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="0dp"
                 android:fontFamily="sans-serif-light"
                 android:text="--"
                 android:textColor="#FFFFFFFF"

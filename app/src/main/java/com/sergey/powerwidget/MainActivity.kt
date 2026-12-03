@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var auroraWave: AuroraWaveView
     private lateinit var tvDate: TextView
     private lateinit var tvStatusBadge: TextView
+    private lateinit var tvTimerCaption: TextView
     private lateinit var tvBigTimer: TextView
     private lateinit var tvNextEvent: TextView
     private lateinit var tvStatusSource: TextView
@@ -132,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         auroraWave = findViewById(R.id.aurora_wave)
         tvDate = findViewById(R.id.tv_date)
         tvStatusBadge = findViewById(R.id.tv_status_badge)
+        tvTimerCaption = findViewById(R.id.tv_timer_caption)
         tvBigTimer = findViewById(R.id.tv_big_timer)
         tvNextEvent = findViewById(R.id.tv_next_event)
         tvStatusSource = findViewById(R.id.tv_status_source)
@@ -321,14 +323,28 @@ class MainActivity : AppCompatActivity() {
         auroraRoot.setPowerState(isPower)
         tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
         tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
-        tvBigTimer.text = buildBigTimerText(nowTime, nextEventTime)
-        auroraWave.setData(todayList, nowTime, isPower)
 
-        tvNextEvent.text = if (nextEventShort.isNotEmpty()) {
-            nextEventShort
+        if (status.nextEventType.isNotEmpty() && nextEventTime.isNotEmpty()) {
+            tvTimerCaption.visibility = View.VISIBLE
+            tvTimerCaption.text = getString(
+                if (status.nextEventType == "on") R.string.timer_caption_on else R.string.timer_caption_off
+            )
+            tvBigTimer.text = buildBigTimerText(nowTime, nextEventTime, status.isNextEventTomorrow)
+            tvNextEvent.text = getString(
+                if (status.isNextEventTomorrow) R.string.at_time_tomorrow_fmt else R.string.at_time_fmt,
+                nextEventTime
+            )
         } else {
-            getString(R.string.no_changes_expected)
+            tvTimerCaption.visibility = View.GONE
+            tvBigTimer.text = "--"
+            tvNextEvent.text = if (nextEventShort.isNotEmpty()) {
+                nextEventShort
+            } else {
+                getString(R.string.no_changes_expected)
+            }
         }
+
+        auroraWave.setData(todayList, nowTime, isPower)
 
         val qShort = getString(R.string.queue_short_fmt, currentQueue)
         if (isOffline) {
@@ -364,8 +380,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Форматирует крупный таймер в стиле «3ч 11м» с уменьшенными буквами единиц измерения. */
-    private fun buildBigTimerText(nowHm: String, targetHm: String): CharSequence {
-        val diff = PowerRepository.remainingMinutes(nowHm, targetHm) ?: return "--"
+    private fun buildBigTimerText(nowHm: String, targetHm: String, isTomorrow: Boolean = false): CharSequence {
+        val diff = PowerRepository.remainingMinutes(nowHm, targetHm, isTomorrow) ?: return "--"
         val h = diff / 60
         val m = diff % 60
         val hUnit = getString(R.string.unit_h_short)

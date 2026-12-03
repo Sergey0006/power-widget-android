@@ -198,7 +198,7 @@ object PowerRepository {
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
         val sensorText = if (hasSensor) {
-            "Датчик недоступен офлайн • расчёт по графику из кэша"
+            "Датчик недоступен офлайн • расчёт по графику"
         } else {
             "Офлайн-режим • расчёт по сохранённому графику"
         }

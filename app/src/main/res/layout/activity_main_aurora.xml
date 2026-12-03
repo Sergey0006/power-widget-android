@@ -179,7 +179,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:text="График и таймер рассчитаны локально из кэша"
+                    android:text="График и таймер рассчитаны локально"
                     android:textColor="#D9FEF3C7"
                     android:textSize="11sp" />
             </LinearLayout>

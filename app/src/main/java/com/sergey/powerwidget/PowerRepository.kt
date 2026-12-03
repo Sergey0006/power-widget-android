@@ -70,7 +70,7 @@ object PowerRepository {
     private const val KEY_CACHED_ALL_DATE = "cached_all_date"
     private const val KEY_CACHED_ALL_TIME_MS = "cached_all_time_ms"
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
-    private const val MAX_SENSOR_HISTORY_ITEMS = 20
+    private const val MAX_SENSOR_HISTORY_ITEMS = 30
 
     /** Свежий статус, предварительно загруженный на экране SplashActivity. */
     @Volatile
@@ -609,6 +609,103 @@ object PowerRepository {
             total += pair.second - pair.first
         }
         return total.coerceIn(0, 1440)
+    }
+
+    /**
+     * Строит фактический + оставшийся плановый график для «Волны суток» и «Баланса суток»:
+     * - прошедшая часть дня [0..nowMin) корректируется по истории и текущему статусу датчика (если он есть);
+     * - если по датчику свет включили раньше конца текущего планового отключения, его остаток [nowMin..end) очищается;
+     * - официальный список интервалов ЦЕК на экране при этом остаётся без изменений.
+     */
+    fun buildEffectiveScheduleForToday(context: Context, status: PowerStatusData): List<String> {
+        if (!status.hasSensor || status.isFromCache) return status.scheduleToday
+        val nowMin = hmToMinutes(status.nowTime) ?: return status.scheduleToday
+
+        val offMap = BooleanArray(1440)
+        val parsedPlanned = mutableListOf<Pair<Int, Int>>()
+        for (raw in status.scheduleToday) {
+            val pair = parseInterval(raw) ?: continue
+            parsedPlanned.add(pair)
+            for (m in pair.first until pair.second) {
+                offMap[m] = true
+            }
+        }
+
+        val todayIso = formatIsoDate(Calendar.getInstance())
+        val historyList = getSensorHistory(context, status.queue).toMutableList()
+        if (status.sensorPower != null && status.sensorSince.isNotEmpty()) {
+            val alreadyPresent = historyList.any {
+                it.time == status.sensorSince && it.isPowerOn == status.sensorPower
+            }
+            if (!alreadyPresent) {
+                historyList.add(SensorHistoryItem(isPowerOn = status.sensorPower, time = status.sensorSince, date = todayIso))
+            }
+        }
+        if (historyList.isEmpty()) return status.scheduleToday
+
+        val sorted = historyList.sortedWith(compareBy({ it.date }, { it.time }))
+        val prevBeforeToday = sorted.lastOrNull { it.date < todayIso }
+        val todayEvents = sorted
+            .filter { it.date == todayIso }
+            .mapNotNull { item ->
+                val min = hmToMinutes(item.time) ?: return@mapNotNull null
+                if (min in 0..nowMin) min to item.isPowerOn else null
+            }
+            .sortedBy { it.first }
+
+        if (todayEvents.isNotEmpty()) {
+            if (prevBeforeToday != null) {
+                val initOff = !prevBeforeToday.isPowerOn
+                for (m in 0 until todayEvents[0].first) {
+                    offMap[m] = initOff
+                }
+            }
+            for (i in todayEvents.indices) {
+                val startM = todayEvents[i].first
+                val endM = if (i + 1 < todayEvents.size) todayEvents[i + 1].first else nowMin
+                val isOff = !todayEvents[i].second
+                for (m in startM until endM) {
+                    offMap[m] = isOff
+                }
+            }
+        } else if (prevBeforeToday != null && status.sensorPower != null) {
+            val isOff = !status.sensorPower
+            for (m in 0 until nowMin) {
+                offMap[m] = isOff
+            }
+        }
+
+        // Если свет уже включили по датчику, убираем оставшийся хвост текущего планового отключения
+        if (status.sensorPower == true) {
+            for ((s, e) in parsedPlanned) {
+                if (nowMin in s until e) {
+                    for (m in nowMin until e) {
+                        offMap[m] = false
+                    }
+                }
+            }
+        }
+
+        val result = mutableListOf<String>()
+        var spanStart = -1
+        for (m in 0 until 1440) {
+            if (offMap[m]) {
+                if (spanStart == -1) spanStart = m
+            } else if (spanStart != -1) {
+                result.add("${formatMinuteHm(spanStart)}-${formatMinuteHm(m)}")
+                spanStart = -1
+            }
+        }
+        if (spanStart != -1) {
+            result.add("${formatMinuteHm(spanStart)}-24:00")
+        }
+        return result
+    }
+
+    private fun formatMinuteHm(totalMin: Int): String {
+        if (totalMin >= 1440) return "24:00"
+        val safe = totalMin.coerceAtLeast(0)
+        return String.format(Locale.US, "%02d:%02d", safe / 60, safe % 60)
     }
 
     /** Доля прошедшего времени в текущем отрезке между сменами состояния. */

@@ -461,6 +461,7 @@ class MainActivity : AppCompatActivity() {
 
         val todayList = status.scheduleToday
         val tomorrowList = status.scheduleTomorrow
+        val effectiveTodayList = PowerRepository.buildEffectiveScheduleForToday(this, status)
 
         auroraRoot.setPowerState(isPower)
         tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
@@ -486,7 +487,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        auroraWave.setData(todayList, nowTime, isPower)
+        auroraWave.setData(effectiveTodayList, nowTime, isPower)
 
         val qShort = getString(R.string.queue_short_fmt, currentQueue)
         if (isOffline) {
@@ -504,9 +505,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         tvSensor.text = status.sensorText
-        tvDayBalance.text = buildBalanceText(todayList)
+        tvDayBalance.text = buildBalanceText(effectiveTodayList)
 
-        tvTotalOff.text = if (todayList.isNotEmpty()) getString(R.string.without_power_fmt, totalOff) else ""
+        val effectiveTotalOff = if (effectiveTodayList == todayList) {
+            totalOff
+        } else {
+            PowerRepository.formatDuration(this, PowerRepository.totalOffMinutes(effectiveTodayList))
+        }
+        tvTotalOff.text = if (effectiveTodayList.isNotEmpty() || todayList.isNotEmpty()) {
+            getString(R.string.without_power_fmt, effectiveTotalOff)
+        } else {
+            ""
+        }
         renderScheduleGrid(llTodaySchedule, tvTodayEmpty, todayList, getString(R.string.no_outages_today))
 
         cardTomorrow.visibility = View.VISIBLE

@@ -18,7 +18,13 @@ class PowerAlarmReceiver : BroadcastReceiver() {
                     val isPowerOff = intent.getBooleanExtra(NotificationScheduler.EXTRA_IS_POWER_OFF, true)
                     val eventHm = intent.getStringExtra(NotificationScheduler.EXTRA_EVENT_HM) ?: ""
                     val leadMin = intent.getIntExtra(NotificationScheduler.EXTRA_LEAD_MIN, 15)
-                    if (eventHm.isNotEmpty()) {
+                    val eventMillis = intent.getLongExtra(NotificationScheduler.EXTRA_EVENT_MILLIS, 0L)
+
+                    val activeQueue = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+                    val isExpired = eventMillis > 0L && System.currentTimeMillis() >= eventMillis - 60_000L
+
+                    if (eventHm.isNotEmpty() && queue == activeQueue && !isExpired) {
                         PowerNotificationManager.showReminderNotification(
                             context = context,
                             queue = queue,

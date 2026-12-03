@@ -130,6 +130,7 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
+        PowerNotificationManager.clearActiveNotifications(this)
         loadSavedQueue()
         if (skipFirstNetworkFetch) {
             skipFirstNetworkFetch = false

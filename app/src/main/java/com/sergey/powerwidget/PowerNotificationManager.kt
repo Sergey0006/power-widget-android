@@ -42,6 +42,13 @@ object PowerNotificationManager {
     private const val KEY_LAST_SENSOR_SINCE_PREFIX = "last_notif_sensor_since_"
     private const val KEY_LAST_EMERGENCY = "last_notif_emergency_active"
 
+    // Фиксированные ID по категориям: новое уведомление заменяет устаревшее, а не копит «кашу» в шторке
+    private const val NOTIF_ID_REMINDER = 1001
+    private const val NOTIF_ID_SCHEDULE_TODAY = 2001
+    private const val NOTIF_ID_SCHEDULE_TOMORROW = 2002
+    private const val NOTIF_ID_SENSOR = 3001
+    private const val NOTIF_ID_EMERGENCY = 4001
+
     fun isRemindersEnabled(context: Context): Boolean =
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NOTIF_REMINDERS, true)
@@ -134,8 +141,7 @@ object PowerNotificationManager {
             queue,
             eventHm
         )
-        val notifId = 1000 + (queue.hashCode() and 0xFF) * 10 + if (isPowerOff) 1 else 2
-        postNotification(ctx, CHANNEL_REMINDERS, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+        postNotification(ctx, CHANNEL_REMINDERS, NOTIF_ID_REMINDER, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
     /** Показывает уведомление об изменении или появлении графика ЦЕК. */
@@ -146,11 +152,11 @@ object PowerNotificationManager {
         body: String,
         isTomorrow: Boolean
     ) {
-        val notifId = 2000 + (queue.hashCode() and 0xFF) * 10 + if (isTomorrow) 1 else 0
+        val notifId = if (isTomorrow) NOTIF_ID_SCHEDULE_TOMORROW else NOTIF_ID_SCHEDULE_TODAY
         postNotification(context, CHANNEL_SCHEDULE, notifId, title, body, NotificationCompat.PRIORITY_DEFAULT)
     }
 
-    /** Показывает уведомление о срабатывании датчика (без адреса). */
+    /** Показывает уведомление о срабатывании датчика (без адреса) и убирает устаревшее напоминание. */
     fun showSensorNotification(
         context: Context,
         queue: String,
@@ -161,8 +167,9 @@ object PowerNotificationManager {
         val title = ctx.getString(if (isPowerOn) R.string.notif_sensor_on_title else R.string.notif_sensor_off_title)
         val sincePart = if (since.isNotEmpty()) ctx.getString(R.string.notif_sensor_since_fmt, since) else ""
         val body = ctx.getString(R.string.notif_sensor_body_fmt, queue, sincePart)
-        val notifId = 3000 + (queue.hashCode() and 0xFF)
-        postNotification(ctx, CHANNEL_SENSOR, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+        // Если свет уже фактически переключился, старое предупреждение «через N мин.» больше не актуально
+        NotificationManagerCompat.from(ctx).cancel(NOTIF_ID_REMINDER)
+        postNotification(ctx, CHANNEL_SENSOR, NOTIF_ID_SENSOR, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
     /** Показывает срочное уведомление о вводе или отмене экстренных отключений (ГАВ / СГАВ). */
@@ -181,8 +188,17 @@ object PowerNotificationManager {
         } else {
             ctx.getString(R.string.notif_emergency_stop_body)
         }
-        val notifId = if (isStart) 4001 else 4002
-        postNotification(ctx, CHANNEL_EMERGENCY, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+        postNotification(ctx, CHANNEL_EMERGENCY, NOTIF_ID_EMERGENCY, title, body, NotificationCompat.PRIORITY_HIGH)
+    }
+
+    /** Убирает активные рабочие уведомления из шторки (например, когда пользователь уже открыл приложение). */
+    fun clearActiveNotifications(context: Context) {
+        val nm = NotificationManagerCompat.from(context)
+        nm.cancel(NOTIF_ID_REMINDER)
+        nm.cancel(NOTIF_ID_SCHEDULE_TODAY)
+        nm.cancel(NOTIF_ID_SCHEDULE_TOMORROW)
+        nm.cancel(NOTIF_ID_SENSOR)
+        nm.cancel(NOTIF_ID_EMERGENCY)
     }
 
     /** Отправляет тестовое уведомление для проверки работы. */

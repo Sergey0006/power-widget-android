@@ -22,6 +22,7 @@ object NotificationScheduler {
     const val EXTRA_IS_POWER_OFF = "extra_is_power_off"
     const val EXTRA_EVENT_HM = "extra_event_hm"
     const val EXTRA_LEAD_MIN = "extra_lead_min"
+    const val EXTRA_EVENT_MILLIS = "extra_event_millis"
 
     private const val MAX_ALARMS = 6
     private const val BASE_REQUEST_CODE = 4100
@@ -29,6 +30,7 @@ object NotificationScheduler {
 
     private data class TransitionEvent(
         val notifyMillis: Long,
+        val eventMillis: Long,
         val isPowerOff: Boolean,
         val eventHm: String
     )
@@ -87,22 +89,26 @@ object NotificationScheduler {
 
         val events = mutableListOf<TransitionEvent>()
         for ((startMin, endMin) in merged) {
-            val offNotifyMillis = todayStartMillis + (startMin - leadMinutes) * 60_000L
+            val offEventMillis = todayStartMillis + startMin * 60_000L
+            val offNotifyMillis = offEventMillis - leadMinutes * 60_000L
             if (offNotifyMillis > nowMillis + 5_000L) {
                 events.add(
                     TransitionEvent(
                         notifyMillis = offNotifyMillis,
+                        eventMillis = offEventMillis,
                         isPowerOff = true,
                         eventHm = formatAbsMinuteHm(startMin)
                     )
                 )
             }
 
-            val onNotifyMillis = todayStartMillis + (endMin - leadMinutes) * 60_000L
+            val onEventMillis = todayStartMillis + endMin * 60_000L
+            val onNotifyMillis = onEventMillis - leadMinutes * 60_000L
             if (onNotifyMillis > nowMillis + 5_000L) {
                 events.add(
                     TransitionEvent(
                         notifyMillis = onNotifyMillis,
+                        eventMillis = onEventMillis,
                         isPowerOff = false,
                         eventHm = formatAbsMinuteHm(endMin)
                     )
@@ -119,6 +125,7 @@ object NotificationScheduler {
                     putExtra(EXTRA_IS_POWER_OFF, event.isPowerOff)
                     putExtra(EXTRA_EVENT_HM, event.eventHm)
                     putExtra(EXTRA_LEAD_MIN, leadMinutes)
+                    putExtra(EXTRA_EVENT_MILLIS, event.eventMillis)
                 }
                 val pendingIntent = PendingIntent.getBroadcast(
                     context,

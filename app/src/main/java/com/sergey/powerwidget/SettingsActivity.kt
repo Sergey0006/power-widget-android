@@ -1,17 +1,21 @@
 package com.sergey.powerwidget
 
 import android.Manifest
+import android.app.Dialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
 import android.widget.Button
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -49,6 +53,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var menuItemWidgets: View
     private lateinit var menuItemNotifications: View
     private lateinit var tvNotifMenuSubtitle: TextView
+    private lateinit var menuItemLanguage: View
+    private lateinit var tvLanguageSubtitle: TextView
     private lateinit var menuItemSources: View
     private lateinit var menuItemGithub: View
     private lateinit var menuItemContact: View
@@ -56,6 +62,7 @@ class SettingsActivity : AppCompatActivity() {
     // Настройка уведомлений
     private lateinit var cardNotifPermission: View
     private lateinit var btnRequestNotifPermission: Button
+    private lateinit var tvNotifActiveQueue: TextView
     private lateinit var switchNotifReminders: SwitchMaterial
     private lateinit var layoutLeadSelector: View
     private lateinit var btnLead15: MaterialButton
@@ -64,16 +71,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var switchNotifSensor: SwitchMaterial
     private lateinit var btnTestNotification: Button
     private lateinit var btnSaveNotifications: Button
-
-    private val notifPermLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        updateNotificationPermissionBanner()
-        if (granted) {
-            NotificationScheduler.syncAll(this)
-            Toast.makeText(this, "Уведомления разрешены", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     // Настройка виджетов
     private lateinit var btnQ12: MaterialButton
@@ -106,6 +103,20 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnGithubCheckUpdate: Button
     private lateinit var btnContactIssues: Button
     private lateinit var btnContactEmail: Button
+
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        updateNotificationPermissionBanner()
+        if (granted) {
+            NotificationScheduler.syncAll(this)
+            Toast.makeText(this, getString(R.string.toast_notif_granted), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -145,12 +156,15 @@ class SettingsActivity : AppCompatActivity() {
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
         menuItemNotifications = findViewById(R.id.menu_item_notifications)
         tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
+        menuItemLanguage = findViewById(R.id.menu_item_language)
+        tvLanguageSubtitle = findViewById(R.id.tv_language_subtitle)
         menuItemSources = findViewById(R.id.menu_item_sources)
         menuItemGithub = findViewById(R.id.menu_item_github)
         menuItemContact = findViewById(R.id.menu_item_contact)
 
         cardNotifPermission = findViewById(R.id.card_notif_permission)
         btnRequestNotifPermission = findViewById(R.id.btn_request_notif_permission)
+        tvNotifActiveQueue = findViewById(R.id.tv_notif_active_queue)
         switchNotifReminders = findViewById(R.id.switch_notif_reminders)
         layoutLeadSelector = findViewById(R.id.layout_lead_selector)
         btnLead15 = findViewById(R.id.btn_lead_15)
@@ -190,13 +204,15 @@ class SettingsActivity : AppCompatActivity() {
         btnContactEmail = findViewById(R.id.btn_contact_email)
 
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName
-        tvVersion.text = "Версия: $versionName"
+        tvVersion.text = getString(R.string.version_fmt, versionName)
+        btnContactEmail.text = getString(R.string.contact_btn_email_fmt, CONTACT_EMAIL)
     }
 
     override fun onResume() {
         super.onResume()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
+        tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
     /** Переключает отображаемый раздел настроек и обновляет заголовок. */
@@ -210,15 +226,16 @@ class SettingsActivity : AppCompatActivity() {
         sectionContact.visibility = if (section == Section.CONTACT) View.VISIBLE else View.GONE
 
         headerTitle.text = when (section) {
-            Section.MENU -> "Настройки"
-            Section.WIDGETS -> "Настройка виджетов"
-            Section.NOTIFICATIONS -> "Уведомления"
-            Section.SOURCES -> "Источники данных"
-            Section.GITHUB -> "Проект на GitHub"
-            Section.CONTACT -> "Связь"
+            Section.MENU -> getString(R.string.settings_title)
+            Section.WIDGETS -> getString(R.string.settings_widgets_title)
+            Section.NOTIFICATIONS -> getString(R.string.settings_notif_title)
+            Section.SOURCES -> getString(R.string.settings_sources_title)
+            Section.GITHUB -> getString(R.string.settings_github_title)
+            Section.CONTACT -> getString(R.string.settings_contact_title)
         }
         if (section == Section.NOTIFICATIONS) {
             updateNotificationPermissionBanner()
+            tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, selectedQueue)
         }
         settingsScroll.scrollTo(0, 0)
     }
@@ -241,7 +258,7 @@ class SettingsActivity : AppCompatActivity() {
         seekTransparency.progress = transparency
         updateTransparencyLabel(transparency)
 
-        // Настройки уведомлений
+        // Настройки уведомлений и языка
         switchNotifReminders.isChecked = PowerNotificationManager.isRemindersEnabled(this)
         selectedLeadMinutes = PowerNotificationManager.getLeadMinutes(this)
         switchNotifSchedule.isChecked = PowerNotificationManager.isScheduleNotifEnabled(this)
@@ -249,19 +266,21 @@ class SettingsActivity : AppCompatActivity() {
         updateLeadButtonsUi()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
+        tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, selectedQueue)
+        tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
     private fun updateTransparencyLabel(value: Int) {
-        tvTransparency.text = "Прозрачность фона виджета: $value%"
+        tvTransparency.text = getString(R.string.transparency_label_fmt, value)
         val alphaInt = (255 * (100 - value)) / 100
         previewWidgetBg.background?.alpha = alphaInt
     }
 
     private fun updatePreview() {
-        previewQueueTitle.text = "⚡️ Очередь $selectedQueue"
-        previewNextEvent.text = if (switchTimer.isChecked) "⏳ Отключение в 15:00 (через 1 ч. 50 мин.)" else ""
+        previewQueueTitle.text = "⚡️ ${getString(R.string.queue_fmt, selectedQueue)}"
+        previewNextEvent.text = if (switchTimer.isChecked) getString(R.string.preview_next_event_sample) else ""
         previewNextEvent.visibility = if (switchTimer.isChecked) View.VISIBLE else View.GONE
-        previewSensorLine.text = "📡 По датчику: 🟢 Свет есть (с 08:30)"
+        previewSensorLine.text = getString(R.string.preview_sensor_sample)
         previewSensorLine.visibility = if (switchSensor.isChecked) View.VISIBLE else View.GONE
     }
 
@@ -276,6 +295,7 @@ class SettingsActivity : AppCompatActivity() {
 
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemNotifications.setOnClickListener { openSection(Section.NOTIFICATIONS) }
+        menuItemLanguage.setOnClickListener { showLanguagePickerDialog() }
         menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
         menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
         menuItemContact.setOnClickListener { openSection(Section.CONTACT) }
@@ -295,7 +315,7 @@ class SettingsActivity : AppCompatActivity() {
                 requestNotificationPermissionOrOpenSettings()
             } else {
                 PowerNotificationManager.showTestNotification(this)
-                Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_test_sent), Toast.LENGTH_SHORT).show()
             }
         }
         btnSaveNotifications.setOnClickListener { saveNotificationSettings() }
@@ -331,22 +351,72 @@ class SettingsActivity : AppCompatActivity() {
         btnContactEmail.setOnClickListener { sendEmail() }
     }
 
+    /** Показывает диалог выбора языка (Русский / Українська / English). */
+    private fun showLanguagePickerDialog() {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_language_picker)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(
+                (resources.displayMetrics.widthPixels * 0.90).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val currentLang = LocaleHelper.getLanguage(this)
+        dialog.findViewById<View>(R.id.iv_check_ru).visibility =
+            if (currentLang == LocaleHelper.LANG_RU) View.VISIBLE else View.GONE
+        dialog.findViewById<View>(R.id.iv_check_uk).visibility =
+            if (currentLang == LocaleHelper.LANG_UK) View.VISIBLE else View.GONE
+        dialog.findViewById<View>(R.id.iv_check_en).visibility =
+            if (currentLang == LocaleHelper.LANG_EN) View.VISIBLE else View.GONE
+
+        val applyLanguage: (String) -> Unit = { chosen ->
+            dialog.dismiss()
+            if (chosen != currentLang) {
+                LocaleHelper.setLanguage(this, chosen)
+                PowerNotificationManager.createChannels(this)
+                refreshAllWidgets()
+                recreate()
+            }
+        }
+
+        dialog.findViewById<View>(R.id.row_lang_ru).setOnClickListener { applyLanguage(LocaleHelper.LANG_RU) }
+        dialog.findViewById<View>(R.id.row_lang_uk).setOnClickListener { applyLanguage(LocaleHelper.LANG_UK) }
+        dialog.findViewById<View>(R.id.row_lang_en).setOnClickListener { applyLanguage(LocaleHelper.LANG_EN) }
+        dialog.findViewById<View>(R.id.btn_close_lang).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun refreshAllWidgets() {
+        val appWidgetManager = AppWidgetManager.getInstance(this)
+        val classicIds = appWidgetManager.getAppWidgetIds(ComponentName(this, PowerWidgetProvider::class.java))
+        val colorIds = appWidgetManager.getAppWidgetIds(ComponentName(this, ColorPowerWidgetProvider::class.java))
+        classicIds.forEach { PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
+        colorIds.forEach { ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
+    }
+
     private fun openUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            Toast.makeText(this, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_open_link_error), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun sendEmail() {
         try {
             val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CONTACT_EMAIL")).apply {
-                putExtra(Intent.EXTRA_SUBJECT, "Монитор Света — Обратная связь")
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.email_subject))
             }
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Почтовое приложение не найдено ($CONTACT_EMAIL)", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_no_email_app_fmt, CONTACT_EMAIL),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -402,10 +472,14 @@ class SettingsActivity : AppCompatActivity() {
         val lead = PowerNotificationManager.getLeadMinutes(this)
 
         tvNotifMenuSubtitle.text = when {
-            !PowerNotificationManager.hasNotificationPermission(this) -> "Требуется разрешение системы"
-            !reminders && !schedule && !sensor -> "Все уведомления выключены"
-            reminders -> "Включены • напоминание за $lead мин"
-            else -> "График и датчик активны"
+            !PowerNotificationManager.hasNotificationPermission(this) ->
+                getString(R.string.settings_notif_subtitle_perm)
+            !reminders && !schedule && !sensor ->
+                getString(R.string.settings_notif_subtitle_off)
+            reminders ->
+                getString(R.string.settings_notif_subtitle_reminders_fmt, lead)
+            else ->
+                getString(R.string.settings_notif_subtitle_active)
         }
     }
 
@@ -431,7 +505,7 @@ class SettingsActivity : AppCompatActivity() {
             }
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Откройте настройки уведомлений для приложения в системе", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_open_system_notif), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -445,7 +519,7 @@ class SettingsActivity : AppCompatActivity() {
 
         NotificationScheduler.syncAll(this)
         updateNotifMenuSubtitle()
-        Toast.makeText(this, "Настройки уведомлений сохранены", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_notif_saved), Toast.LENGTH_SHORT).show()
         openSection(Section.MENU)
     }
 
@@ -474,12 +548,15 @@ class SettingsActivity : AppCompatActivity() {
         }
         prefs.apply()
         initialQueue = selectedQueue
+        if (queueChanged) {
+            NotificationScheduler.scheduleReminders(this)
+        }
 
         // Сразу перерисовываем все активные виджеты обоих типов
         classicIds.forEach { PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
         colorIds.forEach { ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
 
-        Toast.makeText(this, "Настройки сохранены!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_settings_saved), Toast.LENGTH_SHORT).show()
         openSection(Section.MENU)
     }
 

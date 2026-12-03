@@ -125,9 +125,11 @@ class PowerWidgetProvider : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
 
+        val ctx = LocaleHelper.wrap(context)
+
         // Сразу показываем кэш на текущую минуту, чтобы виджет не был пустым без сети
-        PowerRepository.getCachedStatus(context, queue)?.let { cached ->
-            applyStatusToViews(views, layoutId, cached, showTimer, showSensor, showTimeline, alphaInt)
+        PowerRepository.getCachedStatus(ctx, queue)?.let { cached ->
+            applyStatusToViews(ctx, views, layoutId, cached, showTimer, showSensor, showTimeline, alphaInt)
         }
 
         // Клик по кнопке Обновить вызывает принудительный перерасчет
@@ -141,24 +143,24 @@ class PowerWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPendingIntent)
-            views.setTextViewText(R.id.widget_updated_at, "Обновление...")
+            views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
         }
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
 
         // Фоновый запрос к серверу через единый репозиторий
         thread {
-            val outcome = PowerRepository.fetchStatus(context, queue)
+            val outcome = PowerRepository.fetchStatus(ctx, queue)
             if (outcome.status != null) {
-                PowerNotificationManager.handleStatusUpdate(context, outcome.status, allowNotify = true)
-                NotificationScheduler.scheduleReminders(context)
+                PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
+                NotificationScheduler.scheduleReminders(ctx)
             }
-            val status = outcome.status ?: PowerRepository.getCachedStatus(context, queue)
+            val status = outcome.status ?: PowerRepository.getCachedStatus(ctx, queue)
             if (status != null) {
-                applyStatusToViews(views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
+                applyStatusToViews(ctx, views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             } else if (layoutId != R.layout.widget_power_small) {
-                views.setTextViewText(R.id.widget_updated_at, "Ошибка сети")
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
                 views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
@@ -166,6 +168,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
     }
 
     private fun applyStatusToViews(
+        ctx: Context,
         views: RemoteViews,
         layoutId: Int,
         status: PowerStatusData,
@@ -174,17 +177,21 @@ class PowerWidgetProvider : AppWidgetProvider() {
         showTimeline: Boolean,
         alphaInt: Int
     ) {
-        views.setTextViewText(R.id.widget_queue_title, "⚡️ Очередь ${status.queue}")
+        views.setTextViewText(R.id.widget_queue_title, "⚡️ ${ctx.getString(R.string.queue_fmt, status.queue)}")
         if (layoutId != R.layout.widget_power_small) {
-            val timeLabel = if (status.isFromCache) "офлайн ${status.nowTime}" else status.nowTime
+            val timeLabel = if (status.isFromCache) {
+                ctx.getString(R.string.widget_offline_fmt, status.nowTime)
+            } else {
+                status.nowTime
+            }
             views.setTextViewText(R.id.widget_updated_at, timeLabel)
         }
 
         if (status.isPowerOn) {
-            views.setTextViewText(R.id.widget_status_text, "🟢 СВЕТ ЕСТЬ")
+            views.setTextViewText(R.id.widget_status_text, "🟢 ${ctx.getString(R.string.power_on)}")
             views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_on)
         } else {
-            views.setTextViewText(R.id.widget_status_text, "🔴 СВЕТА НЕТ")
+            views.setTextViewText(R.id.widget_status_text, "🔴 ${ctx.getString(R.string.power_off)}")
             views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
         }
 

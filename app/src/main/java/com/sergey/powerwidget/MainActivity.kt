@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOpenSettings: View
 
     private var currentQueue = "2.1"
+    private var appliedLang = LocaleHelper.LANG_RU
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
 
@@ -72,8 +74,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appliedLang = LocaleHelper.getLanguage(this)
         setContentView(R.layout.activity_main_aurora)
         configureStatusBar()
 
@@ -101,6 +108,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (LocaleHelper.getLanguage(this) != appliedLang) {
+            recreate()
+            return
+        }
         loadSavedQueue()
         loadStatusData()
     }
@@ -140,6 +151,10 @@ class MainActivity : AppCompatActivity() {
         btnRefresh = findViewById(R.id.btn_refresh)
         ivRefreshIcon = findViewById(R.id.iv_refresh_icon)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
+
+        btnQ12.text = getString(R.string.queue_fmt, "1.2")
+        btnQ21.text = getString(R.string.queue_fmt, "2.1")
+        btnQ41.text = getString(R.string.queue_fmt, "4.1")
     }
 
     private fun loadSavedQueue() {
@@ -196,12 +211,12 @@ class MainActivity : AppCompatActivity() {
 
         auroraWave.onScrubListener = { info ->
             if (info != null) {
-                val statusText = if (info.isPowerOn) "Свет есть" else "Света нет"
+                val statusText = getString(if (info.isPowerOn) R.string.power_on_title else R.string.power_off_title)
                 val suffix = info.intervalText?.let { " ($it)" } ?: ""
                 tvWaveInspect.text = "${info.timeHm}  •  $statusText$suffix"
                 tvWaveInspect.setTextColor(Color.parseColor(if (info.isPowerOn) "#2DD4BF" else "#F87171"))
             } else {
-                tvWaveInspect.text = "Проведите по графику, чтобы проверить час"
+                tvWaveInspect.text = getString(R.string.wave_hint)
                 tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
             }
         }
@@ -228,7 +243,7 @@ class MainActivity : AppCompatActivity() {
         if (refreshAnimator?.isRunning != true) {
             refreshAnimator?.start()
         }
-        if (tvStatusBadge.text.isNullOrBlank() || tvStatusBadge.text.toString().contains("Загрузка", ignoreCase = true)) {
+        if (tvStatusBadge.text.isNullOrBlank() || tvStatusBadge.text.toString() == getString(R.string.loading_upper)) {
             auroraRoot.setPowerState(null)
         }
     }
@@ -265,10 +280,14 @@ class MainActivity : AppCompatActivity() {
                     if (fallback != null) {
                         renderStatus(fallback)
                         if (userInitiated) {
-                            Toast.makeText(this, "Нет сети — показан офлайн-кэш", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, getString(R.string.toast_offline_fallback), Toast.LENGTH_SHORT).show()
                         }
                     } else {
-                        Toast.makeText(this, outcome.errorMessage ?: "Ошибка соединения", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this,
+                            outcome.errorMessage ?: getString(R.string.toast_connection_error),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
@@ -278,7 +297,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderStatus(status: PowerStatusData) {
         lastStatus = status
         val isPower = status.isPowerOn
-        val nextEvent = status.nextEventText
+        val nextEventShort = status.nextEventShort
         val nextEventTime = status.nextEventTime
         val totalOff = status.totalOffToday
         val dayRu = status.dayRu
@@ -289,44 +308,51 @@ class MainActivity : AppCompatActivity() {
         bannerOffline.visibility = if (isOffline) View.VISIBLE else View.GONE
 
         tvDate.text = if (isOffline) {
-            if (dayRu.isNotEmpty()) "$dayRu • офлайн-кэш ($nowTime)" else "Офлайн-кэш ($nowTime)"
+            if (dayRu.isNotEmpty()) getString(R.string.offline_at_fmt, dayRu, nowTime)
+            else getString(R.string.offline_at_short_fmt, nowTime)
         } else {
-            if (dayRu.isNotEmpty()) "$dayRu • обновлено в $nowTime" else "Обновлено в $nowTime"
+            if (dayRu.isNotEmpty()) getString(R.string.updated_at_fmt, dayRu, nowTime)
+            else getString(R.string.updated_at_short_fmt, nowTime)
         }
 
         val todayList = status.scheduleToday
         val tomorrowList = status.scheduleTomorrow
 
         auroraRoot.setPowerState(isPower)
-        tvStatusBadge.text = if (isPower) "СВЕТ ЕСТЬ" else "СВЕТА НЕТ"
+        tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
         tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
-        tvBigTimer.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
+        tvBigTimer.text = buildBigTimerText(nowTime, nextEventTime)
         auroraWave.setData(todayList, nowTime, isPower)
 
-        tvNextEvent.text = if (nextEvent.isNotEmpty()) nextEvent else "Изменений не ожидается"
+        tvNextEvent.text = if (nextEventShort.isNotEmpty()) {
+            nextEventShort
+        } else {
+            getString(R.string.no_changes_expected)
+        }
 
+        val qShort = getString(R.string.queue_short_fmt, currentQueue)
         if (isOffline) {
             tvStatusSource.setBackgroundResource(R.drawable.bg_offline_pill)
             tvStatusSource.setTextColor(Color.parseColor("#FDE68A"))
-            tvStatusSource.text = "Офлайн-кэш • график ЦЕК • оч. $currentQueue"
+            tvStatusSource.text = getString(R.string.source_offline_fmt, qShort)
         } else {
             tvStatusSource.setBackgroundResource(R.drawable.bg_glass_pill)
             tvStatusSource.setTextColor(Color.parseColor("#E6FFFFFF"))
             tvStatusSource.text = if (hasSensor) {
-                "LIVE • по датчику • оч. $currentQueue"
+                getString(R.string.source_live_fmt, qShort)
             } else {
-                "По графику ЦЕК • оч. $currentQueue"
+                getString(R.string.source_schedule_fmt, qShort)
             }
         }
 
         tvSensor.text = status.sensorText
         tvDayBalance.text = buildBalanceText(todayList)
 
-        tvTotalOff.text = if (todayList.isNotEmpty()) "без света: $totalOff" else ""
+        tvTotalOff.text = if (todayList.isNotEmpty()) getString(R.string.without_power_fmt, totalOff) else ""
         tvTodaySchedule.text = if (todayList.isNotEmpty()) {
             buildScheduleText(todayList)
         } else {
-            "Отключений на сегодня не запланировано"
+            getString(R.string.no_outages_today)
         }
 
         if (tomorrowList.isNotEmpty()) {
@@ -337,14 +363,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Форматирует крупный таймер в стиле «3ч 11м» с уменьшенными буквами единиц измерения. */
+    private fun buildBigTimerText(nowHm: String, targetHm: String): CharSequence {
+        val diff = PowerRepository.remainingMinutes(nowHm, targetHm) ?: return "--"
+        val h = diff / 60
+        val m = diff % 60
+        val hUnit = getString(R.string.unit_h_short)
+        val mUnit = getString(R.string.unit_m_short)
+        val unitColor = Color.parseColor("#99FFFFFF")
+
+        return SpannableStringBuilder().apply {
+            if (h > 0) {
+                append(h.toString())
+                val hStart = length
+                append(hUnit)
+                setSpan(RelativeSizeSpan(0.46f), hStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(unitColor), hStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append(" ")
+                append(String.format(Locale.US, "%02d", m))
+            } else {
+                append(m.toString())
+            }
+            val mStart = length
+            append(mUnit)
+            setSpan(RelativeSizeSpan(0.46f), mStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(unitColor), mStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
     /** Форматирует баланс суток с цветными точками вместо эмодзи. */
     private fun buildBalanceText(todayList: List<String>): CharSequence {
         val offMins = PowerRepository.totalOffMinutes(todayList)
         val onHours = (1440 - offMins) / 60.0
         val offHours = offMins / 60.0
 
-        val onText = String.format(Locale.US, "● %.1f ч", onHours)
-        val offText = String.format(Locale.US, "● %.1f ч", offHours)
+        val onText = "● ${getString(R.string.hours_short_fmt, onHours)}"
+        val offText = "● ${getString(R.string.hours_short_fmt, offHours)}"
         val sep = "   "
 
         return SpannableStringBuilder().apply {
@@ -396,7 +450,7 @@ class MainActivity : AppCompatActivity() {
         val tvHint = dialog.findViewById<TextView>(R.id.tv_history_hint)
         val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_history)
 
-        tvTitle.text = "История датчика • оч. $currentQueue"
+        tvTitle.text = getString(R.string.history_title_fmt, currentQueue)
         val items = PowerRepository.getSensorHistory(this, currentQueue)
         val density = resources.displayMetrics.density
 
@@ -404,10 +458,10 @@ class MainActivity : AppCompatActivity() {
             svHistory.visibility = View.GONE
             tvEmpty.visibility = View.VISIBLE
             if (lastStatus?.hasSensor == false) {
-                tvEmpty.text = "Для очереди $currentQueue датчик пока не подключён"
+                tvEmpty.text = getString(R.string.history_empty_no_sensor_fmt, currentQueue)
                 tvHint.visibility = View.GONE
             } else {
-                tvEmpty.text = "События появятся после первого обновления статуса"
+                tvEmpty.text = getString(R.string.history_empty_pending)
                 tvHint.visibility = View.VISIBLE
             }
         } else {
@@ -448,7 +502,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val tvState = TextView(this).apply {
-                    text = if (item.isPowerOn) "Свет включили" else "Свет отключили"
+                    text = getString(if (item.isPowerOn) R.string.history_turned_on else R.string.history_turned_off)
                     textSize = 14f
                     setTextColor(Color.parseColor("#E6FFFFFF"))
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -487,11 +541,11 @@ class MainActivity : AppCompatActivity() {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val cal = Calendar.getInstance()
         val todayIso = sdf.format(cal.time)
-        if (isoDate == todayIso) return "Сегодня"
+        if (isoDate == todayIso) return getString(R.string.date_today)
 
         cal.add(Calendar.DAY_OF_YEAR, -1)
         val yesterdayIso = sdf.format(cal.time)
-        if (isoDate == yesterdayIso) return "Вчера"
+        if (isoDate == yesterdayIso) return getString(R.string.date_yesterday)
 
         val parts = isoDate.split("-")
         return if (parts.size == 3) "${parts[2]}.${parts[1]}" else isoDate

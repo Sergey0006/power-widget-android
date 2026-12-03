@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Power Monitor</string>
+    <string name="widget_description">Power outage schedule and live sensor widget</string>
+    <string name="widget_color_label">Power Monitor (Color)</string>
+    <string name="widget_color_description">Color card: green when power is on, red during outage</string>
+
+    <string name="queue_default">Queue 2.1</string>
+    <string name="refresh">Refresh</string>
+    <string name="check_updates">Check for updates</string>
+
+    <string name="loading_data">Loading data...</string>
+    <string name="loading_upper">LOADING</string>
+    <string name="loading_schedule">Loading schedule...</string>
+    <string name="queue_fmt">Queue %1$s</string>
+    <string name="queue_short_fmt">q. %1$s</string>
+    <string name="updated_at_fmt">%1$s • updated at %2$s</string>
+    <string name="updated_at_short_fmt">Updated at %1$s</string>
+    <string name="offline_at_fmt">%1$s • offline (%2$s)</string>
+    <string name="offline_at_short_fmt">Offline (%1$s)</string>
+    <string name="content_refresh">Refresh status</string>
+    <string name="content_settings">Settings</string>
+
+    <string name="offline_banner_title">No internet — offline mode</string>
+    <string name="offline_banner_subtitle">Schedule and timer calculated locally</string>
+
+    <string name="power_on">POWER ON</string>
+    <string name="power_off">NO POWER</string>
+    <string name="power_on_title">Power on</string>
+    <string name="power_off_title">No power</string>
+    <string name="unit_h_short">h</string>
+    <string name="unit_m_short">m</string>
+
+    <string name="until_on_fmt">Until power on at %1$s</string>
+    <string name="until_off_fmt">Until outage at %1$s</string>
+    <string name="until_off_tomorrow_fmt">Until outage tomorrow at %1$s</string>
+    <string name="no_changes_expected">No changes expected</string>
+
+    <string name="widget_on_fmt">Power on at %1$s (in %2$s)</string>
+    <string name="widget_off_fmt">Outage at %1$s (in %2$s)</string>
+    <string name="widget_off_tomorrow_fmt">Outage tomorrow at %1$s (in %2$s)</string>
+
+    <string name="duration_hm_fmt">%1$dh %2$dm</string>
+    <string name="hours_short_fmt">%.1fh</string>
+
+    <string name="source_live_fmt">LIVE • sensor • %1$s</string>
+    <string name="source_schedule_fmt">CEK schedule • %1$s</string>
+    <string name="source_offline_fmt">Offline • CEK schedule • %1$s</string>
+
+    <string name="label_sensor">SENSOR</string>
+    <string name="label_balance">DAY BALANCE</string>
+    <string name="label_wave">24H WAVE</string>
+    <string name="label_tomorrow">TOMORROW</string>
+    <string name="checking">Checking...</string>
+    <string name="without_power_fmt">outage: %1$s</string>
+    <string name="wave_hint">Slide across the chart to inspect any hour</string>
+    <string name="no_outages_today">No outages scheduled for today</string>
+
+    <string name="sensor_online_on">By sensor: Power on%1$s</string>
+    <string name="sensor_online_off">By sensor: No power%1$s</string>
+    <string name="sensor_since_fmt">\u0020(since %1$s)</string>
+    <string name="sensor_not_connected_fmt">No sensor connected for queue %1$s</string>
+    <string name="sensor_offline_with_sensor">Sensor unavailable offline • using schedule</string>
+    <string name="sensor_offline_no_sensor">Offline mode • calculated from saved schedule</string>
+    <string name="widget_sensor_on">📡 Sensor: 🟢 Power on%1$s</string>
+    <string name="widget_sensor_off">📡 Sensor: 🔴 No power%1$s</string>
+    <string name="widget_sensor_offline">📡 Sensor unavailable offline</string>
+
+    <string name="history_title_fmt">Sensor history • q. %1$s</string>
+    <string name="history_subtitle">Actual power on and outage events</string>
+    <string name="history_empty_no_sensor_fmt">No sensor connected for queue %1$s yet</string>
+    <string name="history_empty_pending">Events will appear after the first status refresh</string>
+    <string name="history_hint">History updates automatically on each refresh</string>
+    <string name="history_turned_on">Power restored</string>
+    <string name="history_turned_off">Power lost</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="btn_close">Close</string>
+
+    <string name="widget_updating">Updating...</string>
+    <string name="widget_offline_fmt">offline %1$s</string>
+    <string name="widget_network_error">Network error</string>
+
+    <string name="toast_offline_fallback">No network — showing offline schedule</string>
+    <string name="toast_connection_error">Connection error</string>
+    <string name="server_error_code_fmt">Server returned code %1$d</string>
+
+    <string name="settings_back">Back</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_sections_header">SECTIONS</string>
+    <string name="settings_widgets_title">Widget settings</string>
+    <string name="settings_widgets_subtitle">Preview, queue, elements and transparency</string>
+    <string name="settings_notif_title">Notifications</string>
+    <string name="settings_notif_subtitle_perm">System permission required</string>
+    <string name="settings_notif_subtitle_off">All notifications disabled</string>
+    <string name="settings_notif_subtitle_reminders_fmt">Enabled • alert %1$d min before</string>
+    <string name="settings_notif_subtitle_active">Schedule and sensor alerts active</string>
+    <string name="settings_language_title">App language</string>
+    <string name="dialog_language_title">App language</string>
+    <string name="dialog_language_subtitle">Choose language for interface and notifications</string>
+    <string name="settings_sources_title">Data sources</string>
+    <string name="settings_sources_subtitle">CEK DSO and SvitloBot project</string>
+    <string name="settings_github_title">Project on GitHub</string>
+    <string name="settings_github_subtitle">Source code, releases and updates</string>
+    <string name="settings_contact_title">Contact</string>
+    <string name="settings_contact_subtitle">GitHub Issues and email</string>
+    <string name="settings_check_updates">Check for app updates</string>
+    <string name="version_fmt">Version: %1$s</string>
+    <string name="disclaimer">Unofficial non-commercial reference app. Not affiliated with PrJSC PEEM CEK or SvitloBot. Official schedules — cek.dp.ua, sensor data — svitlobot.in.ua.</string>
+
+    <string name="widgets_preview_header">WIDGET PREVIEW</string>
+    <string name="widgets_default_queue_header">DEFAULT QUEUE</string>
+    <string name="widgets_appearance_header">APPEARANCE AND ELEMENTS</string>
+    <string name="preview_next_event_sample">⏳ Outage at 15:00 (in 1h 50m)</string>
+    <string name="preview_sensor_sample">📡 Sensor: 🟢 Power on (since 08:30)</string>
+    <string name="switch_sensor_label">Sensor status</string>
+    <string name="switch_timer_label">Time until next event (timer)</string>
+    <string name="switch_timeline_label">Mini schedule for today</string>
+    <string name="transparency_label_fmt">Widget background transparency: %1$d%%</string>
+    <string name="btn_save_settings">Save settings</string>
+    <string name="toast_settings_saved">Settings saved!</string>
+
+    <string name="notif_perm_banner_title">Notifications blocked in system</string>
+    <string name="notif_perm_banner_desc">Allow notifications to receive outage alerts and sensor updates.</string>
+    <string name="notif_perm_banner_btn">Allow notifications</string>
+    <string name="notif_types_header">NOTIFICATION TYPES</string>
+    <string name="notif_active_queue_fmt">Active for queue %1$s</string>
+    <string name="notif_reminders_title">Schedule reminders</string>
+    <string name="notif_reminders_desc">Local alerts 15 or 30 min prior, work offline</string>
+    <string name="notif_lead_15_fmt">15 min before</string>
+    <string name="notif_lead_30_fmt">30 min before</string>
+    <string name="notif_schedule_title">CEK schedule changes</string>
+    <string name="notif_schedule_desc">Tomorrow schedule release and today updates</string>
+    <string name="notif_sensor_title">Sensor state changes</string>
+    <string name="notif_sensor_desc">Actual power restoration and outages</string>
+    <string name="notif_test_btn">Send test notification</string>
+    <string name="toast_notif_granted">Notifications allowed</string>
+    <string name="toast_test_sent">Test notification sent</string>
+    <string name="toast_notif_saved">Notification settings saved</string>
+    <string name="toast_open_system_notif">Open app notification settings in your system</string>
+
+    <string name="sources_legal_title">Independent status</string>
+    <string name="sources_legal_desc">Power Monitor is an independent non-commercial reference app. It does not belong to and is not affiliated with PrJSC PEEM CEK, SvitloBot, or government authorities. Names are mentioned solely as references to public information sources.</string>
+    <string name="sources_cek_title">PrJSC PEEM CEK</string>
+    <string name="sources_cek_role">Distribution system operator</string>
+    <string name="sources_cek_desc">Planned and stabilization outage schedules are sourced from open official operator publications for reference purposes. Authoritative information is published on company resources:</string>
+    <string name="sources_cek_site">Official website cek.dp.ua</string>
+    <string name="sources_cek_tg">Official Telegram @cek_info</string>
+    <string name="sources_svitlo_title">Sensor data — SvitloBot</string>
+    <string name="sources_svitlo_role">Volunteer power monitoring network</string>
+    <string name="sources_svitlo_desc">Live power presence at monitoring points is displayed from open public SvitloBot channels. The app does not conduct any fundraising on behalf of the project.</string>
+    <string name="sources_svitlo_site">Project website svitlobot.in.ua</string>
+    <string name="sources_svitlo_map">Power map svitlobot.in.ua/map</string>
+
+    <string name="github_card_title">Application source code</string>
+    <string name="github_card_desc">The source code of the Android app and widgets is fully open on GitHub. New releases are built automatically via GitHub Actions.</string>
+    <string name="github_btn_repo">Open repository on GitHub</string>
+    <string name="github_btn_releases">All releases (GitHub Releases)</string>
+    <string name="github_btn_check">Check for updates now</string>
+
+    <string name="contact_card_title">Feedback</string>
+    <string name="contact_card_desc">Found a bug, widget issue, or have a feature idea? Reach out in a convenient way:</string>
+    <string name="contact_btn_issues">Report an issue (GitHub Issues)</string>
+    <string name="contact_btn_email_fmt">Send email (%1$s)</string>
+    <string name="toast_open_link_error">Could not open link</string>
+    <string name="toast_no_email_app_fmt">No email app found (%1$s)</string>
+    <string name="email_subject">Power Monitor — Feedback</string>
+
+    <string name="widget_cfg_title">Widget configuration</string>
+    <string name="widget_cfg_subtitle">Settings will apply only to this widget</string>
+    <string name="widget_cfg_queue_header">QUEUE</string>
+    <string name="widget_cfg_appearance_header">ELEMENTS AND APPEARANCE</string>
+    <string name="widget_cfg_transparency_fmt">Background transparency: %1$d%%</string>
+    <string name="widget_cfg_apply">Apply</string>
+
+    <string name="channel_reminders_name">Schedule reminders</string>
+    <string name="channel_reminders_desc">Reminders 15 or 30 minutes before outages and power restoration</string>
+    <string name="channel_schedule_name">CEK schedule changes</string>
+    <string name="channel_schedule_desc">Tomorrow schedule release and today schedule updates</string>
+    <string name="channel_sensor_name">Power sensor</string>
+    <string name="channel_sensor_desc">Actual power restoration and outages reported by sensor</string>
+
+    <string name="notif_rem_off_title_fmt">Outage in %1$d min</string>
+    <string name="notif_rem_on_title_fmt">Power on in %1$d min</string>
+    <string name="notif_rem_off_body_fmt">Queue %1$s • scheduled outage at %2$s</string>
+    <string name="notif_rem_on_body_fmt">Queue %1$s • scheduled power on at %2$s</string>
+
+    <string name="notif_sched_canceled_title">Outage schedule canceled</string>
+    <string name="notif_sched_canceled_body_fmt">Queue %1$s • no outages scheduled for today anymore</string>
+    <string name="notif_sched_changed_today_title">Today schedule changed</string>
+    <string name="notif_sched_changed_body_fmt">Queue %1$s • %2$s</string>
+    <string name="notif_sched_tomorrow_new_title">Tomorrow schedule released</string>
+    <string name="notif_sched_tomorrow_changed_title">Tomorrow schedule changed</string>
+
+    <string name="notif_sensor_on_title">Power restored!</string>
+    <string name="notif_sensor_off_title">Power lost</string>
+    <string name="notif_sensor_body_fmt">Queue %1$s • by sensor%2$s</string>
+    <string name="notif_sensor_since_fmt">\u0020since %1$s</string>
+    <string name="notif_test_title">Notifications work</string>
+    <string name="notif_test_body_fmt">Queue %1$s • alerts set for %2$d min before events</string>
+
+    <string name="update_latest_fmt">You have the latest version (%1$s)</string>
+    <string name="update_check_failed_fmt">Failed to check updates: %1$s</string>
+    <string name="update_available_title_fmt">Update v%1$s available</string>
+    <string name="update_available_message_fmt">What\'s new:\n%1$s\n\nDownload and update now?</string>
+    <string name="update_btn_now">Update</string>
+    <string name="update_btn_later">Later</string>
+    <string name="update_downloading">Downloading update...</string>
+    <string name="update_download_error_fmt">Download failed: %1$s</string>
+    <string name="update_install_error_fmt">Could not start installer: %1$s</string>
+    <string name="update_default_notes">A new app version is available!</string>
+</resources>

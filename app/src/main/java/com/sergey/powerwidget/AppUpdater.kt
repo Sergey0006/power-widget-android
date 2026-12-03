@@ -4,7 +4,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONObject
@@ -22,6 +21,7 @@ object AppUpdater {
     private const val API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
 
     fun checkForUpdate(context: Context, showToastIfLatest: Boolean = false, onComplete: (() -> Unit)? = null) {
+        val ctx = LocaleHelper.wrap(context)
         thread {
             try {
                 val url = URL(API_URL)
@@ -34,7 +34,7 @@ object AppUpdater {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val json = JSONObject(body)
                     val tagName = json.optString("tag_name", "").removePrefix("v")
-                    val currentVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                    val currentVersion = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
 
                     val assets = json.optJSONArray("assets")
                     var downloadUrl: String? = null
@@ -50,20 +50,28 @@ object AppUpdater {
                     }
 
                     if (isNewerVersion(tagName, currentVersion) && !downloadUrl.isNullOrEmpty()) {
-                        val releaseNotes = json.optString("body", "Доступна новая версия виджета!")
+                        val releaseNotes = json.optString("body", ctx.getString(R.string.update_default_notes))
                         android.os.Handler(context.mainLooper).post {
                             showUpdateDialog(context, tagName, releaseNotes, downloadUrl)
                         }
                     } else if (showToastIfLatest) {
                         android.os.Handler(context.mainLooper).post {
-                            Toast.makeText(context, "У вас установлена последняя версия ($currentVersion)", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                ctx.getString(R.string.update_latest_fmt, currentVersion),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }
             } catch (e: Exception) {
                 if (showToastIfLatest) {
                     android.os.Handler(context.mainLooper).post {
-                        Toast.makeText(context, "Не удалось проверить обновление: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            ctx.getString(R.string.update_check_failed_fmt, e.localizedMessage ?: ""),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             } finally {
@@ -87,18 +95,20 @@ object AppUpdater {
     }
 
     private fun showUpdateDialog(context: Context, newVersion: String, notes: String, downloadUrl: String) {
+        val ctx = LocaleHelper.wrap(context)
         AlertDialog.Builder(context)
-            .setTitle("Доступно обновление v$newVersion")
-            .setMessage("Что нового:\n$notes\n\nСкачать и обновить прямо сейчас?")
-            .setPositiveButton("Обновить") { _, _ ->
+            .setTitle(ctx.getString(R.string.update_available_title_fmt, newVersion))
+            .setMessage(ctx.getString(R.string.update_available_message_fmt, notes))
+            .setPositiveButton(ctx.getString(R.string.update_btn_now)) { _, _ ->
                 downloadAndInstall(context, downloadUrl)
             }
-            .setNegativeButton("Позже", null)
+            .setNegativeButton(ctx.getString(R.string.update_btn_later), null)
             .show()
     }
 
     private fun downloadAndInstall(context: Context, downloadUrl: String) {
-        Toast.makeText(context, "Загрузка обновления...", Toast.LENGTH_SHORT).show()
+        val ctx = LocaleHelper.wrap(context)
+        Toast.makeText(context, ctx.getString(R.string.update_downloading), Toast.LENGTH_SHORT).show()
         thread {
             try {
                 val url = URL(downloadUrl)
@@ -121,13 +131,18 @@ object AppUpdater {
                 }
             } catch (e: Exception) {
                 android.os.Handler(context.mainLooper).post {
-                    Toast.makeText(context, "Ошибка скачивания: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        context,
+                        ctx.getString(R.string.update_download_error_fmt, e.localizedMessage ?: ""),
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
     }
 
     private fun installApk(context: Context, file: File) {
+        val ctx = LocaleHelper.wrap(context)
         try {
             val uri: Uri = FileProvider.getUriForFile(
                 context,
@@ -140,7 +155,11 @@ object AppUpdater {
             }
             context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "Не удалось запустить установку: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                ctx.getString(R.string.update_install_error_fmt, e.localizedMessage ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }

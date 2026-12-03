@@ -30,6 +30,10 @@ class WidgetConfigActivity : AppCompatActivity() {
     private lateinit var tvTransparency: TextView
     private lateinit var btnSave: Button
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(Activity.RESULT_CANCELED)
@@ -80,7 +84,7 @@ class WidgetConfigActivity : AppCompatActivity() {
             prefs.getInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, 0)
         ).coerceIn(0, 100)
         seekTransparency.progress = transparency
-        tvTransparency.text = "Прозрачность фона: $transparency%"
+        tvTransparency.text = getString(R.string.widget_cfg_transparency_fmt, transparency)
     }
 
     private fun setupListeners() {
@@ -90,7 +94,7 @@ class WidgetConfigActivity : AppCompatActivity() {
 
         seekTransparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvTransparency.text = "Прозрачность фона: $progress%"
+                tvTransparency.text = getString(R.string.widget_cfg_transparency_fmt, progress)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit

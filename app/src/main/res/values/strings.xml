@@ -1,12 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Монитор Света</string>
     <string name="widget_description">Виджет графика отключений и датчика света</string>
     <string name="widget_color_label">Монитор Света (Цветной)</string>
     <string name="widget_color_description">Цветная карточка: зелёная когда свет есть, красная когда света нет</string>
-    <string name="power_on">СВЕТ ЕСТЬ</string>
-    <string name="power_off">СВЕТА НЕТ</string>
+
     <string name="queue_default">Очередь 2.1</string>
     <string name="refresh">Обновить</string>
     <string name="check_updates">Проверить обновления</string>
+
+    <string name="loading_data">Загрузка данных...</string>
+    <string name="loading_upper">ЗАГРУЗКА</string>
+    <string name="loading_schedule">Загрузка графика...</string>
+    <string name="queue_fmt">Очередь %1$s</string>
+    <string name="queue_short_fmt">оч. %1$s</string>
+    <string name="updated_at_fmt">%1$s • обновлено в %2$s</string>
+    <string name="updated_at_short_fmt">Обновлено в %1$s</string>
+    <string name="offline_at_fmt">%1$s • офлайн (%2$s)</string>
+    <string name="offline_at_short_fmt">Офлайн (%1$s)</string>
+    <string name="content_refresh">Обновить статус</string>
+    <string name="content_settings">Настройки</string>
+
+    <string name="offline_banner_title">Нет интернета — офлайн-режим</string>
+    <string name="offline_banner_subtitle">График и таймер рассчитаны локально</string>
+
+    <string name="power_on">СВЕТ ЕСТЬ</string>
+    <string name="power_off">СВЕТА НЕТ</string>
+    <string name="power_on_title">Свет есть</string>
+    <string name="power_off_title">Света нет</string>
+    <string name="unit_h_short">ч</string>
+    <string name="unit_m_short">м</string>
+
+    <string name="until_on_fmt">До включения в %1$s</string>
+    <string name="until_off_fmt">До отключения в %1$s</string>
+    <string name="until_off_tomorrow_fmt">До отключения завтра в %1$s</string>
+    <string name="no_changes_expected">Изменений не ожидается</string>
+
+    <string name="widget_on_fmt">Включение в %1$s (через %2$s)</string>
+    <string name="widget_off_fmt">Отключение в %1$s (через %2$s)</string>
+    <string name="widget_off_tomorrow_fmt">Отключение завтра в %1$s (через %2$s)</string>
+
+    <string name="duration_hm_fmt">%1$d ч. %2$d мин.</string>
+    <string name="hours_short_fmt">%.1f ч</string>
+
+    <string name="source_live_fmt">LIVE • по датчику • %1$s</string>
+    <string name="source_schedule_fmt">По графику ЦЕК • %1$s</string>
+    <string name="source_offline_fmt">Офлайн • график ЦЕК • %1$s</string>
+
+    <string name="label_sensor">ДАТЧИК</string>
+    <string name="label_balance">БАЛАНС СУТОК</string>
+    <string name="label_wave">ВОЛНА СУТОК</string>
+    <string name="label_tomorrow">ЗАВТРА</string>
+    <string name="checking">Проверяется...</string>
+    <string name="without_power_fmt">без света: %1$s</string>
+    <string name="wave_hint">Проведите по графику, чтобы проверить час</string>
+    <string name="no_outages_today">Отключений на сегодня не запланировано</string>
+
+    <string name="sensor_online_on">По датчику: Свет есть%1$s</string>
+    <string name="sensor_online_off">По датчику: Света нет%1$s</string>
+    <string name="sensor_since_fmt">\u0020(с %1$s)</string>
+    <string name="sensor_not_connected_fmt">Для очереди %1$s датчик не подключён</string>
+    <string name="sensor_offline_with_sensor">Датчик недоступен офлайн • расчёт по графику</string>
+    <string name="sensor_offline_no_sensor">Офлайн-режим • расчёт по сохранённому графику</string>
+    <string name="widget_sensor_on">📡 По датчику: 🟢 Свет есть%1$s</string>
+    <string name="widget_sensor_off">📡 По датчику: 🔴 Света нет%1$s</string>
+    <string name="widget_sensor_offline">📡 Датчик недоступен офлайн</string>
+
+    <string name="history_title_fmt">История датчика • оч. %1$s</string>
+    <string name="history_subtitle">Фактические включения и отключения</string>
+    <string name="history_empty_no_sensor_fmt">Для очереди %1$s датчик пока не подключён</string>
+    <string name="history_empty_pending">События появятся после первого обновления статуса</string>
+    <string name="history_hint">История пополняется автоматически при обновлении статуса</string>
+    <string name="history_turned_on">Свет включили</string>
+    <string name="history_turned_off">Свет отключили</string>
+    <string name="date_today">Сегодня</string>
+    <string name="date_yesterday">Вчера</string>
+    <string name="btn_close">Закрыть</string>
+
+    <string name="widget_updating">Обновление...</string>
+    <string name="widget_offline_fmt">офлайн %1$s</string>
+    <string name="widget_network_error">Ошибка сети</string>
+
+    <string name="toast_offline_fallback">Нет сети — показан офлайн-график</string>
+    <string name="toast_connection_error">Ошибка соединения</string>
+    <string name="server_error_code_fmt">Сервер ответил кодом %1$d</string>
+
+    <string name="settings_back">Назад</string>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_sections_header">РАЗДЕЛЫ</string>
+    <string name="settings_widgets_title">Настройка виджетов</string>
+    <string name="settings_widgets_subtitle">Предпросмотр, очередь, элементы и прозрачность</string>
+    <string name="settings_notif_title">Уведомления</string>
+    <string name="settings_notif_subtitle_perm">Требуется разрешение системы</string>
+    <string name="settings_notif_subtitle_off">Все уведомления выключены</string>
+    <string name="settings_notif_subtitle_reminders_fmt">Включены • напоминание за %1$d мин</string>
+    <string name="settings_notif_subtitle_active">График и датчик активны</string>
+    <string name="settings_language_title">Язык приложения</string>
+    <string name="dialog_language_title">Язык приложения</string>
+    <string name="dialog_language_subtitle">Выберите язык интерфейса и уведомлений</string>
+    <string name="settings_sources_title">Источники данных</string>
+    <string name="settings_sources_subtitle">ПрАТ «ПЕЕМ «ЦЕК» и проект «СвітлоБот»</string>
+    <string name="settings_github_title">Проект на GitHub</string>
+    <string name="settings_github_subtitle">Исходный код, релизы и обновления</string>
+    <string name="settings_contact_title">Связь</string>
+    <string name="settings_contact_subtitle">GitHub Issues и электронная почта</string>
+    <string name="settings_check_updates">Проверить обновления приложения</string>
+    <string name="version_fmt">Версия: %1$s</string>
     <string name="disclaimer">Неофициальное некоммерческое справочное приложение. Не связано с ПрАТ «ПЕЕМ «ЦЕК» и проектом «СвітлоБот». Официальные графики — cek.dp.ua, данные датчиков — svitlobot.in.ua.</string>
+
+    <string name="widgets_preview_header">ПРЕДПРОСМОТР ВИДЖЕТА</string>
+    <string name="widgets_default_queue_header">ОЧЕРЕДЬ ПО УМОЛЧАНИЮ</string>
+    <string name="widgets_appearance_header">ВНЕШНИЙ ВИД И ЭЛЕМЕНТЫ</string>
+    <string name="preview_next_event_sample">⏳ Отключение в 15:00 (через 1 ч. 50 мин.)</string>
+    <string name="preview_sensor_sample">📡 По датчику: 🟢 Свет есть (с 08:30)</string>
+    <string name="switch_sensor_label">Состояние датчика</string>
+    <string name="switch_timer_label">Время до смены (таймер)</string>
+    <string name="switch_timeline_label">Мини-график на сегодня</string>
+    <string name="transparency_label_fmt">Прозрачность фона виджета: %1$d%%</string>
+    <string name="btn_save_settings">Сохранить настройки</string>
+    <string name="toast_settings_saved">Настройки сохранены!</string>
+
+    <string name="notif_perm_banner_title">Уведомления запрещены в системе</string>
+    <string name="notif_perm_banner_desc">Разрешите отправку уведомлений, чтобы получать напоминания об отключениях и сигналы датчика.</string>
+    <string name="notif_perm_banner_btn">Разрешить уведомления</string>
+    <string name="notif_types_header">ТИПЫ УВЕДОМЛЕНИЙ</string>
+    <string name="notif_active_queue_fmt">Активно для очереди %1$s</string>
+    <string name="notif_reminders_title">Предупреждения по графику</string>
+    <string name="notif_reminders_desc">Локально за 15 или 30 мин, работают без интернета</string>
+    <string name="notif_lead_15_fmt">За 15 мин</string>
+    <string name="notif_lead_30_fmt">За 30 мин</string>
+    <string name="notif_schedule_title">Изменения графика ЦЕК</string>
+    <string name="notif_schedule_desc">Появление графика на завтра и правки на сегодня</string>
+    <string name="notif_sensor_title">Срабатывания датчика</string>
+    <string name="notif_sensor_desc">Фактическое включение и отключение света</string>
+    <string name="notif_test_btn">Отправить тестовое уведомление</string>
+    <string name="toast_notif_granted">Уведомления разрешены</string>
+    <string name="toast_test_sent">Тестовое уведомление отправлено</string>
+    <string name="toast_notif_saved">Настройки уведомлений сохранены</string>
+    <string name="toast_open_system_notif">Откройте настройки уведомлений для приложения в системе</string>
+
+    <string name="sources_legal_title">Независимый статус</string>
+    <string name="sources_legal_desc">«Монитор Света» — независимое некоммерческое справочное приложение. Оно не принадлежит и не аффилировано с ПрАТ «ПЕЕМ «ЦЕК», проектом «СвітлоБот» или государственными органами. Наименования указаны исключительно для ссылки на первоисточники открытой общественно значимой информации (ст. 29 Закона Украины «Об информации»).</string>
+    <string name="sources_cek_title">ПрАТ «ПЕЕМ «ЦЕК»</string>
+    <string name="sources_cek_role">Оператор системы распределения</string>
+    <string name="sources_cek_desc">Плановые и стабилизационные графики отключений берутся из открытых официальных публикаций оператора. Данные носят справочный характер — точная и юридически значимая информация всегда размещена на ресурсах компании:</string>
+    <string name="sources_cek_site">Официальный сайт cek.dp.ua</string>
+    <string name="sources_cek_tg">Официальный Telegram @cek_info</string>
+    <string name="sources_svitlo_title">Данные датчиков — СвітлоБот</string>
+    <string name="sources_svitlo_role">Волонтёрский мониторинг наличия света</string>
+    <string name="sources_svitlo_desc">Фактический статус питания на точках наблюдения отображается по открытым публичным каналам системы «СвітлоБот». Приложение не проводит никаких сборов средств от имени проекта.</string>
+    <string name="sources_svitlo_site">Сайт проекта svitlobot.in.ua</string>
+    <string name="sources_svitlo_map">Карта света svitlobot.in.ua/map</string>
+
+    <string name="github_card_title">Исходный код приложения</string>
+    <string name="github_card_desc">Исходный код Android-приложения и виджетов полностью открыт на GitHub. Новые версии автоматически собираются через GitHub Actions и публикуются в разделе релизов.</string>
+    <string name="github_btn_repo">Открыть репозиторий на GitHub</string>
+    <string name="github_btn_releases">Все версии (GitHub Releases)</string>
+    <string name="github_btn_check">Проверить обновления сейчас</string>
+
+    <string name="contact_card_title">Обратная связь</string>
+    <string name="contact_card_desc">Нашли ошибку, баг виджета или хотите предложить идею для обновления? Напишите удобным способом:</string>
+    <string name="contact_btn_issues">Сообщить о проблеме (GitHub Issues)</string>
+    <string name="contact_btn_email_fmt">Написать на почту (%1$s)</string>
+    <string name="toast_open_link_error">Не удалось открыть ссылку</string>
+    <string name="toast_no_email_app_fmt">Почтовое приложение не найдено (%1$s)</string>
+    <string name="email_subject">Монитор Света — Обратная связь</string>
+
+    <string name="widget_cfg_title">Настройка виджета</string>
+    <string name="widget_cfg_subtitle">Настройки применятся только к этому виджету</string>
+    <string name="widget_cfg_queue_header">ОЧЕРЕДЬ</string>
+    <string name="widget_cfg_appearance_header">ЭЛЕМЕНТЫ И ВНЕШНИЙ ВИД</string>
+    <string name="widget_cfg_transparency_fmt">Прозрачность фона: %1$d%%</string>
+    <string name="widget_cfg_apply">Применить</string>
+
+    <string name="channel_reminders_name">Предупреждения по графику</string>
+    <string name="channel_reminders_desc">Напоминания за 15 или 30 минут до отключения и включения света</string>
+    <string name="channel_schedule_name">Изменения графика ЦЕК</string>
+    <string name="channel_schedule_desc">Появление графика на завтра и изменения расписания на сегодня</string>
+    <string name="channel_sensor_name">Датчик света</string>
+    <string name="channel_sensor_desc">Фактическое включение и отключение света по датчику</string>
+
+    <string name="notif_rem_off_title_fmt">Через %1$d мин. отключение света</string>
+    <string name="notif_rem_on_title_fmt">Через %1$d мин. включение света</string>
+    <string name="notif_rem_off_body_fmt">Очередь %1$s • по графику отключение в %2$s</string>
+    <string name="notif_rem_on_body_fmt">Очередь %1$s • по графику включение в %2$s</string>
+
+    <string name="notif_sched_canceled_title">График отключений отменён</string>
+    <string name="notif_sched_canceled_body_fmt">Очередь %1$s • отключений на сегодня больше не запланировано</string>
+    <string name="notif_sched_changed_today_title">Изменился график на сегодня</string>
+    <string name="notif_sched_changed_body_fmt">Очередь %1$s • %2$s</string>
+    <string name="notif_sched_tomorrow_new_title">Появился график на завтра</string>
+    <string name="notif_sched_tomorrow_changed_title">Изменился график на завтра</string>
+
+    <string name="notif_sensor_on_title">Свет включили!</string>
+    <string name="notif_sensor_off_title">Свет отключили</string>
+    <string name="notif_sensor_body_fmt">Очередь %1$s • по датчику%2$s</string>
+    <string name="notif_sensor_since_fmt">\u0020с %1$s</string>
+    <string name="notif_test_title">Уведомления работают</string>
+    <string name="notif_test_body_fmt">Очередь %1$s • предупреждения настроены за %2$d мин. до событий</string>
+
+    <string name="update_latest_fmt">У вас установлена последняя версия (%1$s)</string>
+    <string name="update_check_failed_fmt">Не удалось проверить обновление: %1$s</string>
+    <string name="update_available_title_fmt">Доступно обновление v%1$s</string>
+    <string name="update_available_message_fmt">Что нового:\n%1$s\n\nСкачать и обновить прямо сейчас?</string>
+    <string name="update_btn_now">Обновить</string>
+    <string name="update_btn_later">Позже</string>
+    <string name="update_downloading">Загрузка обновления...</string>
+    <string name="update_download_error_fmt">Ошибка скачивания: %1$s</string>
+    <string name="update_install_error_fmt">Не удалось запустить установку: %1$s</string>
+    <string name="update_default_notes">Доступна новая версия приложения!</string>
 </resources>

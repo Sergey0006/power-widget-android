@@ -30,7 +30,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Монитор Света"
+                    android:text="@string/app_name"
                     android:textColor="#FFFFFFFF"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -40,7 +40,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Загрузка данных..."
+                    android:text="@string/loading_data"
                     android:textColor="#B8FFFFFF"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -51,7 +51,7 @@
                 android:layout_height="42dp"
                 android:background="@drawable/bg_glass_icon_btn"
                 android:clickable="true"
-                android:contentDescription="Обновить статус"
+                android:contentDescription="@string/content_refresh"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless">
 
@@ -72,7 +72,7 @@
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_glass_icon_btn"
                 android:clickable="true"
-                android:contentDescription="Настройки"
+                android:contentDescription="@string/content_settings"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless">
 
@@ -103,7 +103,7 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="Очередь 1.2"
+                android:text="1.2"
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -118,7 +118,7 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="Очередь 2.1"
+                android:text="2.1"
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -132,7 +132,7 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="Очередь 4.1"
+                android:text="4.1"
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -169,7 +169,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Нет интернета — офлайн-режим"
+                    android:text="@string/offline_banner_title"
                     android:textColor="#FDE68A"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -179,7 +179,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:text="График и таймер рассчитаны локально"
+                    android:text="@string/offline_banner_subtitle"
                     android:textColor="#D9FEF3C7"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -199,7 +199,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.14"
-                android:text="ЗАГРУЗКА"
+                android:text="@string/loading_upper"
                 android:textAllCaps="true"
                 android:textColor="#2DD4BF"
                 android:textSize="13sp"
@@ -211,7 +211,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:fontFamily="sans-serif-light"
-                android:text="--:--"
+                android:text="--"
                 android:textColor="#FFFFFFFF"
                 android:textSize="56sp" />
 
@@ -235,7 +235,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="Загрузка графика..."
+                    android:text="@string/loading_schedule"
                     android:textColor="#D9FFFFFF"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -248,7 +248,7 @@
                 android:background="@drawable/bg_glass_pill"
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="5dp"
-                android:text="Очередь 2.1"
+                android:text="@string/queue_default"
                 android:textColor="#E6FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -290,7 +290,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="ДАТЧИК"
+                        android:text="@string/label_sensor"
                         android:textColor="#99FFFFFF"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -308,7 +308,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Проверяется..."
+                    android:text="@string/checking"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -339,7 +339,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="БАЛАНС СУТОК"
+                        android:text="@string/label_balance"
                         android:textColor="#99FFFFFF"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -384,7 +384,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="ВОЛНА СУТОК"
+                    android:text="@string/label_wave"
                     android:textColor="#99FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -403,7 +403,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Проведите по графику, чтобы проверить час"
+                android:text="@string/wave_hint"
                 android:textColor="#80FFFFFF"
                 android:textSize="12sp" />
 
@@ -503,7 +503,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="ЗАВТРА"
+                    android:text="@string/label_tomorrow"
                     android:textColor="#99FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />

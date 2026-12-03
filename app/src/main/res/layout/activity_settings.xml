@@ -32,7 +32,7 @@
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
                 android:paddingHorizontal="12dp"
-                android:text="Назад"
+                android:text="@string/settings_back"
                 android:textAllCaps="false"
                 android:textColor="#E6FFFFFF"
                 android:textSize="13sp"
@@ -50,7 +50,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="14dp"
                 android:layout_weight="1"
-                android:text="Настройки"
+                android:text="@string/settings_title"
                 android:textColor="#FFFFFFFF"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -69,7 +69,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="10dp"
-                android:text="РАЗДЕЛЫ"
+                android:text="@string/settings_sections_header"
                 android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -105,7 +105,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Настройка виджетов"
+                        android:text="@string/settings_widgets_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -114,7 +114,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Предпросмотр, очередь, элементы и прозрачность"
+                        android:text="@string/settings_widgets_subtitle"
                         android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -158,7 +158,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Уведомления"
+                        android:text="@string/settings_notif_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -168,7 +168,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Предупреждения, график ЦЕК и датчик"
+                        android:text="@string/settings_notif_subtitle_active"
                         android:textColor="#2DD4BF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -181,7 +181,61 @@
                     app:tint="#80FFFFFF" />
             </LinearLayout>
 
-            <!-- Пункт 3: Источники данных -->
+            <!-- Пункт 3: Язык приложения -->
+            <LinearLayout
+                android:id="@+id/menu_item_language"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_glass_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_globe"
+                    app:tint="#2DD4BF" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_language_title"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_language_subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Русский"
+                        android:textColor="#2DD4BF"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#80FFFFFF" />
+            </LinearLayout>
+
+            <!-- Пункт 4: Источники данных -->
             <LinearLayout
                 android:id="@+id/menu_item_sources"
                 android:layout_width="match_parent"
@@ -212,7 +266,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Источники данных"
+                        android:text="@string/settings_sources_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -221,7 +275,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="ПрАТ «ПЕЕМ «ЦЕК» и проект «СвітлоБот»"
+                        android:text="@string/settings_sources_subtitle"
                         android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -234,7 +288,7 @@
                     app:tint="#80FFFFFF" />
             </LinearLayout>
 
-            <!-- Пункт 3: Проект на GitHub -->
+            <!-- Пункт 5: Проект на GitHub -->
             <LinearLayout
                 android:id="@+id/menu_item_github"
                 android:layout_width="match_parent"
@@ -265,7 +319,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Проект на GitHub"
+                        android:text="@string/settings_github_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -274,7 +328,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Исходный код, релизы и обновления"
+                        android:text="@string/settings_github_subtitle"
                         android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -287,7 +341,7 @@
                     app:tint="#80FFFFFF" />
             </LinearLayout>
 
-            <!-- Пункт 4: Связь -->
+            <!-- Пункт 6: Связь -->
             <LinearLayout
                 android:id="@+id/menu_item_contact"
                 android:layout_width="match_parent"
@@ -318,7 +372,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Связь"
+                        android:text="@string/settings_contact_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -327,7 +381,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="GitHub Issues и электронная почта"
+                        android:text="@string/settings_contact_subtitle"
                         android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -346,7 +400,7 @@
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:text="Проверить обновления приложения"
+                android:text="@string/settings_check_updates"
                 android:textAllCaps="false"
                 android:textColor="#2DD4BF"
                 android:textSize="14sp"
@@ -360,14 +414,14 @@
                 app:iconTint="#2DD4BF"
                 app:strokeColor="#332DD4BF" />
 
-            <!-- Футер с версией и дисклеймером (перенесён в Настройки) -->
+            <!-- Футер с версией и дисклеймером -->
             <TextView
                 android:id="@+id/settings_tv_version"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:gravity="center"
-                android:text="Версия: 1.1.0"
+                android:text="2.0.0"
                 android:textColor="#99FFFFFF"
                 android:textSize="12sp" />
 
@@ -390,13 +444,13 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <!-- Секция 1: Предпросмотр виджета на фоне "обоев" -->
+            <!-- Секция 1: Предпросмотр виджета -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:text="ПРЕДПРОСМОТР ВИДЖЕТА"
+                android:text="@string/widgets_preview_header"
                 android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -443,7 +497,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="6dp"
                                 android:layout_weight="1"
-                                android:text="⚡️ Очередь 2.1"
+                                android:text="@string/queue_default"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -469,7 +523,7 @@
                                 android:id="@+id/preview_status_text"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="🟢 СВЕТ ЕСТЬ"
+                                android:text="@string/power_on"
                                 android:textColor="@color/text_primary"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -480,7 +534,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="5dp"
-                            android:text="⏳ Отключение в 15:00 (через 1 ч. 50 мин.)"
+                            android:text="@string/preview_next_event_sample"
                             android:textColor="@color/text_primary"
                             android:textSize="11sp" />
 
@@ -489,7 +543,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="📡 Датчик: 🟢 Свет есть"
+                            android:text="@string/preview_sensor_sample"
                             android:textColor="@color/text_secondary"
                             android:textSize="10sp" />
                     </LinearLayout>
@@ -502,7 +556,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:text="ОЧЕРЕДЬ ПО УМОЛЧАНИЮ"
+                android:text="@string/widgets_default_queue_header"
                 android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -562,7 +616,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:text="ВНЕШНИЙ ВИД И ЭЛЕМЕНТЫ"
+                android:text="@string/widgets_appearance_header"
                 android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -596,7 +650,7 @@
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:checked="true"
-                        android:text="Состояние датчика"
+                        android:text="@string/switch_sensor_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
                         app:thumbTint="@color/switch_thumb_aurora"
@@ -628,7 +682,7 @@
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:checked="true"
-                        android:text="Время до смены (таймер)"
+                        android:text="@string/switch_timer_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
                         app:thumbTint="@color/switch_thumb_aurora"
@@ -660,7 +714,7 @@
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:checked="true"
-                        android:text="Мини-график на сегодня"
+                        android:text="@string/switch_timeline_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
                         app:thumbTint="@color/switch_thumb_aurora"
@@ -677,7 +731,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Прозрачность фона виджета: 0%"
+                    android:text="0%"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp" />
 
@@ -687,7 +741,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:layout_marginBottom="8dp"
-                    android:contentDescription="Прозрачность фона виджета"
                     android:max="100"
                     android:progress="0"
                     android:progressTint="#2DD4BF"
@@ -698,7 +751,7 @@
                 android:id="@+id/settings_btn_save"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:text="Сохранить настройки"
+                android:text="@string/btn_save_settings"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFFFF"
                 android:textSize="15sp"
@@ -746,7 +799,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Независимый статус"
+                        android:text="@string/sources_legal_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -757,7 +810,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="«Монитор Света» — независимое некоммерческое справочное приложение. Оно не принадлежит и не аффилировано с ПрАТ «ПЕЕМ «ЦЕК», проектом «СвітлоБот» или государственными органами. Наименования указаны исключительно для ссылки на первоисточники открытой общественно значимой информации (ст. 29 Закона Украины «Об информации»)."
+                    android:text="@string/sources_legal_desc"
                     android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -788,7 +841,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="ПрАТ «ПЕЕМ «ЦЕК»"
+                        android:text="@string/sources_cek_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -798,7 +851,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Оператор системы распределения"
+                    android:text="@string/sources_cek_role"
                     android:textColor="#2DD4BF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -808,7 +861,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="Плановые и стабилизационные графики отключений берутся из открытых официальных публикаций оператора. Данные носят справочный характер — точная и юридически значимая информация всегда размещена на ресурсах компании:"
+                    android:text="@string/sources_cek_desc"
                     android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
@@ -818,7 +871,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="12dp"
-                    android:text="Официальный сайт cek.dp.ua"
+                    android:text="@string/sources_cek_site"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -837,7 +890,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:text="Официальный Telegram @cek_info"
+                    android:text="@string/sources_cek_tg"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -876,7 +929,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Данные датчиков — СвітлоБот"
+                        android:text="@string/sources_svitlo_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -886,7 +939,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Волонтёрский мониторинг наличия света"
+                    android:text="@string/sources_svitlo_role"
                     android:textColor="#2DD4BF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -896,7 +949,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="Фактический статус питания на точках наблюдения отображается по открытым публичным каналам системы «СвітлоБот». Приложение не проводит никаких сборов средств от имени проекта."
+                    android:text="@string/sources_svitlo_desc"
                     android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
@@ -906,7 +959,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="12dp"
-                    android:text="Сайт проекта svitlobot.in.ua"
+                    android:text="@string/sources_svitlo_site"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -925,7 +978,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:text="Карта света svitlobot.in.ua/map"
+                    android:text="@string/sources_svitlo_map"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -972,7 +1025,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Исходный код приложения"
+                        android:text="@string/github_card_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -992,7 +1045,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="Исходный код Android-приложения и виджетов полностью открыт на GitHub. Новые версии автоматически собираются через GitHub Actions и публикуются в разделе релизов."
+                    android:text="@string/github_card_desc"
                     android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
@@ -1002,7 +1055,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="14dp"
-                    android:text="Открыть репозиторий на GitHub"
+                    android:text="@string/github_btn_repo"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
@@ -1021,7 +1074,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="8dp"
-                    android:text="Все версии (GitHub Releases)"
+                    android:text="@string/github_btn_releases"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
@@ -1039,7 +1092,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
-                    android:text="Проверить обновления сейчас"
+                    android:text="@string/github_btn_check"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
@@ -1086,7 +1139,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Обратная связь"
+                        android:text="@string/contact_card_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -1097,7 +1150,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="Нашли ошибку, баг виджета или хотите предложить идею для обновления? Напишите удобным способом:"
+                    android:text="@string/contact_card_desc"
                     android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
@@ -1107,7 +1160,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="14dp"
-                    android:text="Сообщить о проблеме (GitHub Issues)"
+                    android:text="@string/contact_btn_issues"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -1126,7 +1179,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="8dp"
-                    android:text="Написать на почту (sergejgardubej49@gmail.com)"
+                    android:text="Email"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -1177,7 +1230,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Уведомления запрещены в системе"
+                        android:text="@string/notif_perm_banner_title"
                         android:textColor="#FDE68A"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -1187,7 +1240,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Разрешите отправку уведомлений, чтобы получать напоминания об отключениях и сигналы датчика."
+                    android:text="@string/notif_perm_banner_desc"
                     android:textColor="#D9FEF3C7"
                     android:textSize="12sp" />
 
@@ -1196,7 +1249,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="42dp"
                     android:layout_marginTop="10dp"
-                    android:text="Разрешить уведомления"
+                    android:text="@string/notif_perm_banner_btn"
                     android:textAllCaps="false"
                     android:textColor="#111827"
                     android:textSize="13sp"
@@ -1205,15 +1258,33 @@
                     app:cornerRadius="10dp" />
             </LinearLayout>
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_marginBottom="8dp"
-                android:text="ТИПЫ УВЕДОМЛЕНИЙ"
-                android:textColor="#99FFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/notif_types_header"
+                    android:textColor="#99FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_notif_active_queue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="#2DD4BF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -1249,7 +1320,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Предупреждения по графику"
+                            android:text="@string/notif_reminders_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -1258,7 +1329,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Локально за 15 или 30 мин, работают без интернета"
+                            android:text="@string/notif_reminders_desc"
                             android:textColor="#8CFFFFFF"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1290,7 +1361,7 @@
                         android:layout_weight="1"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="За 15 мин"
+                        android:text="@string/notif_lead_15_fmt"
                         android:textAllCaps="false"
                         android:textSize="13sp"
                         android:textStyle="bold"
@@ -1305,7 +1376,7 @@
                         android:layout_weight="1"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="За 30 мин"
+                        android:text="@string/notif_lead_30_fmt"
                         android:textAllCaps="false"
                         android:textSize="13sp"
                         android:textStyle="bold"
@@ -1343,7 +1414,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Изменения графика ЦЕК"
+                            android:text="@string/notif_schedule_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -1352,7 +1423,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Появление графика на завтра и правки на сегодня"
+                            android:text="@string/notif_schedule_desc"
                             android:textColor="#8CFFFFFF"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1396,7 +1467,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Срабатывания датчика"
+                            android:text="@string/notif_sensor_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="14sp"
                             android:textStyle="bold" />
@@ -1405,7 +1476,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Фактическое включение и отключение света"
+                            android:text="@string/notif_sensor_desc"
                             android:textColor="#8CFFFFFF"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -1426,7 +1497,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
                 android:layout_marginBottom="10dp"
-                android:text="Отправить тестовое уведомление"
+                android:text="@string/notif_test_btn"
                 android:textAllCaps="false"
                 android:textColor="#2DD4BF"
                 android:textSize="14sp"
@@ -1443,7 +1514,7 @@
                 android:id="@+id/btn_save_notifications"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:text="Сохранить настройки"
+                android:text="@string/btn_save_settings"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFFFF"
                 android:textSize="15sp"

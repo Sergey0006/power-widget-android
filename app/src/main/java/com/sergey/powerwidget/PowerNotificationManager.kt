@@ -19,7 +19,7 @@ import java.util.Locale
  * Централизованный менеджер уведомлений:
  * - создаёт 3 отдельных канала уведомлений (предупреждения, график ЦЕК, датчик);
  * - проверяет разрешение POST_NOTIFICATIONS;
- * - отслеживает изменения графика и состояния датчика без ложных срабатываний.
+ * - отслеживает изменения графика и состояния датчика только для основной очереди.
  */
 object PowerNotificationManager {
 
@@ -57,32 +57,33 @@ object PowerNotificationManager {
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NOTIF_SENSOR, true)
 
-    /** Создаёт 3 канала уведомлений (Android 8+). */
+    /** Создаёт или обновляет названия 3 каналов уведомлений на выбранном языке. */
     fun createChannels(context: Context) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val ctx = LocaleHelper.wrap(context)
+        val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
         val reminders = NotificationChannel(
             CHANNEL_REMINDERS,
-            "Предупреждения по графику",
+            ctx.getString(R.string.channel_reminders_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Напоминания за 15 или 30 минут до отключения и включения света"
+            description = ctx.getString(R.string.channel_reminders_desc)
         }
 
         val schedule = NotificationChannel(
             CHANNEL_SCHEDULE,
-            "Изменения графика ЦЕК",
+            ctx.getString(R.string.channel_schedule_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Появление графика на завтра и изменения расписания на сегодня"
+            description = ctx.getString(R.string.channel_schedule_desc)
         }
 
         val sensor = NotificationChannel(
             CHANNEL_SENSOR,
-            "Датчик света",
+            ctx.getString(R.string.channel_sensor_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Фактическое включение и отключение света по датчику"
+            description = ctx.getString(R.string.channel_sensor_desc)
         }
 
         manager.createNotificationChannels(listOf(reminders, schedule, sensor))
@@ -108,18 +109,18 @@ object PowerNotificationManager {
         eventHm: String,
         leadMinutes: Int
     ) {
-        val title = if (isPowerOff) {
-            "Через $leadMinutes мин. отключение света"
-        } else {
-            "Через $leadMinutes мин. включение света"
-        }
-        val body = if (isPowerOff) {
-            "Очередь $queue • по графику отключение в $eventHm"
-        } else {
-            "Очередь $queue • по графику включение в $eventHm"
-        }
+        val ctx = LocaleHelper.wrap(context)
+        val title = ctx.getString(
+            if (isPowerOff) R.string.notif_rem_off_title_fmt else R.string.notif_rem_on_title_fmt,
+            leadMinutes
+        )
+        val body = ctx.getString(
+            if (isPowerOff) R.string.notif_rem_off_body_fmt else R.string.notif_rem_on_body_fmt,
+            queue,
+            eventHm
+        )
         val notifId = 1000 + (queue.hashCode() and 0xFF) * 10 + if (isPowerOff) 1 else 2
-        postNotification(context, CHANNEL_REMINDERS, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+        postNotification(ctx, CHANNEL_REMINDERS, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
     /** Показывает уведомление об изменении или появлении графика ЦЕК. */
@@ -141,36 +142,44 @@ object PowerNotificationManager {
         isPowerOn: Boolean,
         since: String
     ) {
-        val title = if (isPowerOn) "Свет включили!" else "Свет отключили"
-        val sincePart = if (since.isNotEmpty()) " с $since" else ""
-        val body = "Очередь $queue • по датчику$sincePart"
+        val ctx = LocaleHelper.wrap(context)
+        val title = ctx.getString(if (isPowerOn) R.string.notif_sensor_on_title else R.string.notif_sensor_off_title)
+        val sincePart = if (since.isNotEmpty()) ctx.getString(R.string.notif_sensor_since_fmt, since) else ""
+        val body = ctx.getString(R.string.notif_sensor_body_fmt, queue, sincePart)
         val notifId = 3000 + (queue.hashCode() and 0xFF)
-        postNotification(context, CHANNEL_SENSOR, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+        postNotification(ctx, CHANNEL_SENSOR, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
     /** Отправляет тестовое уведомление для проверки работы. */
     fun showTestNotification(context: Context) {
-        val queue = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val ctx = LocaleHelper.wrap(context)
+        val queue = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
-        val lead = getLeadMinutes(context)
+        val lead = getLeadMinutes(ctx)
         postNotification(
-            context,
+            ctx,
             CHANNEL_REMINDERS,
             9001,
-            "Уведомления работают",
-            "Очередь $queue • предупреждения настроены за $lead мин. до событий",
+            ctx.getString(R.string.notif_test_title),
+            ctx.getString(R.string.notif_test_body_fmt, queue, lead),
             NotificationCompat.PRIORITY_HIGH
         )
     }
 
     /**
-     * Сравнивает свежий онлайн-статус с сохранённым эталоном и отправляет уведомления
-     * об изменении графика ЦЕК или переключении датчика.
+     * Сравнивает свежий онлайн-статус с сохранённым эталоном (строго для основной очереди)
+     * и отправляет уведомления об изменении графика ЦЕК или переключении датчика.
      */
     fun handleStatusUpdate(context: Context, status: PowerStatusData, allowNotify: Boolean) {
         if (status.isFromCache) return
 
-        val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val ctx = LocaleHelper.wrap(context)
+        val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Защита от уведомлений по другим очередям с отдельных виджетов
+        val activeQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        if (status.queue != activeQueue) return
+
         val q = status.queue
         val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
         val todayStr = status.scheduleToday.joinToString(",")
@@ -180,38 +189,37 @@ object PowerNotificationManager {
         val savedToday = prefs.getString(KEY_LAST_TODAY_PREFIX + q, "") ?: ""
         val savedTomorrow = prefs.getString(KEY_LAST_TOMORROW_PREFIX + q, "") ?: ""
 
-        if (savedDate == todayIso && allowNotify && isScheduleNotifEnabled(context)) {
+        if (savedDate == todayIso && allowNotify && isScheduleNotifEnabled(ctx)) {
             if (todayStr != savedToday) {
                 if (status.scheduleToday.isEmpty()) {
                     showScheduleNotification(
-                        context,
+                        ctx,
                         q,
-                        "График отключений отменён",
-                        "Очередь $q • отключений на сегодня больше не запланировано",
+                        ctx.getString(R.string.notif_sched_canceled_title),
+                        ctx.getString(R.string.notif_sched_canceled_body_fmt, q),
                         isTomorrow = false
                     )
                 } else {
                     showScheduleNotification(
-                        context,
+                        ctx,
                         q,
-                        "Изменился график на сегодня",
-                        "Очередь $q • ${status.scheduleToday.joinToString(", ")}",
+                        ctx.getString(R.string.notif_sched_changed_today_title),
+                        ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", ")),
                         isTomorrow = false
                     )
                 }
             }
 
             if (tomorrowStr.isNotEmpty() && tomorrowStr != savedTomorrow) {
-                val title = if (savedTomorrow.isEmpty()) {
-                    "Появился график на завтра"
-                } else {
-                    "Изменился график на завтра"
-                }
+                val title = ctx.getString(
+                    if (savedTomorrow.isEmpty()) R.string.notif_sched_tomorrow_new_title
+                    else R.string.notif_sched_tomorrow_changed_title
+                )
                 showScheduleNotification(
-                    context,
+                    ctx,
                     q,
                     title,
-                    "Очередь $q • ${status.scheduleTomorrow.joinToString(", ")}",
+                    ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", ")),
                     isTomorrow = true
                 )
             }
@@ -226,8 +234,8 @@ object PowerNotificationManager {
             val newState = if (status.sensorPower) "on" else "off"
             val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + q, null)
 
-            if (savedPower != null && savedPower != newState && allowNotify && isSensorNotifEnabled(context)) {
-                showSensorNotification(context, q, status.sensorPower, status.sensorSince)
+            if (savedPower != null && savedPower != newState && allowNotify && isSensorNotifEnabled(ctx)) {
+                showSensorNotification(ctx, q, status.sensorPower, status.sensorSince)
             }
 
             editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + q, newState)

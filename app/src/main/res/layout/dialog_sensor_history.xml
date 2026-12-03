@@ -27,7 +27,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="История датчика • оч. 2.1"
+            android:text="@string/label_sensor"
             android:textColor="#FFFFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Фактические включения и отключения"
+        android:text="@string/history_subtitle"
         android:textColor="#8CFFFFFF"
         android:textSize="12sp" />
 
@@ -53,7 +53,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingVertical="20dp"
-        android:text="События появятся после обновления статуса"
+        android:text="@string/history_empty_pending"
         android:textColor="#99FFFFFF"
         android:textSize="13sp"
         android:visibility="gone" />
@@ -76,7 +76,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="История пополняется автоматически при обновлении статуса"
+        android:text="@string/history_hint"
         android:textColor="#73FFFFFF"
         android:textSize="11sp" />
 
@@ -85,7 +85,7 @@
         android:layout_width="match_parent"
         android:layout_height="46dp"
         android:layout_marginTop="14dp"
-        android:text="Закрыть"
+        android:text="@string/btn_close"
         android:textAllCaps="false"
         android:textColor="#FFFFFFFF"
         android:textSize="14sp"

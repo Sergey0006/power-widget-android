@@ -37,7 +37,8 @@ data class PowerStatusData(
     val isFromCache: Boolean,
     val sensorPower: Boolean? = null,
     val sensorSince: String = "",
-    val widgetSensorText: String = ""
+    val widgetSensorText: String = "",
+    val nextEventShort: String = ""
 )
 
 /**
@@ -77,12 +78,14 @@ object PowerRepository {
                 val json = JSONObject(body)
                 saveCache(context, queue, body)
                 recordSensorHistoryFromJson(context, queue, json)
-                FetchOutcome(status = parseOnlineJson(queue, json, isFromCache = false))
+                FetchOutcome(status = parseOnlineJson(context, queue, json, isFromCache = false))
             } else {
-                FetchOutcome(status = null, errorMessage = "Сервер ответил кодом ${conn.responseCode}")
+                val ctx = LocaleHelper.wrap(context)
+                FetchOutcome(status = null, errorMessage = ctx.getString(R.string.server_error_code_fmt, conn.responseCode))
             }
         } catch (e: Exception) {
-            FetchOutcome(status = null, errorMessage = e.localizedMessage ?: "Ошибка соединения")
+            val ctx = LocaleHelper.wrap(context)
+            FetchOutcome(status = null, errorMessage = e.localizedMessage ?: ctx.getString(R.string.toast_connection_error))
         }
     }
 
@@ -97,7 +100,7 @@ object PowerRepository {
 
         return try {
             val json = JSONObject(rawJson)
-            recalculateOffline(queue, json, cachedDate)
+            recalculateOffline(context, queue, json, cachedDate)
         } catch (_: Exception) {
             null
         }
@@ -233,7 +236,8 @@ object PowerRepository {
         return null
     }
 
-    private fun parseOnlineJson(queue: String, json: JSONObject, isFromCache: Boolean): PowerStatusData? {
+    private fun parseOnlineJson(context: Context, queue: String, json: JSONObject, isFromCache: Boolean): PowerStatusData? {
+        val ctx = LocaleHelper.wrap(context)
         val activeQ = json.optJSONObject("active_queue") ?: return null
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
@@ -250,43 +254,74 @@ object PowerRepository {
                 sensorObj.optBoolean("power", true)
             }
             val sSince = sensorObj.optString("since", "").trim()
-            val sinceSuffix = if (sSince.isNotEmpty()) " (с $sSince)" else ""
+            val sinceSuffix = if (sSince.isNotEmpty()) ctx.getString(R.string.sensor_since_fmt, sSince) else ""
             sensorPower = sPower
             sensorSince = sSince
-            sensorText = if (sPower) "По датчику: Свет есть$sinceSuffix" else "По датчику: Света нет$sinceSuffix"
-            widgetSensorText = if (sPower) {
-                "📡 По датчику: 🟢 Свет есть$sinceSuffix"
-            } else {
-                "📡 По датчику: 🔴 Света нет$sinceSuffix"
-            }
+            sensorText = ctx.getString(
+                if (sPower) R.string.sensor_online_on else R.string.sensor_online_off,
+                sinceSuffix
+            )
+            widgetSensorText = ctx.getString(
+                if (sPower) R.string.widget_sensor_on else R.string.widget_sensor_off,
+                sinceSuffix
+            )
         } else {
             sensorPower = null
             sensorSince = ""
-            sensorText = "Для очереди $queue датчик не подключён"
+            sensorText = ctx.getString(R.string.sensor_not_connected_fmt, queue)
             widgetSensorText = ""
         }
+
+        val nowTime = json.optString("now", currentHm())
+        val todayList = jsonArrayToList(activeQ.optJSONArray("schedule_today"))
+        val tomorrowList = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow"))
+        val nextEventType = activeQ.optString("next_event_type", "")
+        val nextEventTime = activeQ.optString("next_event_time", "")
+        val rawNextText = activeQ.optString("next_event_text", "")
+        val isTomorrowEvent = rawNextText.contains("завтра", ignoreCase = true)
+
+        val nextEventShort: String
+        val nextEventText: String
+        if (nextEventType.isNotEmpty() && nextEventTime.isNotEmpty()) {
+            val remMins = remainingMinutes(nowTime, nextEventTime, isTomorrowEvent) ?: 0
+            nextEventShort = buildShortEventText(ctx, nextEventType, nextEventTime, isTomorrowEvent)
+            nextEventText = buildWidgetEventText(ctx, nextEventType, nextEventTime, remMins, isTomorrowEvent)
+        } else {
+            nextEventShort = ""
+            nextEventText = rawNextText
+        }
+
+        val dayIso = normalizeIsoDate(json.optString("date", ""))
+        val dayLocalized = if (dayIso != null) {
+            parseIsoCalendar(dayIso)?.let { formatLocalizedDay(ctx, it) } ?: json.optString("day_ru", "")
+        } else {
+            json.optString("day_ru", "")
+        }
+        val totalOffStr = formatDuration(ctx, totalOffMinutes(todayList))
 
         return PowerStatusData(
             queue = queue,
             isPowerOn = activeQ.optBoolean("power", true),
-            nowTime = json.optString("now", currentHm()),
-            dayRu = json.optString("day_ru", ""),
-            nextEventTime = activeQ.optString("next_event_time", ""),
-            nextEventType = activeQ.optString("next_event_type", ""),
-            nextEventText = activeQ.optString("next_event_text", ""),
-            scheduleToday = jsonArrayToList(activeQ.optJSONArray("schedule_today")),
-            scheduleTomorrow = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow")),
-            totalOffToday = activeQ.optString("total_off_today", ""),
+            nowTime = nowTime,
+            dayRu = dayLocalized,
+            nextEventTime = nextEventTime,
+            nextEventType = nextEventType,
+            nextEventText = nextEventText,
+            scheduleToday = todayList,
+            scheduleTomorrow = tomorrowList,
+            totalOffToday = totalOffStr,
             hasSensor = hasSensor,
             sensorText = sensorText,
             isFromCache = isFromCache,
             sensorPower = sensorPower,
             sensorSince = sensorSince,
-            widgetSensorText = widgetSensorText
+            widgetSensorText = widgetSensorText,
+            nextEventShort = nextEventShort
         )
     }
 
-    private fun recalculateOffline(queue: String, json: JSONObject, cachedDate: String?): PowerStatusData? {
+    private fun recalculateOffline(context: Context, queue: String, json: JSONObject, cachedDate: String?): PowerStatusData? {
+        val ctx = LocaleHelper.wrap(context)
         val activeQ = json.optJSONObject("active_queue") ?: return null
         val cal = Calendar.getInstance()
         val todayIso = formatIsoDate(cal)
@@ -307,7 +342,7 @@ object PowerRepository {
         val nowMinute = cal.get(Calendar.MINUTE)
         val nowMin = nowHour * 60 + nowMinute
         val nowHm = String.format(Locale.US, "%02d:%02d", nowHour, nowMinute)
-        val dayRu = formatDayRu(cal)
+        val dayLocalized = formatLocalizedDay(ctx, cal)
 
         val parsedToday = todayList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
         val parsedTomorrow = tomorrowList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
@@ -318,6 +353,7 @@ object PowerRepository {
         var nextEventTime = ""
         var nextEventType = ""
         var nextEventText = ""
+        var nextEventShort = ""
 
         if (!isPowerOn && activeOff != null) {
             nextEventType = "on"
@@ -334,7 +370,8 @@ object PowerRepository {
             }
             nextEventTime = displayEndHm
             val remaining = (endMinTotal - nowMin).coerceAtLeast(0)
-            nextEventText = "Включение в $displayEndHm (через ${formatDurationRu(remaining)})"
+            nextEventText = buildWidgetEventText(ctx, "on", displayEndHm, remaining, isTomorrow = false)
+            nextEventShort = buildShortEventText(ctx, "on", displayEndHm, isTomorrow = false)
         } else {
             val nextToday = parsedToday.firstOrNull { it.first > nowMin }
             if (nextToday != null) {
@@ -342,34 +379,34 @@ object PowerRepository {
                 val startHm = String.format(Locale.US, "%02d:%02d", nextToday.first / 60, nextToday.first % 60)
                 nextEventTime = startHm
                 val remaining = nextToday.first - nowMin
-                nextEventText = "Отключение в $startHm (через ${formatDurationRu(remaining)})"
+                nextEventText = buildWidgetEventText(ctx, "off", startHm, remaining, isTomorrow = false)
+                nextEventShort = buildShortEventText(ctx, "off", startHm, isTomorrow = false)
             } else if (parsedTomorrow.isNotEmpty()) {
                 nextEventType = "off"
                 val nextTom = parsedTomorrow.first()
                 val startHm = String.format(Locale.US, "%02d:%02d", nextTom.first / 60, nextTom.first % 60)
                 nextEventTime = startHm
                 val remaining = (1440 - nowMin) + nextTom.first
-                nextEventText = "Отключение завтра в $startHm (через ${formatDurationRu(remaining)})"
+                nextEventText = buildWidgetEventText(ctx, "off", startHm, remaining, isTomorrow = true)
+                nextEventShort = buildShortEventText(ctx, "off", startHm, isTomorrow = true)
             }
         }
 
         val offMinutes = totalOffMinutes(todayList)
-        val totalOffStr = formatDurationRu(offMinutes)
+        val totalOffStr = formatDuration(ctx, offMinutes)
 
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
-        val sensorText = if (hasSensor) {
-            "Датчик недоступен офлайн • расчёт по графику"
-        } else {
-            "Офлайн-режим • расчёт по сохранённому графику"
-        }
-        val widgetSensorText = if (hasSensor) "📡 Датчик недоступен офлайн" else ""
+        val sensorText = ctx.getString(
+            if (hasSensor) R.string.sensor_offline_with_sensor else R.string.sensor_offline_no_sensor
+        )
+        val widgetSensorText = if (hasSensor) ctx.getString(R.string.widget_sensor_offline) else ""
 
         return PowerStatusData(
             queue = queue,
             isPowerOn = isPowerOn,
             nowTime = nowHm,
-            dayRu = dayRu,
+            dayRu = dayLocalized,
             nextEventTime = nextEventTime,
             nextEventType = nextEventType,
             nextEventText = nextEventText,
@@ -381,7 +418,8 @@ object PowerRepository {
             isFromCache = true,
             sensorPower = null,
             sensorSince = "",
-            widgetSensorText = widgetSensorText
+            widgetSensorText = widgetSensorText,
+            nextEventShort = nextEventShort
         )
     }
 
@@ -438,11 +476,45 @@ object PowerRepository {
         return h * 60 + m
     }
 
-    fun formatDurationRu(totalMinutes: Int): String {
+    fun remainingMinutes(nowHm: String, targetHm: String, isTomorrow: Boolean = false): Int? {
+        if (targetHm.isBlank()) return null
+        val nowMin = hmToMinutes(nowHm) ?: return null
+        val targetMin = hmToMinutes(targetHm) ?: return null
+        return if (isTomorrow) {
+            (1440 - nowMin) + targetMin
+        } else {
+            ((targetMin - nowMin) + 1440) % 1440
+        }
+    }
+
+    fun formatDuration(context: Context, totalMinutes: Int): String {
         val safe = totalMinutes.coerceAtLeast(0)
         val h = safe / 60
         val m = safe % 60
-        return "$h ч. $m мин."
+        return context.getString(R.string.duration_hm_fmt, h, m)
+    }
+
+    private fun buildShortEventText(ctx: Context, eventType: String, timeHm: String, isTomorrow: Boolean): String {
+        return when {
+            eventType == "on" -> ctx.getString(R.string.until_on_fmt, timeHm)
+            isTomorrow -> ctx.getString(R.string.until_off_tomorrow_fmt, timeHm)
+            else -> ctx.getString(R.string.until_off_fmt, timeHm)
+        }
+    }
+
+    private fun buildWidgetEventText(
+        ctx: Context,
+        eventType: String,
+        timeHm: String,
+        remainingMinutes: Int,
+        isTomorrow: Boolean
+    ): String {
+        val dur = formatDuration(ctx, remainingMinutes)
+        return when {
+            eventType == "on" -> ctx.getString(R.string.widget_on_fmt, timeHm, dur)
+            isTomorrow -> ctx.getString(R.string.widget_off_tomorrow_fmt, timeHm, dur)
+            else -> ctx.getString(R.string.widget_off_fmt, timeHm, dur)
+        }
     }
 
     private fun parseInterval(interval: String): Pair<Int, Int>? {
@@ -455,6 +527,19 @@ object PowerRepository {
         return start to end
     }
 
+    private fun parseIsoCalendar(isoDate: String): Calendar? {
+        val parts = isoDate.split("-")
+        if (parts.size != 3) return null
+        val year = parts[0].toIntOrNull() ?: return null
+        val month = parts[1].toIntOrNull() ?: return null
+        val day = parts[2].toIntOrNull() ?: return null
+        return Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month - 1)
+            set(Calendar.DAY_OF_MONTH, day)
+        }
+    }
+
     private fun formatIsoDate(cal: Calendar): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         return sdf.format(cal.time)
@@ -465,12 +550,11 @@ object PowerRepository {
         return String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
     }
 
-    private fun formatDayRu(cal: Calendar): String {
-        val days = arrayOf("Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота")
-        val months = arrayOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
-        val dow = days.getOrElse(cal.get(Calendar.DAY_OF_WEEK) - 1) { "" }
-        val dayNum = cal.get(Calendar.DAY_OF_MONTH)
-        val month = months.getOrElse(cal.get(Calendar.MONTH)) { "" }
-        return "$dow, $dayNum $month"
+    private fun formatLocalizedDay(ctx: Context, cal: Calendar): String {
+        val lang = LocaleHelper.getLanguage(ctx)
+        val locale = LocaleHelper.getLocaleForCode(lang)
+        val pattern = if (lang == LocaleHelper.LANG_EN) "EEEE, MMMM d" else "EEEE, d MMMM"
+        val raw = SimpleDateFormat(pattern, locale).format(cal.time)
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
 }

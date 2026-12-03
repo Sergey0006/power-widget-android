@@ -151,6 +151,10 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
 
         thread {
             val outcome = PowerRepository.fetchStatus(context, queue)
+            if (outcome.status != null) {
+                PowerNotificationManager.handleStatusUpdate(context, outcome.status, allowNotify = true)
+                NotificationScheduler.scheduleReminders(context)
+            }
             val status = outcome.status ?: PowerRepository.getCachedStatus(context, queue)
             if (status != null) {
                 applyStatusToViews(views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)

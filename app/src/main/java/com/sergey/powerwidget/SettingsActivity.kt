@@ -1,5 +1,6 @@
 package com.sergey.powerwidget
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -7,7 +8,9 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.ScrollView
@@ -15,6 +18,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
@@ -22,11 +26,12 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
 
-    private enum class Section { MENU, WIDGETS, SOURCES, GITHUB, CONTACT }
+    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, SOURCES, GITHUB, CONTACT }
 
     private var currentSection = Section.MENU
     private var selectedQueue = "2.1"
     private var initialQueue = "2.1"
+    private var selectedLeadMinutes = 15
 
     private lateinit var settingsScroll: ScrollView
     private lateinit var btnBack: Button
@@ -35,15 +40,40 @@ class SettingsActivity : AppCompatActivity() {
     // Контейнеры разделов
     private lateinit var menuHub: View
     private lateinit var sectionWidgets: View
+    private lateinit var sectionNotifications: View
     private lateinit var sectionSources: View
     private lateinit var sectionGithub: View
     private lateinit var sectionContact: View
 
     // Пункты меню
     private lateinit var menuItemWidgets: View
+    private lateinit var menuItemNotifications: View
+    private lateinit var tvNotifMenuSubtitle: TextView
     private lateinit var menuItemSources: View
     private lateinit var menuItemGithub: View
     private lateinit var menuItemContact: View
+
+    // Настройка уведомлений
+    private lateinit var cardNotifPermission: View
+    private lateinit var btnRequestNotifPermission: Button
+    private lateinit var switchNotifReminders: SwitchMaterial
+    private lateinit var layoutLeadSelector: View
+    private lateinit var btnLead15: MaterialButton
+    private lateinit var btnLead30: MaterialButton
+    private lateinit var switchNotifSchedule: SwitchMaterial
+    private lateinit var switchNotifSensor: SwitchMaterial
+    private lateinit var btnTestNotification: Button
+    private lateinit var btnSaveNotifications: Button
+
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        updateNotificationPermissionBanner()
+        if (granted) {
+            NotificationScheduler.syncAll(this)
+            Toast.makeText(this, "Уведомления разрешены", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Настройка виджетов
     private lateinit var btnQ12: MaterialButton
@@ -107,14 +137,28 @@ class SettingsActivity : AppCompatActivity() {
 
         menuHub = findViewById(R.id.settings_menu_hub)
         sectionWidgets = findViewById(R.id.section_widgets)
+        sectionNotifications = findViewById(R.id.section_notifications)
         sectionSources = findViewById(R.id.section_sources)
         sectionGithub = findViewById(R.id.section_github)
         sectionContact = findViewById(R.id.section_contact)
 
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
+        menuItemNotifications = findViewById(R.id.menu_item_notifications)
+        tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
         menuItemSources = findViewById(R.id.menu_item_sources)
         menuItemGithub = findViewById(R.id.menu_item_github)
         menuItemContact = findViewById(R.id.menu_item_contact)
+
+        cardNotifPermission = findViewById(R.id.card_notif_permission)
+        btnRequestNotifPermission = findViewById(R.id.btn_request_notif_permission)
+        switchNotifReminders = findViewById(R.id.switch_notif_reminders)
+        layoutLeadSelector = findViewById(R.id.layout_lead_selector)
+        btnLead15 = findViewById(R.id.btn_lead_15)
+        btnLead30 = findViewById(R.id.btn_lead_30)
+        switchNotifSchedule = findViewById(R.id.switch_notif_schedule)
+        switchNotifSensor = findViewById(R.id.switch_notif_sensor)
+        btnTestNotification = findViewById(R.id.btn_test_notification)
+        btnSaveNotifications = findViewById(R.id.btn_save_notifications)
 
         btnQ12 = findViewById(R.id.settings_btn_q12)
         btnQ21 = findViewById(R.id.settings_btn_q21)
@@ -149,11 +193,18 @@ class SettingsActivity : AppCompatActivity() {
         tvVersion.text = "Версия: $versionName"
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateNotificationPermissionBanner()
+        updateNotifMenuSubtitle()
+    }
+
     /** Переключает отображаемый раздел настроек и обновляет заголовок. */
     private fun openSection(section: Section) {
         currentSection = section
         menuHub.visibility = if (section == Section.MENU) View.VISIBLE else View.GONE
         sectionWidgets.visibility = if (section == Section.WIDGETS) View.VISIBLE else View.GONE
+        sectionNotifications.visibility = if (section == Section.NOTIFICATIONS) View.VISIBLE else View.GONE
         sectionSources.visibility = if (section == Section.SOURCES) View.VISIBLE else View.GONE
         sectionGithub.visibility = if (section == Section.GITHUB) View.VISIBLE else View.GONE
         sectionContact.visibility = if (section == Section.CONTACT) View.VISIBLE else View.GONE
@@ -161,9 +212,13 @@ class SettingsActivity : AppCompatActivity() {
         headerTitle.text = when (section) {
             Section.MENU -> "Настройки"
             Section.WIDGETS -> "Настройка виджетов"
+            Section.NOTIFICATIONS -> "Уведомления"
             Section.SOURCES -> "Источники данных"
             Section.GITHUB -> "Проект на GitHub"
             Section.CONTACT -> "Связь"
+        }
+        if (section == Section.NOTIFICATIONS) {
+            updateNotificationPermissionBanner()
         }
         settingsScroll.scrollTo(0, 0)
     }
@@ -185,6 +240,15 @@ class SettingsActivity : AppCompatActivity() {
 
         seekTransparency.progress = transparency
         updateTransparencyLabel(transparency)
+
+        // Настройки уведомлений
+        switchNotifReminders.isChecked = PowerNotificationManager.isRemindersEnabled(this)
+        selectedLeadMinutes = PowerNotificationManager.getLeadMinutes(this)
+        switchNotifSchedule.isChecked = PowerNotificationManager.isScheduleNotifEnabled(this)
+        switchNotifSensor.isChecked = PowerNotificationManager.isSensorNotifEnabled(this)
+        updateLeadButtonsUi()
+        updateNotificationPermissionBanner()
+        updateNotifMenuSubtitle()
     }
 
     private fun updateTransparencyLabel(value: Int) {
@@ -211,9 +275,30 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
+        menuItemNotifications.setOnClickListener { openSection(Section.NOTIFICATIONS) }
         menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
         menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
         menuItemContact.setOnClickListener { openSection(Section.CONTACT) }
+
+        btnRequestNotifPermission.setOnClickListener { requestNotificationPermissionOrOpenSettings() }
+        switchNotifReminders.setOnCheckedChangeListener { _, _ -> updateLeadButtonsUi() }
+        btnLead15.setOnClickListener {
+            selectedLeadMinutes = 15
+            updateLeadButtonsUi()
+        }
+        btnLead30.setOnClickListener {
+            selectedLeadMinutes = 30
+            updateLeadButtonsUi()
+        }
+        btnTestNotification.setOnClickListener {
+            if (!PowerNotificationManager.hasNotificationPermission(this)) {
+                requestNotificationPermissionOrOpenSettings()
+            } else {
+                PowerNotificationManager.showTestNotification(this)
+                Toast.makeText(this, "Тестовое уведомление отправлено", Toast.LENGTH_SHORT).show()
+            }
+        }
+        btnSaveNotifications.setOnClickListener { saveNotificationSettings() }
 
         btnQ12.setOnClickListener { selectQueue("1.2") }
         btnQ21.setOnClickListener { selectQueue("2.1") }
@@ -272,14 +357,27 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun updateQueueButtonsUi() {
+        applySegmentedButtonsStyle(
+            listOf(btnQ12 to (selectedQueue == "1.2"), btnQ21 to (selectedQueue == "2.1"), btnQ41 to (selectedQueue == "4.1"))
+        )
+    }
+
+    private fun updateLeadButtonsUi() {
+        layoutLeadSelector.visibility = if (switchNotifReminders.isChecked) View.VISIBLE else View.GONE
+        applySegmentedButtonsStyle(
+            listOf(btnLead15 to (selectedLeadMinutes == 15), btnLead30 to (selectedLeadMinutes == 30))
+        )
+    }
+
+    private fun applySegmentedButtonsStyle(buttons: List<Pair<MaterialButton, Boolean>>) {
         val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
         val stroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
         val strokePx = resources.displayMetrics.density.toInt().coerceAtLeast(1)
         val inactiveText = Color.parseColor("#B8FFFFFF")
 
-        listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
-            if (q == selectedQueue) {
+        buttons.forEach { (btn, isActive) ->
+            if (isActive) {
                 btn.backgroundTintList = activeBg
                 btn.strokeWidth = 0
                 btn.setTextColor(Color.WHITE)
@@ -290,6 +388,65 @@ class SettingsActivity : AppCompatActivity() {
                 btn.setTextColor(inactiveText)
             }
         }
+    }
+
+    private fun updateNotificationPermissionBanner() {
+        val hasPerm = PowerNotificationManager.hasNotificationPermission(this)
+        cardNotifPermission.visibility = if (hasPerm) View.GONE else View.VISIBLE
+    }
+
+    private fun updateNotifMenuSubtitle() {
+        val reminders = PowerNotificationManager.isRemindersEnabled(this)
+        val schedule = PowerNotificationManager.isScheduleNotifEnabled(this)
+        val sensor = PowerNotificationManager.isSensorNotifEnabled(this)
+        val lead = PowerNotificationManager.getLeadMinutes(this)
+
+        tvNotifMenuSubtitle.text = when {
+            !PowerNotificationManager.hasNotificationPermission(this) -> "Требуется разрешение системы"
+            !reminders && !schedule && !sensor -> "Все уведомления выключены"
+            reminders -> "Включены • напоминание за $lead мин"
+            else -> "График и датчик активны"
+        }
+    }
+
+    private fun requestNotificationPermissionOrOpenSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val alreadyAsked = prefs.getBoolean(PowerNotificationManager.KEY_NOTIF_PERM_ASKED, false)
+            if (alreadyAsked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                openAppNotificationSettings()
+            } else {
+                prefs.edit().putBoolean(PowerNotificationManager.KEY_NOTIF_PERM_ASKED, true).apply()
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            openAppNotificationSettings()
+        }
+    }
+
+    private fun openAppNotificationSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Откройте настройки уведомлений для приложения в системе", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun saveNotificationSettings() {
+        getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(PowerNotificationManager.KEY_NOTIF_REMINDERS, switchNotifReminders.isChecked)
+            .putInt(PowerNotificationManager.KEY_NOTIF_LEAD_MINUTES, selectedLeadMinutes)
+            .putBoolean(PowerNotificationManager.KEY_NOTIF_SCHEDULE, switchNotifSchedule.isChecked)
+            .putBoolean(PowerNotificationManager.KEY_NOTIF_SENSOR, switchNotifSensor.isChecked)
+            .apply()
+
+        NotificationScheduler.syncAll(this)
+        updateNotifMenuSubtitle()
+        Toast.makeText(this, "Настройки уведомлений сохранены", Toast.LENGTH_SHORT).show()
+        openSection(Section.MENU)
     }
 
     private fun saveConfig() {

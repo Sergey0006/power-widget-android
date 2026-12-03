@@ -1,5 +1,6 @@
 package com.sergey.powerwidget
 
+import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Dialog
@@ -9,6 +10,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -23,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
@@ -61,6 +64,14 @@ class MainActivity : AppCompatActivity() {
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
 
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            NotificationScheduler.syncAll(this)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main_aurora)
@@ -70,8 +81,22 @@ class MainActivity : AppCompatActivity() {
         loadSavedQueue()
         setupListeners()
 
+        PowerNotificationManager.createChannels(this)
+        requestNotificationPermissionIfNeeded()
+        NotificationScheduler.syncAll(this)
+
         // Проверяем наличие обновлений в фоне при запуске
         AppUpdater.checkForUpdate(this, showToastIfLatest = false)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (PowerNotificationManager.hasNotificationPermission(this)) return
+        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(PowerNotificationManager.KEY_NOTIF_PERM_ASKED, false)) {
+            prefs.edit().putBoolean(PowerNotificationManager.KEY_NOTIF_PERM_ASKED, true).apply()
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onResume() {
@@ -129,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(PowerWidgetProvider.KEY_QUEUE, q).apply()
         updateQueueButtonsUi()
+        NotificationScheduler.scheduleReminders(this)
         loadStatusData()
         refreshWidgets()
     }
@@ -231,6 +257,8 @@ class MainActivity : AppCompatActivity() {
 
                 val online = outcome.status
                 if (online != null) {
+                    PowerNotificationManager.handleStatusUpdate(this, online, allowNotify = false)
+                    NotificationScheduler.scheduleReminders(this)
                     renderStatus(online)
                 } else {
                     val fallback = PowerRepository.getCachedStatus(this, queue)

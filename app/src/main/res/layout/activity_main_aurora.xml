@@ -4,7 +4,8 @@
     android:id="@+id/aurora_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -474,15 +475,22 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_today_schedule"
+            <LinearLayout
+                android:id="@+id/ll_today_schedule"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:lineSpacingExtra="4dp"
-                android:text="—"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tv_today_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/no_outages_today"
+                android:textColor="#8CFFFFFF"
+                android:textSize="14sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Стеклянная карточка графика на завтра -->
@@ -527,15 +535,24 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/ll_tomorrow_schedule"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
             <TextView
-                android:id="@+id/tv_tomorrow_schedule"
+                android:id="@+id/tv_tomorrow_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingExtra="4dp"
                 android:text="@string/tomorrow_not_published"
                 android:textColor="#8CFFFFFF"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:visibility="visible" />
         </LinearLayout>
 
     </LinearLayout>

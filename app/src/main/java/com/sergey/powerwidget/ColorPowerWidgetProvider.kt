@@ -239,11 +239,10 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
 
             // График на сегодня
             if (showTimeline && scheduleList.isNotEmpty()) {
-                val timelineStr = if (layoutId == R.layout.widget_power_color_large) {
-                    "• " + scheduleList.joinToString("\n• ")
-                } else {
-                    "📅 " + scheduleList.joinToString(", ")
-                }
+                val timelineStr = PowerRepository.formatWidgetTimeline(
+                    scheduleList,
+                    isLarge = (layoutId == R.layout.widget_power_color_large)
+                )
                 views.setTextViewText(R.id.widget_timeline_text, timelineStr)
                 views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
             } else {

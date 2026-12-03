@@ -16,6 +16,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -50,10 +51,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDayBalance: TextView
     private lateinit var tvTotalOff: TextView
     private lateinit var tvWaveInspect: TextView
-    private lateinit var tvTodaySchedule: TextView
+    private lateinit var llTodaySchedule: LinearLayout
+    private lateinit var tvTodayEmpty: TextView
     private lateinit var cardTomorrow: LinearLayout
     private lateinit var tvTomorrowTotalOff: TextView
-    private lateinit var tvTomorrowSchedule: TextView
+    private lateinit var llTomorrowSchedule: LinearLayout
+    private lateinit var tvTomorrowEmpty: TextView
     private lateinit var bannerOffline: View
 
     private lateinit var btnQ12: MaterialButton
@@ -143,10 +146,12 @@ class MainActivity : AppCompatActivity() {
         tvDayBalance = findViewById(R.id.tv_day_balance)
         tvTotalOff = findViewById(R.id.tv_total_off)
         tvWaveInspect = findViewById(R.id.tv_wave_inspect)
-        tvTodaySchedule = findViewById(R.id.tv_today_schedule)
+        llTodaySchedule = findViewById(R.id.ll_today_schedule)
+        tvTodayEmpty = findViewById(R.id.tv_today_empty)
         cardTomorrow = findViewById(R.id.card_tomorrow)
         tvTomorrowTotalOff = findViewById(R.id.tv_tomorrow_total_off)
-        tvTomorrowSchedule = findViewById(R.id.tv_tomorrow_schedule)
+        llTomorrowSchedule = findViewById(R.id.ll_tomorrow_schedule)
+        tvTomorrowEmpty = findViewById(R.id.tv_tomorrow_empty)
         bannerOffline = findViewById(R.id.banner_offline)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
@@ -367,23 +372,16 @@ class MainActivity : AppCompatActivity() {
         tvDayBalance.text = buildBalanceText(todayList)
 
         tvTotalOff.text = if (todayList.isNotEmpty()) getString(R.string.without_power_fmt, totalOff) else ""
-        tvTodaySchedule.text = if (todayList.isNotEmpty()) {
-            buildScheduleText(todayList)
-        } else {
-            getString(R.string.no_outages_today)
-        }
+        renderScheduleGrid(llTodaySchedule, tvTodayEmpty, todayList, getString(R.string.no_outages_today))
 
         cardTomorrow.visibility = View.VISIBLE
         if (tomorrowList.isNotEmpty()) {
             val tomOff = PowerRepository.formatDuration(this, PowerRepository.totalOffMinutes(tomorrowList))
             tvTomorrowTotalOff.text = getString(R.string.without_power_fmt, tomOff)
-            tvTomorrowSchedule.text = buildScheduleText(tomorrowList)
-            tvTomorrowSchedule.setTextColor(Color.WHITE)
         } else {
             tvTomorrowTotalOff.text = ""
-            tvTomorrowSchedule.text = getString(R.string.tomorrow_not_published)
-            tvTomorrowSchedule.setTextColor(Color.parseColor("#8CFFFFFF"))
         }
+        renderScheduleGrid(llTomorrowSchedule, tvTomorrowEmpty, tomorrowList, getString(R.string.tomorrow_not_published))
     }
 
     /** Форматирует крупный таймер в стиле «3ч 11м» с уменьшенными буквами единиц измерения. */
@@ -439,18 +437,96 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Форматирует список интервалов отключений с аккуратными точками #F87171 вместо эмодзи. */
-    private fun buildScheduleText(intervals: List<String>): CharSequence {
-        val builder = SpannableStringBuilder()
-        val dotColor = Color.parseColor("#F87171")
-        intervals.forEachIndexed { index, interval ->
-            if (index > 0) builder.append("\n")
-            val dotStart = builder.length
-            builder.append("●  ")
-            builder.setSpan(ForegroundColorSpan(dotColor), dotStart, dotStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            builder.append(interval.replace("-", " – "))
+    /** Отображает интервалы вертикальными колонками по 3 строки (до 3 колонок в блоке по 9 интервалов). */
+    private fun renderScheduleGrid(
+        container: LinearLayout,
+        emptyView: TextView,
+        intervals: List<String>,
+        emptyText: String
+    ) {
+        container.removeAllViews()
+        if (intervals.isEmpty()) {
+            container.visibility = View.GONE
+            emptyView.text = emptyText
+            emptyView.visibility = View.VISIBLE
+            return
         }
-        return builder
+
+        container.visibility = View.VISIBLE
+        emptyView.visibility = View.GONE
+
+        val density = resources.displayMetrics.density
+        val colGapPx = (6 * density).toInt()
+        val blockGapPx = (10 * density).toInt()
+        val padV = (3 * density).toInt()
+        val dotColor = Color.parseColor("#F87171")
+        val singleColumn = intervals.size <= 3
+        val textSp = if (singleColumn) 13.5f else 11.5f
+
+        val blocks = intervals.chunked(9)
+        blocks.forEachIndexed { blockIdx, blockItems ->
+            val blockRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (blockIdx < blocks.lastIndex) bottomMargin = blockGapPx
+                }
+            }
+
+            val cols = blockItems.chunked(3)
+            val colSlots = if (singleColumn) 1 else 3
+
+            for (colIdx in 0 until colSlots) {
+                val slotParams = if (singleColumn) {
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                } else {
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (colIdx < 2) marginEnd = colGapPx
+                    }
+                }
+
+                if (colIdx < cols.size) {
+                    val colLayout = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = slotParams
+                    }
+                    cols[colIdx].forEach { interval ->
+                        val formatted = if (singleColumn) {
+                            interval.replace("-", " – ")
+                        } else {
+                            interval.replace("-", "–")
+                        }
+                        val lineText = SpannableStringBuilder().apply {
+                            append(if (singleColumn) "●  " else "● ")
+                            setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            append(formatted)
+                        }
+                        val tv = TextView(this).apply {
+                            maxLines = 1
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+                            setTextColor(Color.WHITE)
+                            setPadding(0, padV, 0, padV)
+                            text = lineText
+                        }
+                        colLayout.addView(tv)
+                    }
+                    blockRow.addView(colLayout)
+                } else {
+                    val spacer = View(this).apply {
+                        layoutParams = slotParams
+                        visibility = View.INVISIBLE
+                    }
+                    blockRow.addView(spacer)
+                }
+            }
+
+            container.addView(blockRow)
+        }
     }
 
     /** Показывает модальное окно с мини-историей включений/отключений по датчику. */

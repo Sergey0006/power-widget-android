@@ -211,11 +211,10 @@ class PowerWidgetProvider : AppWidgetProvider() {
 
         if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
             if (showTimeline && status.scheduleToday.isNotEmpty()) {
-                val timelineStr = if (layoutId == R.layout.widget_power_large) {
-                    "• " + status.scheduleToday.joinToString("\n• ")
-                } else {
-                    "📅 " + status.scheduleToday.joinToString(", ")
-                }
+                val timelineStr = PowerRepository.formatWidgetTimeline(
+                    status.scheduleToday,
+                    isLarge = (layoutId == R.layout.widget_power_large)
+                )
                 views.setTextViewText(R.id.widget_timeline_text, timelineStr)
                 views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
             } else {

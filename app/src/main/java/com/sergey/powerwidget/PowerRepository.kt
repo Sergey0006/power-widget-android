@@ -438,6 +438,18 @@ object PowerRepository {
         return list
     }
 
+    /** Форматирует список интервалов для виджета (в Large по 2 в ряд, если больше 4). */
+    fun formatWidgetTimeline(intervals: List<String>, isLarge: Boolean): String {
+        if (!isLarge) return "📅 " + intervals.joinToString(", ")
+        return if (intervals.size > 4) {
+            intervals.chunked(2).joinToString("\n") { row ->
+                row.joinToString("   ") { "• $it" }
+            }
+        } else {
+            "• " + intervals.joinToString("\n• ")
+        }
+    }
+
     fun formatRemainingTimer(nowHm: String, targetHm: String): String {
         if (targetHm.isBlank()) return "--:--"
         val nowMin = hmToMinutes(nowHm) ?: return "--:--"

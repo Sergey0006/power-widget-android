@@ -229,4 +229,12 @@
     <string name="notif_emergency_start_body_default">Действуют аварийные графики (ГАВ / СГАВ). Плановое расписание может не соблюдаться.</string>
     <string name="notif_emergency_stop_title">✅ Экстренные отключения отменены</string>
     <string name="notif_emergency_stop_body">Возврат к плановым графикам отключений ЦЕК.</string>
+
+    <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
+    <string name="splash_step_init">Подготовка данных...</string>
+    <string name="splash_step_schedule">Загрузка графика и датчика...</string>
+    <string name="splash_step_update">Проверка обновлений...</string>
+    <string name="splash_step_update_found_fmt">Найдено обновление v%1$s!</string>
+    <string name="splash_step_ready">Готово</string>
+    <string name="splash_version_fmt">Версия %1$s</string>
 </resources>

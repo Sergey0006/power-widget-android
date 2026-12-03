@@ -71,6 +71,12 @@ class MainActivity : AppCompatActivity() {
     private var appliedLang = LocaleHelper.LANG_RU
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
+    private var skipFirstNetworkFetch = false
+
+    companion object {
+        const val EXTRA_FROM_SPLASH = "extra_from_splash"
+        const val EXTRA_FRESH_FETCHED = "extra_fresh_fetched"
+    }
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -98,8 +104,14 @@ class MainActivity : AppCompatActivity() {
         requestNotificationPermissionIfNeeded()
         NotificationScheduler.syncAll(this)
 
-        // Проверяем наличие обновлений в фоне при запуске
-        AppUpdater.checkForUpdate(this, showToastIfLatest = false)
+        val fromSplash = intent.getBooleanExtra(EXTRA_FROM_SPLASH, false)
+        skipFirstNetworkFetch = fromSplash && intent.getBooleanExtra(EXTRA_FRESH_FETCHED, false)
+        if (fromSplash) {
+            AppUpdater.showPendingUpdateIfAny(this)
+        } else {
+            // Проверяем наличие обновлений в фоне при прямом запуске MainActivity
+            AppUpdater.checkForUpdate(this, showToastIfLatest = false)
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -119,6 +131,20 @@ class MainActivity : AppCompatActivity() {
             return
         }
         loadSavedQueue()
+        if (skipFirstNetworkFetch) {
+            skipFirstNetworkFetch = false
+            val preloaded = PowerRepository.preloadedStatus
+            PowerRepository.preloadedStatus = null
+            if (preloaded != null && preloaded.queue == currentQueue) {
+                renderStatus(preloaded)
+                return
+            }
+            val cached = PowerRepository.getCachedStatus(this, currentQueue)
+            if (cached != null) {
+                renderStatus(cached.copy(isFromCache = false))
+                return
+            }
+        }
         loadStatusData()
     }
 

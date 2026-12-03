@@ -20,48 +20,53 @@ object AppUpdater {
     private const val GITHUB_REPO = "Sergey0006/power-widget-android"
     private const val API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
 
+    /** Информация о доступном обновлении приложения. */
+    data class UpdateInfo(
+        val version: String,
+        val notes: String,
+        val downloadUrl: String
+    )
+
+    /** Отложенное обновление, найденное на экране загрузки. */
+    @Volatile
+    var pendingUpdate: UpdateInfo? = null
+
+    /**
+     * Синхронно проверяет наличие новой версии на GitHub Releases.
+     * Возвращает UpdateInfo при наличии новой версии или null (если актуально / ошибка).
+     */
+    fun fetchLatestUpdateInfo(context: Context, timeoutMs: Int = 3000): UpdateInfo? {
+        return try {
+            queryLatestUpdate(context, timeoutMs)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Показывает диалог обновления, если оно было предварительно найдено на SplashActivity. */
+    fun showPendingUpdateIfAny(context: Context) {
+        val info = pendingUpdate ?: return
+        pendingUpdate = null
+        showUpdateDialog(context, info.version, info.notes, info.downloadUrl)
+    }
+
     fun checkForUpdate(context: Context, showToastIfLatest: Boolean = false, onComplete: (() -> Unit)? = null) {
         val ctx = LocaleHelper.wrap(context)
         thread {
             try {
-                val url = URL(API_URL)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "PowerWidget-App")
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
-
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    val tagName = json.optString("tag_name", "").removePrefix("v")
-                    val currentVersion = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
-
-                    val assets = json.optJSONArray("assets")
-                    var downloadUrl: String? = null
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val asset = assets.getJSONObject(i)
-                            val name = asset.optString("name", "")
-                            if (name.endsWith(".apk")) {
-                                downloadUrl = asset.optString("browser_download_url")
-                                break
-                            }
-                        }
+                val info = queryLatestUpdate(context, timeoutMs = 8000)
+                if (info != null) {
+                    android.os.Handler(context.mainLooper).post {
+                        showUpdateDialog(context, info.version, info.notes, info.downloadUrl)
                     }
-
-                    if (isNewerVersion(tagName, currentVersion) && !downloadUrl.isNullOrEmpty()) {
-                        val releaseNotes = json.optString("body", ctx.getString(R.string.update_default_notes))
-                        android.os.Handler(context.mainLooper).post {
-                            showUpdateDialog(context, tagName, releaseNotes, downloadUrl)
-                        }
-                    } else if (showToastIfLatest) {
-                        android.os.Handler(context.mainLooper).post {
-                            Toast.makeText(
-                                context,
-                                ctx.getString(R.string.update_latest_fmt, currentVersion),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                } else if (showToastIfLatest) {
+                    val currentVersion = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+                    android.os.Handler(context.mainLooper).post {
+                        Toast.makeText(
+                            context,
+                            ctx.getString(R.string.update_latest_fmt, currentVersion),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             } catch (e: Exception) {
@@ -78,6 +83,40 @@ object AppUpdater {
                 onComplete?.let { android.os.Handler(context.mainLooper).post(it) }
             }
         }
+    }
+
+    private fun queryLatestUpdate(context: Context, timeoutMs: Int): UpdateInfo? {
+        val ctx = LocaleHelper.wrap(context)
+        val conn = URL(API_URL).openConnection() as HttpURLConnection
+        conn.setRequestProperty("User-Agent", "PowerWidget-App")
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+
+        if (conn.responseCode != 200) return null
+
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val json = JSONObject(body)
+        val tagName = json.optString("tag_name", "").removePrefix("v")
+        val currentVersion = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+
+        val assets = json.optJSONArray("assets")
+        var downloadUrl: String? = null
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val asset = assets.getJSONObject(i)
+                val name = asset.optString("name", "")
+                if (name.endsWith(".apk")) {
+                    downloadUrl = asset.optString("browser_download_url")
+                    break
+                }
+            }
+        }
+
+        if (isNewerVersion(tagName, currentVersion) && !downloadUrl.isNullOrEmpty()) {
+            val releaseNotes = json.optString("body", ctx.getString(R.string.update_default_notes))
+            return UpdateInfo(tagName, releaseNotes, downloadUrl)
+        }
+        return null
     }
 
     private fun isNewerVersion(remote: String, current: String): Boolean {

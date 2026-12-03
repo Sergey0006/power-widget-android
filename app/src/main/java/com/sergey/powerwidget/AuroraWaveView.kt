@@ -2,21 +2,21 @@ package com.sergey.powerwidget
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
-import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Данные о точке графика при интерактивном просмотре пальцем.
- */
+/** Информация о точке времени при проведении пальцем по графику волны суток. */
 data class WaveScrubInfo(
     val timeHm: String,
     val isPowerOn: Boolean,
@@ -24,285 +24,325 @@ data class WaveScrubInfo(
 )
 
 /**
- * Интерактивная светящаяся волна суток для стиля «Аврора Glass»:
- * - чётко разделяет периоды со светом (бирюзовый) и отключений (кораллово-красный);
- * - при касании или проведении пальцем показывает точное время и статус этого часа.
+ * Интерактивная волна суток (00:00 — 24:00) с единой координатной сеткой.
+ * Кривая, маркер текущего времени, курсор скраббинга и подписи 00/06/12/18/24
+ * рассчитываются в одних и тех же координатах [0..1440] минут.
  */
 class AuroraWaveView @JvmOverloads constructor(
     context: Context,
-    attrs: AttributeSet? = null
-) : View(context, attrs) {
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    companion object {
+        private const val TOTAL_MINUTES = 1440
+        private const val STEPS = 96 // Шаг 15 минут -> 97 опорных точек (00:00 .. 24:00)
+    }
+
+    private data class ParsedInterval(
+        val startMin: Int,
+        val endMin: Int,
+        val rawText: String
+    )
 
     var onScrubListener: ((WaveScrubInfo?) -> Unit)? = null
 
-    private val hourlyValues = FloatArray(24) { 0.12f }
-    private var parsedIntervals: List<Pair<Int, Int>> = emptyList()
-    private var nowMinutes = -1
-    private var nowText: String? = null
-    private var scrubMinutes = -1
+    // Значения от 0f (свет есть, внизу) до 1f (света нет, вверху)
+    private val sampleValues = FloatArray(STEPS + 1) { 0f }
+    private var parsedIntervals: List<ParsedInterval> = emptyList()
+    private var nowMinutes: Int? = null
+    private var scrubMinutes: Int? = null
+    private var currentPowerOn: Boolean = true
 
-    private val wavePath = Path()
-    private val areaPath = Path()
+    private val d = resources.displayMetrics.density
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glowStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
+        strokeWidth = 3f * d
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val mainStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val nowLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#B3FFFFFF")
-        style = Paint.Style.STROKE
-        strokeWidth = 1.4f * resources.displayMetrics.density
-        pathEffect = DashPathEffect(floatArrayOf(6f, 5f), 0f)
-    }
-    private val scrubLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#CCFFFFFF")
-        style = Paint.Style.STROKE
-        strokeWidth = 1.6f * resources.displayMetrics.density
-    }
-    private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textSize = 11f * resources.displayMetrics.scaledDensity
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-    }
-    private val dotHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+
+    private val nowLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xAAFFFFFF.toInt()
+        strokeWidth = 1.5f * d
+        style = Paint.Style.STROKE
+        pathEffect = DashPathEffect(floatArrayOf(3.5f * d, 3.5f * d), 0f)
+    }
+
+    private val scrubLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xEEFFFFFF.toInt()
+        strokeWidth = 1.5f * d
+        style = Paint.Style.STROKE
+    }
+
+    private val dotGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
 
-    /** Обновляет почасовые значения волны по списку интервалов "HH:MM-HH:MM" и текущему времени. */
-    fun setData(intervals: List<String>, now: String?, @Suppress("UNUSED_PARAMETER") powerOn: Boolean) {
-        nowText = now
-        nowMinutes = now?.let { PowerRepository.hmToMinutes(it) } ?: -1
+    private val timeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        textSize = sp(11.5f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
 
-        val parsed = intervals.mapNotNull { parseInterval(it) }.sortedBy { it.first }
+    private val axisLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x26FFFFFF
+        strokeWidth = 1f * d
+        style = Paint.Style.STROKE
+    }
+
+    private val axisTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x55FFFFFF
+        strokeWidth = 1f * d
+        style = Paint.Style.STROKE
+    }
+
+    private val axisLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x88FFFFFF.toInt()
+        textSize = sp(10f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    }
+
+    private val wavePath = Path()
+    private val fillPath = Path()
+    private val linePath = Path()
+    private val ptsX = FloatArray(STEPS + 1)
+    private val ptsY = FloatArray(STEPS + 1)
+
+    fun setData(intervals: List<String>, now: String?, powerOn: Boolean) {
+        currentPowerOn = powerOn
+        nowMinutes = now?.let { parseHm(it) }
+
+        val parsed = ArrayList<ParsedInterval>(intervals.size)
+        for (raw in intervals) {
+            val parts = raw.split(Regex("\\s*[–—-]\\s*"))
+            if (parts.size != 2) continue
+            val s = parseHm(parts[0].trim()) ?: continue
+            val e = parseHm(parts[1].trim()) ?: continue
+            if (e > s) {
+                parsed.add(ParsedInterval(s, e, raw.trim()))
+            } else if (e < s) {
+                // Поддержка интервала через полночь на всякий случай
+                parsed.add(ParsedInterval(s, TOTAL_MINUTES, raw.trim()))
+                if (e > 0) parsed.add(ParsedInterval(0, e, raw.trim()))
+            }
+        }
         parsedIntervals = parsed
 
-        for (h in 0 until 24) {
-            val hs = h * 60
-            val he = (h + 1) * 60
-            var offMins = 0
-            for ((s, e) in parsed) {
-                val ov = minOf(e, he) - maxOf(s, hs)
-                if (ov > 0) offMins += ov
+        // Рассчитываем значения кривой в 97 точках (шаг 15 мин) со сглаженным окном ±12 мин
+        for (i in 0..STEPS) {
+            val m = i * 15
+            val winStart = (m - 12).coerceAtLeast(0)
+            val winEnd = (m + 12).coerceAtMost(TOTAL_MINUTES)
+            val winLen = (winEnd - winStart).coerceAtLeast(1)
+            var offOverlap = 0
+            for (iv in parsed) {
+                val overlap = min(winEnd, iv.endMin) - max(winStart, iv.startMin)
+                if (overlap > 0) offOverlap += overlap
             }
-            // Плавный уровень от 0.12 (свет есть) до 0.94 (отключение)
-            val ratio = (offMins / 60f).coerceIn(0f, 1f)
-            hourlyValues[h] = 0.12f + ratio * 0.82f
+            sampleValues[i] = (offOverlap.toFloat() / winLen.toFloat()).coerceIn(0f, 1f)
         }
-        updatePaints()
         invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desired = (86 * resources.displayMetrics.density).toInt()
-        val height = resolveSize(desired, heightMeasureSpec)
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+        val desiredHeight = (102f * d).roundToInt()
+        val w = resolveSize(suggestedMinimumWidth, widthMeasureSpec)
+        val h = resolveSize(desiredHeight, heightMeasureSpec)
+        setMeasuredDimension(w, h)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        updatePaints()
+        updateShaders(h)
     }
 
-    private fun updatePaints() {
-        val d = resources.displayMetrics.density
-        mainStrokePaint.strokeWidth = 2.5f * d
-        glowStrokePaint.strokeWidth = 7.5f * d
-
-        if (height <= 0) return
-
+    private fun updateShaders(h: Int) {
+        if (h <= 0) return
         val topPad = 20f * d
-        val bottomPad = 8f * d
-        val waveBottom = (height - bottomPad).coerceAtLeast(topPad + 10f)
+        val bottomPad = 22f * d
+        val waveBottom = (h - bottomPad).coerceAtLeast(topPad + 8f * d)
 
-        val lineColors = intArrayOf(
-            Color.parseColor("#F87171"),
-            Color.parseColor("#F59E0B"),
-            Color.parseColor("#2DD4BF")
-        )
-        val linePositions = floatArrayOf(0.15f, 0.50f, 0.82f)
-        mainStrokePaint.shader = LinearGradient(
+        strokePaint.shader = LinearGradient(
             0f, topPad, 0f, waveBottom,
-            lineColors, linePositions, Shader.TileMode.CLAMP
-        )
-
-        val glowColors = intArrayOf(
-            Color.parseColor("#44F87171"),
-            Color.parseColor("#33F59E0B"),
-            Color.parseColor("#442DD4BF")
-        )
-        glowStrokePaint.shader = LinearGradient(
-            0f, topPad, 0f, waveBottom,
-            glowColors, linePositions, Shader.TileMode.CLAMP
+            intArrayOf(0xFFFF5D5D.toInt(), 0xFFF59E0B.toInt(), 0xFF10E8AE.toInt()),
+            floatArrayOf(0.05f, 0.50f, 0.95f),
+            Shader.TileMode.CLAMP
         )
 
         fillPaint.shader = LinearGradient(
             0f, topPad, 0f, waveBottom,
-            intArrayOf(
-                Color.parseColor("#48EF4444"),
-                Color.parseColor("#182DD4BF"),
-                Color.parseColor("#00090D16")
-            ),
+            intArrayOf(0x3DFF5D5D, 0x1F10E8AE, 0x0310E8AE),
             floatArrayOf(0f, 0.65f, 1f),
             Shader.TileMode.CLAMP
         )
     }
 
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        val topPad = 20f * d
+        val bottomPad = 22f * d
+        val waveBottom = (h - bottomPad).coerceAtLeast(topPad + 8f * d)
+        val waveHeight = (waveBottom - topPad).coerceAtLeast(4f * d)
+
+        // Точки кривой строго привязаны к X = width * i / STEPS
+        val stepX = w / STEPS.toFloat()
+        for (i in 0..STEPS) {
+            ptsX[i] = i * stepX
+            ptsY[i] = waveBottom - sampleValues[i] * waveHeight
+        }
+
+        // Формируем плавную кубическую кривую Безье и заливку под ней
+        wavePath.reset()
+        fillPath.reset()
+        wavePath.moveTo(ptsX[0], ptsY[0])
+        fillPath.moveTo(ptsX[0], waveBottom)
+        fillPath.lineTo(ptsX[0], ptsY[0])
+
+        for (i in 0 until STEPS) {
+            val midX = (ptsX[i] + ptsX[i + 1]) * 0.5f
+            wavePath.cubicTo(midX, ptsY[i], midX, ptsY[i + 1], ptsX[i + 1], ptsY[i + 1])
+            fillPath.cubicTo(midX, ptsY[i], midX, ptsY[i + 1], ptsX[i + 1], ptsY[i + 1])
+        }
+        fillPath.lineTo(ptsX[STEPS], waveBottom)
+        fillPath.close()
+
+        canvas.drawPath(fillPath, fillPaint)
+        canvas.drawPath(wavePath, strokePaint)
+
+        // Внутренняя ось времени (00 / 06 / 12 / 18 / 24) в тех же координатах 0..1440
+        val axisY = waveBottom + 5f * d
+        canvas.drawLine(0f, axisY, w, axisY, axisLinePaint)
+
+        val labelY = h - 3.5f * d
+        drawAxisTick(canvas, 0f, axisY, labelY, "00", Paint.Align.LEFT)
+        drawAxisTick(canvas, w * 0.25f, axisY, labelY, "06", Paint.Align.CENTER)
+        drawAxisTick(canvas, w * 0.50f, axisY, labelY, "12", Paint.Align.CENTER)
+        drawAxisTick(canvas, w * 0.75f, axisY, labelY, "18", Paint.Align.CENTER)
+        drawAxisTick(canvas, w, axisY, labelY, "24", Paint.Align.RIGHT)
+
+        // Маркер активного скраббинга или текущего времени
+        val activeMin = scrubMinutes ?: nowMinutes ?: return
+        val isScrubbing = scrubMinutes != null
+        val rawX = (w * activeMin.toFloat() / TOTAL_MINUTES.toFloat()).coerceIn(0f, w)
+        val lineX = rawX.coerceIn(1.5f * d, (w - 1.5f * d).coerceAtLeast(1.5f * d))
+        val dotY = sampleWaveY(rawX, w)
+
+        linePath.reset()
+        linePath.moveTo(lineX, topPad - 4f * d)
+        linePath.lineTo(lineX, waveBottom + 3f * d)
+        canvas.drawPath(linePath, if (isScrubbing) scrubLinePaint else nowLinePaint)
+
+        val powerOnAtMin = findIntervalAt(activeMin) == null
+        val markerColor = if (isScrubbing) {
+            if (powerOnAtMin) 0xFF10E8AE.toInt() else 0xFFFF5D5D.toInt()
+        } else {
+            0xFFFFFFFF.toInt()
+        }
+
+        dotGlowPaint.color = (markerColor and 0x00FFFFFF) or 0x4D000000
+        canvas.drawCircle(lineX, dotY, 7f * d, dotGlowPaint)
+        dotPaint.color = markerColor
+        canvas.drawCircle(lineX, dotY, 3.8f * d, dotPaint)
+
+        val timeStr = formatMinutes(activeMin)
+        val halfText = timeTextPaint.measureText(timeStr) * 0.5f + 2f * d
+        val textX = rawX.coerceIn(halfText, (w - halfText).coerceAtLeast(halfText))
+        canvas.drawText(timeStr, textX, topPad - 7f * d, timeTextPaint)
+    }
+
+    private fun drawAxisTick(
+        canvas: Canvas,
+        x: Float,
+        axisY: Float,
+        labelY: Float,
+        text: String,
+        align: Paint.Align
+    ) {
+        val tickX = x.coerceIn(0.5f * d, (width.toFloat() - 0.5f * d).coerceAtLeast(0.5f * d))
+        canvas.drawLine(tickX, axisY - 2f * d, tickX, axisY + 2.5f * d, axisTickPaint)
+        axisLabelPaint.textAlign = align
+        canvas.drawText(text, x, labelY, axisLabelPaint)
+    }
+
+    private fun sampleWaveY(x: Float, widthPx: Float): Float {
+        if (widthPx <= 0f) return ptsY[0]
+        val t = (x / widthPx).coerceIn(0f, 1f) * STEPS.toFloat()
+        val idx = t.toInt().coerceIn(0, STEPS - 1)
+        val frac = t - idx
+        return ptsY[idx] + (ptsY[idx + 1] - ptsY[idx]) * frac
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (width <= 0) return super.onTouchEvent(event)
+        val w = width.toFloat()
+        if (w <= 0f) return false
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
-                val rawMin = ((event.x / width.toFloat()) * 1440f).roundToInt().coerceIn(0, 1435)
-                val steppedMin = (rawMin / 5) * 5
-                if (scrubMinutes != steppedMin) {
-                    scrubMinutes = steppedMin
-                    val info = buildScrubInfo(steppedMin)
-                    onScrubListener?.invoke(info)
+                val rawMin = ((event.x / w) * TOTAL_MINUTES.toFloat()).roundToInt().coerceIn(0, TOTAL_MINUTES)
+                // Шаг привязки 5 минут, чтобы легко попадать в ровные часы (например, 18:00)
+                val snapped = ((rawMin / 5f).roundToInt() * 5).coerceIn(0, TOTAL_MINUTES)
+                if (scrubMinutes != snapped) {
+                    scrubMinutes = snapped
+                    val interval = findIntervalAt(snapped)
+                    onScrubListener?.invoke(
+                        WaveScrubInfo(
+                            timeHm = formatMinutes(snapped),
+                            isPowerOn = interval == null,
+                            intervalText = interval?.rawText
+                        )
+                    )
                     invalidate()
                 }
                 return true
             }
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                if (scrubMinutes != -1) {
-                    scrubMinutes = -1
-                    onScrubListener?.invoke(null)
-                    invalidate()
-                }
+                scrubMinutes = null
+                onScrubListener?.invoke(null)
+                invalidate()
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
-    private fun buildScrubInfo(minute: Int): WaveScrubInfo {
-        val hm = formatHm(minute)
-        val activeOff = parsedIntervals.firstOrNull { (s, e) -> minute in s until e }
-        val isPowerOn = activeOff == null
-        val intervalText = activeOff?.let { (s, e) ->
-            val endStr = if (e == 1440) "24:00" else formatHm(e)
-            "${formatHm(s)}–$endStr"
-        }
-        return WaveScrubInfo(timeHm = hm, isPowerOn = isPowerOn, intervalText = intervalText)
+    private fun findIntervalAt(minute: Int): ParsedInterval? {
+        val m = if (minute >= TOTAL_MINUTES) TOTAL_MINUTES - 1 else minute
+        return parsedIntervals.firstOrNull { m in it.startMin until it.endMin }
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-
-        val d = resources.displayMetrics.density
-        val topPad = 20f * d
-        val bottomPad = 8f * d
-        val drawH = (height - topPad - bottomPad).coerceAtLeast(10f)
-        val stepX = width.toFloat() / 23f
-
-        val ptsX = FloatArray(24) { i -> i * stepX }
-        val ptsY = FloatArray(24) { i -> topPad + drawH * (1f - hourlyValues[i]) }
-
-        wavePath.reset()
-        wavePath.moveTo(ptsX[0], ptsY[0])
-        for (i in 0 until 23) {
-            val midX = (ptsX[i] + ptsX[i + 1]) / 2f
-            wavePath.cubicTo(midX, ptsY[i], midX, ptsY[i + 1], ptsX[i + 1], ptsY[i + 1])
-        }
-
-        areaPath.reset()
-        areaPath.addPath(wavePath)
-        areaPath.lineTo(width.toFloat(), height - bottomPad)
-        areaPath.lineTo(0f, height - bottomPad)
-        areaPath.close()
-
-        canvas.drawPath(areaPath, fillPaint)
-        canvas.drawPath(wavePath, glowStrokePaint)
-        canvas.drawPath(wavePath, mainStrokePaint)
-
-        if (scrubMinutes >= 0) {
-            // Интерактивный курсор с временем и точкой на кривой
-            val rawX = (width * scrubMinutes / 1440f).coerceIn(0f, width.toFloat())
-            val lineX = rawX.coerceIn(2f * d, width - 2f * d)
-            val labelX = rawX.coerceIn(22f * d, width - 22f * d)
-            val curveY = sampleWaveY(rawX, ptsX, ptsY)
-            val isOff = parsedIntervals.any { (s, e) -> scrubMinutes in s until e }
-            val pointColor = if (isOff) Color.parseColor("#F87171") else Color.parseColor("#2DD4BF")
-
-            canvas.drawLine(lineX, topPad - 2f * d, lineX, height - bottomPad, scrubLinePaint)
-
-            dotHaloPaint.color = if (isOff) Color.parseColor("#55F87171") else Color.parseColor("#552DD4BF")
-            dotPaint.color = pointColor
-            canvas.drawCircle(lineX, curveY, 8f * d, dotHaloPaint)
-            canvas.drawCircle(lineX, curveY, 4.2f * d, dotPaint)
-
-            labelTextPaint.color = Color.WHITE
-            canvas.drawText(formatHm(scrubMinutes), labelX, 13f * d, labelTextPaint)
-        } else if (nowMinutes in 0..1440) {
-            // Метка текущего времени
-            val rawX = (width * nowMinutes / 1440f).coerceIn(0f, width.toFloat())
-            val lineX = rawX.coerceIn(2f * d, width - 2f * d)
-            val labelX = rawX.coerceIn(20f * d, width - 20f * d)
-            val curveY = sampleWaveY(rawX, ptsX, ptsY)
-
-            canvas.drawLine(lineX, topPad - 2f * d, lineX, height - bottomPad, nowLinePaint)
-
-            dotPaint.color = Color.WHITE
-            canvas.drawCircle(lineX, curveY, 3.2f * d, dotPaint)
-
-            nowText?.let {
-                labelTextPaint.color = Color.WHITE
-                canvas.drawText(it, labelX, 13f * d, labelTextPaint)
-            }
-        }
-    }
-
-    /** Находит Y на кубической кривой Безье по координате X. */
-    private fun sampleWaveY(x: Float, ptsX: FloatArray, ptsY: FloatArray): Float {
-        val seg = ((x / width.toFloat()) * 23f).toInt().coerceIn(0, 22)
-        val x0 = ptsX[seg]
-        val x1 = ptsX[seg + 1]
-        val midX = (x0 + x1) / 2f
-        val y0 = ptsY[seg]
-        val y1 = ptsY[seg + 1]
-
-        var lo = 0f
-        var hi = 1f
-        for (step in 0 until 8) {
-            val mid = (lo + hi) * 0.5f
-            val inv = 1f - mid
-            val bx = inv * inv * inv * x0 +
-                3f * inv * inv * mid * midX +
-                3f * inv * mid * mid * midX +
-                mid * mid * mid * x1
-            if (bx < x) lo = mid else hi = mid
-        }
-        val t = (lo + hi) * 0.5f
-        val inv = 1f - t
-        return inv * inv * inv * y0 +
-            3f * inv * inv * t * y0 +
-            3f * inv * t * t * y1 +
-            t * t * t * y1
-    }
-
-    private fun parseInterval(raw: String): Pair<Int, Int>? {
-        val parts = raw.split("-")
+    private fun parseHm(hm: String): Int? {
+        val parts = hm.split(":")
         if (parts.size != 2) return null
-        val s = PowerRepository.hmToMinutes(parts[0]) ?: return null
-        var e = PowerRepository.hmToMinutes(parts[1]) ?: return null
-        if (e == 0) e = 1440
-        return if (e > s) s to e else null
+        val h = parts[0].trim().toIntOrNull() ?: return null
+        val m = parts[1].trim().toIntOrNull() ?: return null
+        if (h == 24 && m == 0) return TOTAL_MINUTES
+        if (h !in 0..23 || m !in 0..59) return null
+        return h * 60 + m
     }
 
-    private fun formatHm(minute: Int): String {
-        val safe = minute.coerceIn(0, 1439)
-        return String.format(Locale.US, "%02d:%02d", safe / 60, safe % 60)
+    private fun formatMinutes(totalMin: Int): String {
+        if (totalMin >= TOTAL_MINUTES) return "24:00"
+        val m = totalMin.coerceIn(0, TOTAL_MINUTES - 1)
+        return String.format("%02d:%02d", m / 60, m % 60)
     }
 }

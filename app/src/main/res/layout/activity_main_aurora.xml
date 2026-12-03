@@ -476,59 +476,8 @@
             <com.sergey.powerwidget.AuroraWaveView
                 android:id="@+id/aurora_wave"
                 android:layout_width="match_parent"
-                android:layout_height="86dp"
+                android:layout_height="102dp"
                 android:layout_marginTop="6dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="00"
-                    android:textColor="#80FFFFFF"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center_horizontal"
-                    android:text="06"
-                    android:textColor="#80FFFFFF"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center_horizontal"
-                    android:text="12"
-                    android:textColor="#80FFFFFF"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center_horizontal"
-                    android:text="18"
-                    android:textColor="#80FFFFFF"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:text="24"
-                    android:textColor="#80FFFFFF"
-                    android:textSize="10sp" />
-            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/ll_today_schedule"

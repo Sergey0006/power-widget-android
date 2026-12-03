@@ -67,6 +67,10 @@ object PowerRepository {
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 20
 
+    /** Свежий статус, предварительно загруженный на экране SplashActivity. */
+    @Volatile
+    var preloadedStatus: PowerStatusData? = null
+
     /**
      * Загружает актуальный статус с сервера и сохраняет успешный ответ в кэш.
      */

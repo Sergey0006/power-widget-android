@@ -229,4 +229,12 @@
     <string name="notif_emergency_start_body_default">Emergency schedules (GAO / SGAO) are in effect. Planned schedules may not be followed.</string>
     <string name="notif_emergency_stop_title">✅ Emergency outages ended</string>
     <string name="notif_emergency_stop_body">Returning to standard CEK planned schedules.</string>
+
+    <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
+    <string name="splash_step_init">Preparing data...</string>
+    <string name="splash_step_schedule">Loading schedule &amp; sensor...</string>
+    <string name="splash_step_update">Checking for updates...</string>
+    <string name="splash_step_update_found_fmt">Update v%1$s available!</string>
+    <string name="splash_step_ready">Ready</string>
+    <string name="splash_version_fmt">Version %1$s</string>
 </resources>

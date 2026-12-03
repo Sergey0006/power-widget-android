@@ -12,8 +12,8 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /** Информация о точке времени при проведении пальцем по графику волны суток. */
@@ -36,7 +36,8 @@ class AuroraWaveView @JvmOverloads constructor(
 
     companion object {
         private const val TOTAL_MINUTES = 1440
-        private const val STEPS = 96 // Шаг 15 минут -> 97 опорных точек (00:00 .. 24:00)
+        private const val STEPS = 288 // Шаг 5 минут -> 289 точек для идеально гладкой кривой
+        private const val SMOOTH_RADIUS_MIN = 26 // Половина ширины окна Ханна (~52 мин перехода)
     }
 
     private data class ParsedInterval(
@@ -46,6 +47,13 @@ class AuroraWaveView @JvmOverloads constructor(
     )
 
     var onScrubListener: ((WaveScrubInfo?) -> Unit)? = null
+
+    // Предвычисленные веса окна Ханна для гладкого S-перехода без ступенек
+    private val hannWeights = FloatArray(SMOOTH_RADIUS_MIN * 2 - 1) { idx ->
+        val k = idx - (SMOOTH_RADIUS_MIN - 1)
+        0.5f * (1f + cos(PI * k / SMOOTH_RADIUS_MIN).toFloat())
+    }
+    private val hannWeightSum = hannWeights.sum().coerceAtLeast(1f)
 
     // Значения от 0f (свет есть, внизу) до 1f (света нет, вверху)
     private val sampleValues = FloatArray(STEPS + 1) { 0f }
@@ -141,18 +149,27 @@ class AuroraWaveView @JvmOverloads constructor(
         }
         parsedIntervals = parsed
 
-        // Рассчитываем значения кривой в 97 точках (шаг 15 мин) со сглаженным окном ±12 мин
-        for (i in 0..STEPS) {
-            val m = i * 15
-            val winStart = (m - 12).coerceAtLeast(0)
-            val winEnd = (m + 12).coerceAtMost(TOTAL_MINUTES)
-            val winLen = (winEnd - winStart).coerceAtLeast(1)
-            var offOverlap = 0
-            for (iv in parsed) {
-                val overlap = min(winEnd, iv.endMin) - max(winStart, iv.startMin)
-                if (overlap > 0) offOverlap += overlap
+        // Поминутная карта отключений и сглаживание окном Ханна в 289 точках (шаг 5 мин)
+        val minuteOff = BooleanArray(TOTAL_MINUTES)
+        for (iv in parsed) {
+            val s = iv.startMin.coerceIn(0, TOTAL_MINUTES)
+            val e = iv.endMin.coerceIn(0, TOTAL_MINUTES)
+            for (m in s until e) {
+                minuteOff[m] = true
             }
-            sampleValues[i] = (offOverlap.toFloat() / winLen.toFloat()).coerceIn(0f, 1f)
+        }
+
+        val halfRadius = SMOOTH_RADIUS_MIN - 1
+        for (i in 0..STEPS) {
+            val center = i * 5
+            var offSum = 0f
+            for (idx in hannWeights.indices) {
+                val sampleMin = (center + idx - halfRadius).coerceIn(0, TOTAL_MINUTES - 1)
+                if (minuteOff[sampleMin]) {
+                    offSum += hannWeights[idx]
+                }
+            }
+            sampleValues[i] = (offSum / hannWeightSum).coerceIn(0f, 1f)
         }
         invalidate()
     }
@@ -208,17 +225,16 @@ class AuroraWaveView @JvmOverloads constructor(
             ptsY[i] = waveBottom - sampleValues[i] * waveHeight
         }
 
-        // Формируем плавную кубическую кривую Безье и заливку под ней
+        // Формируем гладкую кривую и заливку по 289 точкам окна Ханна без ступенек
         wavePath.reset()
         fillPath.reset()
         wavePath.moveTo(ptsX[0], ptsY[0])
         fillPath.moveTo(ptsX[0], waveBottom)
         fillPath.lineTo(ptsX[0], ptsY[0])
 
-        for (i in 0 until STEPS) {
-            val midX = (ptsX[i] + ptsX[i + 1]) * 0.5f
-            wavePath.cubicTo(midX, ptsY[i], midX, ptsY[i + 1], ptsX[i + 1], ptsY[i + 1])
-            fillPath.cubicTo(midX, ptsY[i], midX, ptsY[i + 1], ptsX[i + 1], ptsY[i + 1])
+        for (i in 1..STEPS) {
+            wavePath.lineTo(ptsX[i], ptsY[i])
+            fillPath.lineTo(ptsX[i], ptsY[i])
         }
         fillPath.lineTo(ptsX[STEPS], waveBottom)
         fillPath.close()

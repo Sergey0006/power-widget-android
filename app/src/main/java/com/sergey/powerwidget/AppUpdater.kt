@@ -19,6 +19,8 @@ import kotlin.concurrent.thread
 object AppUpdater {
     private const val GITHUB_REPO = "Sergey0006/power-widget-android"
     private const val API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
+    private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
+    private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
     /** Информация о доступном обновлении приложения. */
     data class UpdateInfo(
@@ -30,6 +32,13 @@ object AppUpdater {
     /** Отложенное обновление, найденное на экране загрузки. */
     @Volatile
     var pendingUpdate: UpdateInfo? = null
+
+    /** Проверяет, пора ли делать фоновую проверку обновлений (не чаще раза в сутки). */
+    fun shouldRunAutoCheck(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val lastMs = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+        return System.currentTimeMillis() - lastMs >= AUTO_CHECK_INTERVAL_MS
+    }
 
     /**
      * Синхронно проверяет наличие новой версии на GitHub Releases.
@@ -51,6 +60,10 @@ object AppUpdater {
     }
 
     fun checkForUpdate(context: Context, showToastIfLatest: Boolean = false, onComplete: (() -> Unit)? = null) {
+        if (!showToastIfLatest && !shouldRunAutoCheck(context)) {
+            onComplete?.let { android.os.Handler(context.mainLooper).post(it) }
+            return
+        }
         val ctx = LocaleHelper.wrap(context)
         thread {
             try {
@@ -93,6 +106,11 @@ object AppUpdater {
         conn.readTimeout = timeoutMs
 
         if (conn.responseCode != 200) return null
+
+        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_UPDATE_CHECK_MS, System.currentTimeMillis())
+            .apply()
 
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)

@@ -207,7 +207,12 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString(PowerWidgetProvider.KEY_QUEUE, q).apply()
         updateQueueButtonsUi()
         NotificationScheduler.scheduleReminders(this)
-        loadStatusData()
+        val freshFromShared = PowerRepository.getFreshOnlineFromCache(this, q, maxAgeMs = 90_000L)
+        if (freshFromShared != null) {
+            renderStatus(freshFromShared)
+        } else {
+            loadStatusData()
+        }
         refreshWidgets()
     }
 
@@ -306,7 +311,7 @@ class MainActivity : AppCompatActivity() {
 
         showLoadingState()
         thread {
-            val outcome = PowerRepository.fetchStatus(this, queue)
+            val outcome = PowerRepository.fetchStatus(this, queue, maxAttempts = 2)
             runOnUiThread {
                 hideLoadingState()
                 if (queue != currentQueue) return@runOnUiThread

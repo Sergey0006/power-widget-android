@@ -1,6 +1,8 @@
 package com.sergey.powerwidget
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -64,6 +66,9 @@ object PowerRepository {
     private const val PREFS_NAME = "power_widget_prefs"
     private const val KEY_CACHED_JSON_PREFIX = "cached_json_"
     private const val KEY_CACHED_DATE_PREFIX = "cached_date_"
+    private const val KEY_CACHED_ALL_JSON = "cached_all_json"
+    private const val KEY_CACHED_ALL_DATE = "cached_all_date"
+    private const val KEY_CACHED_ALL_TIME_MS = "cached_all_time_ms"
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 20
 
@@ -71,43 +76,115 @@ object PowerRepository {
     @Volatile
     var preloadedStatus: PowerStatusData? = null
 
-    /**
-     * Загружает актуальный статус с сервера и сохраняет успешный ответ в кэш.
-     */
-    fun fetchStatus(context: Context, queue: String): FetchOutcome {
+    /** Быстрая проверка наличия интернет-соединения, чтобы не ждать таймаутов в офлайне. */
+    fun isNetworkAvailable(context: Context): Boolean {
         return try {
-            val conn = URL(BASE_API_URL + queue).openConnection() as HttpURLConnection
-            conn.connectTimeout = 10000
-            conn.readTimeout = 10000
-
-            if (conn.responseCode == 200) {
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
-                saveCache(context, queue, body)
-                recordSensorHistoryFromJson(context, queue, json)
-                FetchOutcome(status = parseOnlineJson(context, queue, json, isFromCache = false))
-            } else {
-                val ctx = LocaleHelper.wrap(context)
-                FetchOutcome(status = null, errorMessage = ctx.getString(R.string.server_error_code_fmt, conn.responseCode))
-            }
-        } catch (e: Exception) {
-            val ctx = LocaleHelper.wrap(context)
-            FetchOutcome(status = null, errorMessage = e.localizedMessage ?: ctx.getString(R.string.toast_connection_error))
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
         }
     }
 
     /**
-     * Возвращает кэшированный статус для указанной очереди,
-     * локально пересчитанный на текущую минуту устройства.
+     * Загружает актуальный статус с сервера (с повтором при обрывах слабого канала)
+     * и сохраняет единый снимок для всех очередей в кэш.
+     */
+    fun fetchStatus(
+        context: Context,
+        queue: String,
+        maxAttempts: Int = 2,
+        connectTimeoutMs: Int = 8000,
+        readTimeoutMs: Int = 10000
+    ): FetchOutcome {
+        val ctx = LocaleHelper.wrap(context)
+        if (!isNetworkAvailable(context)) {
+            return FetchOutcome(status = null, errorMessage = ctx.getString(R.string.toast_connection_error))
+        }
+
+        val attempts = maxAttempts.coerceAtLeast(1)
+        var lastError: String? = null
+
+        for (attempt in 1..attempts) {
+            var conn: HttpURLConnection? = null
+            try {
+                val extraMs = (attempt - 1) * 4000
+                conn = (URL(BASE_API_URL + queue).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = connectTimeoutMs + extraMs
+                    readTimeout = readTimeoutMs + extraMs
+                    useCaches = false
+                }
+
+                val code = conn.responseCode
+                if (code == 200) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val json = JSONObject(body)
+                    saveCache(context, queue, body, json)
+                    recordSensorHistoryFromJson(context, queue, json)
+                    return FetchOutcome(status = parseOnlineJson(context, queue, json, isFromCache = false))
+                } else {
+                    lastError = ctx.getString(R.string.server_error_code_fmt, code)
+                    if (code !in 500..599) {
+                        return FetchOutcome(status = null, errorMessage = lastError)
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e.localizedMessage ?: ctx.getString(R.string.toast_connection_error)
+            } finally {
+                conn?.disconnect()
+            }
+
+            if (attempt < attempts) {
+                try {
+                    Thread.sleep(900L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }
+        return FetchOutcome(status = null, errorMessage = lastError ?: ctx.getString(R.string.toast_connection_error))
+    }
+
+    /**
+     * Возвращает кэшированный статус для указанной очереди (из общего снимка all_queues
+     * или индивидуального кэша), пересчитанный на текущую минуту устройства.
      */
     fun getCachedStatus(context: Context, queue: String): PowerStatusData? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null)
+        val allDate = prefs.getString(KEY_CACHED_ALL_DATE, null)
+        if (!allJson.isNullOrEmpty()) {
+            try {
+                recalculateOffline(context, queue, JSONObject(allJson), allDate)?.let { return it }
+            } catch (_: Exception) {
+            }
+        }
+
         val rawJson = prefs.getString(KEY_CACHED_JSON_PREFIX + queue, null) ?: return null
         val cachedDate = prefs.getString(KEY_CACHED_DATE_PREFIX + queue, null)
 
         return try {
             val json = JSONObject(rawJson)
             recalculateOffline(context, queue, json, cachedDate)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Если свежий общий снимок всех очередей загружен недавно (до maxAgeMs),
+     * возвращает онлайн-статус для выбранной очереди без лишнего запроса в сеть.
+     */
+    fun getFreshOnlineFromCache(context: Context, queue: String, maxAgeMs: Long = 90_000L): PowerStatusData? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedMs = prefs.getLong(KEY_CACHED_ALL_TIME_MS, 0L)
+        val age = System.currentTimeMillis() - savedMs
+        if (age !in 0..maxAgeMs) return null
+        val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null) ?: return null
+        return try {
+            parseOnlineJson(context, queue, JSONObject(allJson), isFromCache = false)
         } catch (_: Exception) {
             null
         }
@@ -132,13 +209,24 @@ object PowerRepository {
         }
     }
 
-    private fun saveCache(context: Context, queue: String, rawJson: String) {
-        val todayIso = formatIsoDate(Calendar.getInstance())
+    private fun saveCache(context: Context, queue: String, rawJson: String, json: JSONObject? = null) {
+        val cacheDate = json?.let { normalizeIsoDate(it.optString("date", "")) }
+            ?: formatIsoDate(Calendar.getInstance())
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_CACHED_JSON_PREFIX + queue, rawJson)
-            .putString(KEY_CACHED_DATE_PREFIX + queue, todayIso)
+            .putString(KEY_CACHED_DATE_PREFIX + queue, cacheDate)
+            .putString(KEY_CACHED_ALL_JSON, rawJson)
+            .putString(KEY_CACHED_ALL_DATE, cacheDate)
+            .putLong(KEY_CACHED_ALL_TIME_MS, System.currentTimeMillis())
             .apply()
+    }
+
+    private fun resolveQueueJson(json: JSONObject, queue: String): JSONObject? {
+        json.optJSONObject("all_queues")?.optJSONObject(queue)?.let { return it }
+        val active = json.optJSONObject("active_queue") ?: return null
+        val activeName = active.optString("queue", "")
+        return if (activeName.isEmpty() || activeName == queue) active else null
     }
 
     private fun recordSensorHistoryFromJson(context: Context, fallbackQueue: String, json: JSONObject) {
@@ -245,7 +333,7 @@ object PowerRepository {
 
     private fun parseOnlineJson(context: Context, queue: String, json: JSONObject, isFromCache: Boolean): PowerStatusData? {
         val ctx = LocaleHelper.wrap(context)
-        val activeQ = json.optJSONObject("active_queue") ?: return null
+        val activeQ = resolveQueueJson(json, queue) ?: return null
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
 
@@ -334,7 +422,7 @@ object PowerRepository {
 
     private fun recalculateOffline(context: Context, queue: String, json: JSONObject, cachedDate: String?): PowerStatusData? {
         val ctx = LocaleHelper.wrap(context)
-        val activeQ = json.optJSONObject("active_queue") ?: return null
+        val activeQ = resolveQueueJson(json, queue) ?: return null
         val cal = Calendar.getInstance()
         val todayIso = formatIsoDate(cal)
         val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }

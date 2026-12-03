@@ -138,14 +138,32 @@ class SplashActivity : AppCompatActivity() {
                 val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
                 val queue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
 
-                // Этап 2: параллельная загрузка графика/датчика и проверка обновлений
+                val hasNet = PowerRepository.isNetworkAvailable(this)
+                val hasCache = PowerRepository.getCachedStatus(this, queue) != null
+                if (!hasNet && hasCache) {
+                    // В офлайне с готовым кэшем не ждём сеть — сразу открываем главный экран
+                    updateStage(100, getString(R.string.splash_step_ready))
+                    val remain = 650L - (System.currentTimeMillis() - startTime)
+                    if (remain > 0) Thread.sleep(remain)
+                    navigateToMain(freshFetched = false)
+                    return@thread
+                }
+
+                // Этап 2: быстрая загрузка графика/датчика и (не чаще раза в сутки) проверка обновлений
                 updateStage(55, getString(R.string.splash_step_schedule))
+                val checkUpdatesToday = hasNet && AppUpdater.shouldRunAutoCheck(this)
                 val scheduleLatch = CountDownLatch(1)
-                val updateLatch = CountDownLatch(1)
+                val updateLatch = CountDownLatch(if (checkUpdatesToday) 1 else 0)
 
                 thread {
                     try {
-                        val outcome = PowerRepository.fetchStatus(this, queue)
+                        val outcome = PowerRepository.fetchStatus(
+                            this,
+                            queue,
+                            maxAttempts = 1,
+                            connectTimeoutMs = 2400,
+                            readTimeoutMs = 2600
+                        )
                         val fresh = outcome.status
                         if (fresh != null) {
                             onlineStatus = fresh
@@ -158,25 +176,29 @@ class SplashActivity : AppCompatActivity() {
                     }
                 }
 
-                thread {
-                    try {
-                        updateInfo = AppUpdater.fetchLatestUpdateInfo(this, timeoutMs = 2500)
-                    } finally {
-                        updateLatch.countDown()
+                if (checkUpdatesToday) {
+                    thread {
+                        try {
+                            updateInfo = AppUpdater.fetchLatestUpdateInfo(this, timeoutMs = 2500)
+                        } finally {
+                            updateLatch.countDown()
+                        }
                     }
                 }
 
                 scheduleLatch.await(2600L, TimeUnit.MILLISECONDS)
 
-                // Этап 3: ожидание ответа проверки обновлений (до 1000 мс поверх загрузки графика)
-                updateStage(82, getString(R.string.splash_step_update))
-                updateLatch.await(1000L, TimeUnit.MILLISECONDS)
+                // Этап 3: ожидание ответа проверки обновлений (только если она нужна сегодня)
+                if (checkUpdatesToday) {
+                    updateStage(82, getString(R.string.splash_step_update))
+                    updateLatch.await(1000L, TimeUnit.MILLISECONDS)
 
-                val foundUpdate = updateInfo
-                if (foundUpdate != null) {
-                    AppUpdater.pendingUpdate = foundUpdate
-                    updateStage(94, getString(R.string.splash_step_update_found_fmt, foundUpdate.version))
-                    Thread.sleep(450L)
+                    val foundUpdate = updateInfo
+                    if (foundUpdate != null) {
+                        AppUpdater.pendingUpdate = foundUpdate
+                        updateStage(94, getString(R.string.splash_step_update_found_fmt, foundUpdate.version))
+                        Thread.sleep(450L)
+                    }
                 }
 
                 // Этап 4: завершение и плавный вход в главный экран (не короче 1150 мс)

@@ -103,7 +103,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="📡 Датчик (Грушевского, 70): 🟢 Свет есть"
+            android:text="📡 По датчику: 🟢 Свет есть"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
 

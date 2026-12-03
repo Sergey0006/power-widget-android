@@ -10,6 +10,15 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
+ * Запись в мини-истории срабатываний датчика.
+ */
+data class SensorHistoryItem(
+    val isPowerOn: Boolean,
+    val time: String,   // "HH:MM"
+    val date: String    // "yyyy-MM-dd"
+)
+
+/**
  * Единая модель состояния электроснабжения для приложения и виджетов.
  */
 data class PowerStatusData(
@@ -25,7 +34,10 @@ data class PowerStatusData(
     val totalOffToday: String,
     val hasSensor: Boolean,
     val sensorText: String,
-    val isFromCache: Boolean
+    val isFromCache: Boolean,
+    val sensorPower: Boolean? = null,
+    val sensorSince: String = "",
+    val widgetSensorText: String = ""
 )
 
 /**
@@ -40,13 +52,16 @@ data class FetchOutcome(
  * Единое хранилище данных о графиках отключений:
  * - сетевая загрузка статуса по очереди;
  * - кэширование последнего успешного JSON и даты по каждой очереди;
- * - локальный пересчёт статуса, таймера и баланса суток в офлайн-режиме.
+ * - локальный пересчёт статуса, таймера и баланса суток в офлайн-режиме;
+ * - накопление мини-истории событий датчика.
  */
 object PowerRepository {
     private const val BASE_API_URL = "https://pm-schedule-bot.onrender.com/api/status?queue="
     private const val PREFS_NAME = "power_widget_prefs"
     private const val KEY_CACHED_JSON_PREFIX = "cached_json_"
     private const val KEY_CACHED_DATE_PREFIX = "cached_date_"
+    private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
+    private const val MAX_SENSOR_HISTORY_ITEMS = 20
 
     /**
      * Загружает актуальный статус с сервера и сохраняет успешный ответ в кэш.
@@ -61,6 +76,7 @@ object PowerRepository {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
                 saveCache(context, queue, body)
+                recordSensorHistoryFromJson(context, queue, json)
                 FetchOutcome(status = parseOnlineJson(queue, json, isFromCache = false))
             } else {
                 FetchOutcome(status = null, errorMessage = "Сервер ответил кодом ${conn.responseCode}")
@@ -87,6 +103,25 @@ object PowerRepository {
         }
     }
 
+    /**
+     * Возвращает сохранённую мини-историю срабатываний датчика (от новых к старым).
+     */
+    fun getSensorHistory(context: Context, queue: String): List<SensorHistoryItem> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = readSensorHistory(prefs, queue)
+        if (saved.isNotEmpty()) return saved
+
+        // Если история ещё не успела сохраниться отдельно, пробуем извлечь текущее событие из кэша
+        val rawJson = prefs.getString(KEY_CACHED_JSON_PREFIX + queue, null) ?: return emptyList()
+        return try {
+            val json = JSONObject(rawJson)
+            recordSensorHistoryFromJson(context, queue, json)
+            readSensorHistory(prefs, queue)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun saveCache(context: Context, queue: String, rawJson: String) {
         val todayIso = formatIsoDate(Calendar.getInstance())
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -96,16 +131,139 @@ object PowerRepository {
             .apply()
     }
 
+    private fun recordSensorHistoryFromJson(context: Context, fallbackQueue: String, json: JSONObject) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val fallbackDate = normalizeIsoDate(json.optString("date", "")) ?: formatIsoDate(Calendar.getInstance())
+        val allQueuesObj = json.optJSONObject("all_queues")
+
+        if (allQueuesObj != null) {
+            val keys = allQueuesObj.keys()
+            while (keys.hasNext()) {
+                val q = keys.next()
+                val qObj = allQueuesObj.optJSONObject(q) ?: continue
+                appendSensorHistoryForQueue(prefs, q, qObj, fallbackDate)
+            }
+        } else {
+            val activeQ = json.optJSONObject("active_queue") ?: return
+            appendSensorHistoryForQueue(prefs, fallbackQueue, activeQ, fallbackDate)
+        }
+    }
+
+    private fun appendSensorHistoryForQueue(
+        prefs: android.content.SharedPreferences,
+        queue: String,
+        queueObj: JSONObject,
+        fallbackDate: String
+    ) {
+        val sensorObj = queueObj.optJSONObject("sensor") ?: return
+        if (!sensorObj.optBoolean("has_sensor", false)) return
+
+        val merged = readSensorHistory(prefs, queue).toMutableList()
+
+        // Подхватываем историю с сервера, если он её передаёт в массиве sensor.history
+        val serverHistory = sensorObj.optJSONArray("history")
+        if (serverHistory != null) {
+            for (i in 0 until serverHistory.length()) {
+                val item = serverHistory.optJSONObject(i) ?: continue
+                val time = item.optString("time", item.optString("since", "")).trim()
+                if (time.isEmpty()) continue
+                val date = normalizeIsoDate(item.optString("date", item.optString("event_date", "")))
+                    ?: fallbackDate
+                val power = item.optBoolean("power", true)
+                merged.add(SensorHistoryItem(isPowerOn = power, time = time, date = date))
+            }
+        }
+
+        // Добавляем текущее состояние датчика
+        val since = sensorObj.optString("since", "").trim()
+        if (since.isNotEmpty() && !sensorObj.isNull("power")) {
+            val eventDate = normalizeIsoDate(sensorObj.optString("event_date", "")) ?: fallbackDate
+            val power = sensorObj.optBoolean("power", true)
+            merged.add(SensorHistoryItem(isPowerOn = power, time = since, date = eventDate))
+        }
+
+        val cleaned = merged
+            .distinctBy { "${it.date}|${it.time}|${it.isPowerOn}" }
+            .sortedByDescending { "${it.date} ${it.time}" }
+            .take(MAX_SENSOR_HISTORY_ITEMS)
+
+        val arr = JSONArray()
+        for (item in cleaned) {
+            arr.put(JSONObject().apply {
+                put("power", item.isPowerOn)
+                put("time", item.time)
+                put("date", item.date)
+            })
+        }
+        prefs.edit().putString(KEY_SENSOR_HISTORY_PREFIX + queue, arr.toString()).apply()
+    }
+
+    private fun readSensorHistory(prefs: android.content.SharedPreferences, queue: String): List<SensorHistoryItem> {
+        val raw = prefs.getString(KEY_SENSOR_HISTORY_PREFIX + queue, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val result = mutableListOf<SensorHistoryItem>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val time = obj.optString("time", "").trim()
+                val date = obj.optString("date", "").trim()
+                if (time.isNotEmpty() && date.isNotEmpty()) {
+                    result.add(
+                        SensorHistoryItem(
+                            isPowerOn = obj.optBoolean("power", true),
+                            time = time,
+                            date = date
+                        )
+                    )
+                }
+            }
+            result.sortedByDescending { "${it.date} ${it.time}" }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun normalizeIsoDate(raw: String): String? {
+        val trimmed = raw.trim()
+        if (Regex("\\d{4}-\\d{2}-\\d{2}").matches(trimmed)) return trimmed
+        if (Regex("\\d{2}\\.\\d{2}\\.\\d{4}").matches(trimmed)) {
+            val p = trimmed.split(".")
+            return "${p[2]}-${p[1]}-${p[0]}"
+        }
+        return null
+    }
+
     private fun parseOnlineJson(queue: String, json: JSONObject, isFromCache: Boolean): PowerStatusData? {
         val activeQ = json.optJSONObject("active_queue") ?: return null
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
-        val sensorText = if (hasSensor) {
-            sensorObj!!.optString("status_line", "")
-                .replace(Regex("<[^>]*>"), "")
-                .replace("📡 ", "")
+
+        val sensorPower: Boolean?
+        val sensorSince: String
+        val sensorText: String
+        val widgetSensorText: String
+
+        if (hasSensor && sensorObj != null) {
+            val sPower = if (sensorObj.isNull("power")) {
+                activeQ.optBoolean("power", true)
+            } else {
+                sensorObj.optBoolean("power", true)
+            }
+            val sSince = sensorObj.optString("since", "").trim()
+            val sinceSuffix = if (sSince.isNotEmpty()) " (с $sSince)" else ""
+            sensorPower = sPower
+            sensorSince = sSince
+            sensorText = if (sPower) "По датчику: Свет есть$sinceSuffix" else "По датчику: Света нет$sinceSuffix"
+            widgetSensorText = if (sPower) {
+                "📡 По датчику: 🟢 Свет есть$sinceSuffix"
+            } else {
+                "📡 По датчику: 🔴 Света нет$sinceSuffix"
+            }
         } else {
-            "Для очереди $queue датчик пока не подключён"
+            sensorPower = null
+            sensorSince = ""
+            sensorText = "Для очереди $queue датчик не подключён"
+            widgetSensorText = ""
         }
 
         return PowerStatusData(
@@ -121,7 +279,10 @@ object PowerRepository {
             totalOffToday = activeQ.optString("total_off_today", ""),
             hasSensor = hasSensor,
             sensorText = sensorText,
-            isFromCache = isFromCache
+            isFromCache = isFromCache,
+            sensorPower = sensorPower,
+            sensorSince = sensorSince,
+            widgetSensorText = widgetSensorText
         )
     }
 
@@ -202,6 +363,7 @@ object PowerRepository {
         } else {
             "Офлайн-режим • расчёт по сохранённому графику"
         }
+        val widgetSensorText = if (hasSensor) "📡 Датчик недоступен офлайн" else ""
 
         return PowerStatusData(
             queue = queue,
@@ -216,7 +378,10 @@ object PowerRepository {
             totalOffToday = totalOffStr,
             hasSensor = hasSensor,
             sensorText = sensorText,
-            isFromCache = true
+            isFromCache = true,
+            sensorPower = null,
+            sensorSince = "",
+            widgetSensorText = widgetSensorText
         )
     }
 

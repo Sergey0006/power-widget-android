@@ -191,8 +191,8 @@ class PowerWidgetProvider : AppWidgetProvider() {
             views.setViewVisibility(R.id.widget_next_event, View.GONE)
         }
 
-        if (layoutId != R.layout.widget_power_small && showSensor && status.hasSensor) {
-            views.setTextViewText(R.id.widget_sensor_line, status.sensorText)
+        if (layoutId != R.layout.widget_power_small && showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
+            views.setTextViewText(R.id.widget_sensor_line, status.widgetSensorText)
             views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
         } else if (layoutId != R.layout.widget_power_small) {
             views.setViewVisibility(R.id.widget_sensor_line, View.GONE)

@@ -215,8 +215,8 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
             }
 
             // Датчик
-            if (showSensor && status.hasSensor) {
-                views.setTextViewText(R.id.widget_sensor_line, status.sensorText)
+            if (showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_sensor_line, status.widgetSensorText)
                 views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
             } else {
                 views.setViewVisibility(R.id.widget_sensor_line, View.GONE)

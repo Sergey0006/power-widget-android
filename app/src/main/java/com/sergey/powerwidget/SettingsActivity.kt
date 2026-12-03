@@ -197,7 +197,7 @@ class SettingsActivity : AppCompatActivity() {
         previewQueueTitle.text = "⚡️ Очередь $selectedQueue"
         previewNextEvent.text = if (switchTimer.isChecked) "⏳ Отключение в 15:00 (через 1 ч. 50 мин.)" else ""
         previewNextEvent.visibility = if (switchTimer.isChecked) View.VISIBLE else View.GONE
-        previewSensorLine.text = "📡 Датчик (Грушевского, 70): 🟢 Свет есть"
+        previewSensorLine.text = "📡 По датчику: 🟢 Свет есть (с 08:30)"
         previewSensorLine.visibility = if (switchSensor.isChecked) View.VISIBLE else View.GONE
     }
 

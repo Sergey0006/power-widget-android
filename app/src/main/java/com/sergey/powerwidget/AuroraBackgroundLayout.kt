@@ -11,7 +11,7 @@ import android.widget.ScrollView
 
 /**
  * Контейнер с атмосферным фоном «Аврора»: мягкое радиальное свечение сверху
- * меняется в зависимости от состояния питания (зелёное / красное / синее при загрузке).
+ * меняется в зависимости от состояния питания (бирюзовое / кораллово-красное / сине-бирюзовое при загрузке).
  */
 class AuroraBackgroundLayout @JvmOverloads constructor(
     context: Context,
@@ -44,14 +44,14 @@ class AuroraBackgroundLayout @JvmOverloads constructor(
     private fun updateShader() {
         if (width <= 0 || height <= 0) return
         val glowColor = when (powerState) {
-            true -> Color.parseColor("#7310B981")
-            false -> Color.parseColor("#78EF4444")
-            null -> Color.parseColor("#593B82F6")
+            true -> Color.parseColor("#6614B8A6")
+            false -> Color.parseColor("#70EF4444")
+            null -> Color.parseColor("#4D0EA5E9")
         }
         val midColor = when (powerState) {
-            true -> Color.parseColor("#2A064E3B")
-            false -> Color.parseColor("#2E7F1D1D")
-            null -> Color.parseColor("#241E3A8A")
+            true -> Color.parseColor("#28064E3B")
+            false -> Color.parseColor("#2A7F1D1D")
+            null -> Color.parseColor("#1F1E3A8A")
         }
         val radius = width * 0.95f
         bgPaint.shader = RadialGradient(

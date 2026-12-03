@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/widget_bg"
+    android:background="@drawable/bg_aurora_screen"
     android:fillViewport="true">
 
     <LinearLayout
@@ -11,24 +11,24 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:paddingTop="18dp"
+        android:paddingTop="20dp"
         android:paddingBottom="28dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Настройка виджета"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp"
+            android:textColor="#FFFFFFFF"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="20dp"
             android:text="Настройки применятся только к этому виджету"
-            android:textColor="@color/text_secondary"
+            android:textColor="#99FFFFFF"
             android:textSize="13sp" />
 
         <!-- Очередь -->
@@ -38,7 +38,7 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="8dp"
             android:text="ОЧЕРЕДЬ"
-            android:textColor="@color/text_secondary"
+            android:textColor="#99FFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -46,47 +46,49 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="18dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_glass_card"
             android:orientation="horizontal"
-            android:padding="12dp">
+            android:padding="6dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/cfg_btn_q12"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="1.2"
                 android:textStyle="bold"
                 app:cornerRadius="12dp"
-                app:strokeColor="@color/widget_stroke" />
+                app:strokeColor="#33FFFFFF" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/cfg_btn_q21"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="6dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="2.1"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="12dp"
+                app:strokeColor="#33FFFFFF" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/cfg_btn_q41"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="4.1"
                 android:textStyle="bold"
                 app:cornerRadius="12dp"
-                app:strokeColor="@color/widget_stroke" />
+                app:strokeColor="#33FFFFFF" />
         </LinearLayout>
 
         <!-- Элементы и прозрачность -->
@@ -96,7 +98,7 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="8dp"
             android:text="ЭЛЕМЕНТЫ И ВНЕШНИЙ ВИД"
-            android:textColor="@color/text_secondary"
+            android:textColor="#99FFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -104,52 +106,106 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="22dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_glass_card"
             android:orientation="vertical"
             android:paddingHorizontal="14dp"
             android:paddingVertical="8dp">
 
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/cfg_switch_sensor"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:checked="true"
-                android:text="📡 Состояние датчика"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_sensor"
+                    app:tint="#2DD4BF" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/cfg_switch_sensor"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="Состояние датчика"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14sp"
+                    app:thumbTint="@color/switch_thumb_aurora"
+                    app:trackTint="@color/switch_track_aurora" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/widget_stroke" />
+                android:background="#1FFFFFFF" />
 
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/cfg_switch_timer"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:checked="true"
-                android:text="⏳ Время до смены (таймер)"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_clock"
+                    app:tint="#2DD4BF" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/cfg_switch_timer"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="Время до смены (таймер)"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14sp"
+                    app:thumbTint="@color/switch_thumb_aurora"
+                    app:trackTint="@color/switch_track_aurora" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/widget_stroke" />
+                android:background="#1FFFFFFF" />
 
-            <com.google.android.material.switchmaterial.SwitchMaterial
-                android:id="@+id/cfg_switch_timeline"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:checked="true"
-                android:text="📊 Мини-график на сегодня"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wave"
+                    app:tint="#2DD4BF" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/cfg_switch_timeline"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="Мини-график на сегодня"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14sp"
+                    app:thumbTint="@color/switch_thumb_aurora"
+                    app:trackTint="@color/switch_track_aurora" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:background="@color/widget_stroke" />
+                android:background="#1FFFFFFF" />
 
             <TextView
                 android:id="@+id/cfg_tv_transparency"
@@ -157,7 +213,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="Прозрачность фона: 0%"
-                android:textColor="@color/text_primary"
+                android:textColor="#FFFFFFFF"
                 android:textSize="14sp" />
 
             <SeekBar
@@ -168,18 +224,27 @@
                 android:layout_marginBottom="8dp"
                 android:contentDescription="Прозрачность фона"
                 android:max="100"
-                android:progress="0" />
+                android:progress="0"
+                android:progressTint="#2DD4BF"
+                android:thumbTint="#2DD4BF" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cfg_btn_save"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:text="✅ Применить"
+            android:text="Применить"
             android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
             android:textSize="15sp"
             android:textStyle="bold"
-            app:cornerRadius="14dp" />
+            app:backgroundTint="#14B8A6"
+            app:cornerRadius="14dp"
+            app:icon="@drawable/ic_check"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="18dp"
+            app:iconTint="#FFFFFFFF" />
 
     </LinearLayout>
 </ScrollView>

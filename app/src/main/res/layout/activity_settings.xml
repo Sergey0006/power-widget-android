@@ -4,7 +4,7 @@
     android:id="@+id/settings_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/widget_bg"
+    android:background="@drawable/bg_aurora_screen"
     android:fillViewport="true">
 
     <LinearLayout
@@ -12,14 +12,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="16dp"
         android:paddingBottom="28dp">
 
         <!-- Верхняя панель -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="18dp"
+            android:layout_marginBottom="20dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -31,12 +31,18 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="14dp"
-                android:text="← Назад"
+                android:paddingHorizontal="12dp"
+                android:text="Назад"
                 android:textAllCaps="false"
-                android:textColor="@color/text_primary"
+                android:textColor="#E6FFFFFF"
+                android:textSize="13sp"
+                app:backgroundTint="#14FFFFFF"
                 app:cornerRadius="12dp"
-                app:strokeColor="@color/widget_stroke" />
+                app:icon="@drawable/ic_back"
+                app:iconPadding="6dp"
+                app:iconSize="18dp"
+                app:iconTint="#E6FFFFFF"
+                app:strokeColor="#2EFFFFFF" />
 
             <TextView
                 android:id="@+id/settings_header_title"
@@ -44,8 +50,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="14dp"
                 android:layout_weight="1"
-                android:text="⚙️ Настройки"
-                android:textColor="@color/text_primary"
+                android:text="Настройки"
+                android:textColor="#FFFFFFFF"
                 android:textSize="22sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -62,65 +68,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:text="РАЗДЕЛЫ"
-                android:textColor="@color/text_secondary"
+                android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
-
-            <!-- Пункт 0: Стиль главного экрана -->
-            <LinearLayout
-                android:id="@+id/menu_item_style"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_settings_card"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🎨"
-                    android:textSize="24sp" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Стиль главного экрана"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tv_current_style_subtitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Аврора Glass"
-                        android:textColor="@color/accent_blue"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="22sp" />
-            </LinearLayout>
 
             <!-- Пункт 1: Настройка виджетов -->
             <LinearLayout
@@ -128,7 +80,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -136,11 +88,12 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🧩"
-                    android:textSize="24sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widgets"
+                    app:tint="#2DD4BF" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -153,7 +106,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Настройка виджетов"
-                        android:textColor="@color/text_primary"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -162,16 +115,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Предпросмотр, очередь, элементы и прозрачность"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#80FFFFFF" />
             </LinearLayout>
 
             <!-- Пункт 2: Источники данных -->
@@ -180,7 +133,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -188,11 +141,12 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="📡"
-                    android:textSize="24sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_sensor"
+                    app:tint="#2DD4BF" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -205,7 +159,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Источники данных"
-                        android:textColor="@color/text_primary"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -214,16 +168,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="ПрАТ «ПЕЕМ «ЦЕК» и проект «СвітлоБот»"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#80FFFFFF" />
             </LinearLayout>
 
             <!-- Пункт 3: Проект на GitHub -->
@@ -232,7 +186,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -240,11 +194,12 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="💻"
-                    android:textSize="24sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_github"
+                    app:tint="#2DD4BF" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -257,7 +212,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Проект на GitHub"
-                        android:textColor="@color/text_primary"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -266,16 +221,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Исходный код, релизы и обновления"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#80FFFFFF" />
             </LinearLayout>
 
             <!-- Пункт 4: Связь -->
@@ -284,7 +239,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="18dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -292,11 +247,12 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="✉️"
-                    android:textSize="24sp" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_mail"
+                    app:tint="#2DD4BF" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -309,7 +265,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Связь"
-                        android:textColor="@color/text_primary"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -318,16 +274,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="GitHub Issues и электронная почта"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#80FFFFFF" />
             </LinearLayout>
 
             <!-- Быстрая проверка обновлений -->
@@ -336,22 +292,29 @@
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:text="🚀 Проверить обновления приложения"
+                android:text="Проверить обновления приложения"
                 android:textAllCaps="false"
-                android:textColor="@color/accent_blue"
+                android:textColor="#2DD4BF"
                 android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="#14FFFFFF"
                 app:cornerRadius="14dp"
-                app:strokeColor="@color/widget_stroke" />
+                app:icon="@drawable/ic_update"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="18dp"
+                app:iconTint="#2DD4BF"
+                app:strokeColor="#332DD4BF" />
 
-            <!-- Футер с версией и дисклеймером -->
+            <!-- Футер с версией и дисклеймером (перенесён в Настройки) -->
             <TextView
                 android:id="@+id/settings_tv_version"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="20dp"
                 android:gravity="center"
                 android:text="Версия: 1.1.0"
-                android:textColor="@color/text_secondary"
+                android:textColor="#99FFFFFF"
                 android:textSize="12sp" />
 
             <TextView
@@ -359,8 +322,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:gravity="center"
+                android:lineSpacingExtra="2dp"
                 android:text="@string/disclaimer"
-                android:textColor="@color/text_secondary"
+                android:textColor="#73FFFFFF"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -379,7 +343,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
                 android:text="ПРЕДПРОСМОТР ВИДЖЕТА"
-                android:textColor="@color/text_secondary"
+                android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -485,7 +449,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
                 android:text="ОЧЕРЕДЬ ПО УМОЛЧАНИЮ"
-                android:textColor="@color/text_secondary"
+                android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -493,53 +457,49 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="18dp"
-                android:background="@drawable/bg_settings_card"
-                android:orientation="vertical"
-                android:padding="12dp">
+                android:background="@drawable/bg_glass_card"
+                android:orientation="horizontal"
+                android:padding="6dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settings_btn_q12"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="1.2"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="#33FFFFFF" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/settings_btn_q12"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="1.2"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/widget_stroke" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settings_btn_q21"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="2.1"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="#33FFFFFF" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/settings_btn_q21"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_marginHorizontal="8dp"
-                        android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="2.1"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/settings_btn_q41"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="4.1"
-                        android:textStyle="bold"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/widget_stroke" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settings_btn_q41"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="4.1"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="#33FFFFFF" />
             </LinearLayout>
 
             <!-- Секция 3: Карточка элементов и прозрачности -->
@@ -549,7 +509,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
                 android:text="ВНЕШНИЙ ВИД И ЭЛЕМЕНТЫ"
-                android:textColor="@color/text_secondary"
+                android:textColor="#99FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -557,52 +517,106 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="8dp">
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/settings_switch_sensor"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:checked="true"
-                    android:text="📡 Состояние датчика"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="10dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_sensor"
+                        app:tint="#2DD4BF" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/settings_switch_sensor"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Состояние датчика"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="14sp"
+                        app:thumbTint="@color/switch_thumb_aurora"
+                        app:trackTint="@color/switch_track_aurora" />
+                </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/widget_stroke" />
+                    android:background="#1FFFFFFF" />
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/settings_switch_timer"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:checked="true"
-                    android:text="⏳ Время до смены (таймер)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="10dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_clock"
+                        app:tint="#2DD4BF" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/settings_switch_timer"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Время до смены (таймер)"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="14sp"
+                        app:thumbTint="@color/switch_thumb_aurora"
+                        app:trackTint="@color/switch_track_aurora" />
+                </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/widget_stroke" />
+                    android:background="#1FFFFFFF" />
 
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/settings_switch_timeline"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:checked="true"
-                    android:text="📊 Мини-график на сегодня"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="10dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_wave"
+                        app:tint="#2DD4BF" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/settings_switch_timeline"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Мини-график на сегодня"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="14sp"
+                        app:thumbTint="@color/switch_thumb_aurora"
+                        app:trackTint="@color/switch_track_aurora" />
+                </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/widget_stroke" />
+                    android:background="#1FFFFFFF" />
 
                 <TextView
                     android:id="@+id/settings_tv_transparency"
@@ -610,7 +624,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Прозрачность фона виджета: 0%"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="14sp" />
 
                 <SeekBar
@@ -621,18 +635,27 @@
                     android:layout_marginBottom="8dp"
                     android:contentDescription="Прозрачность фона виджета"
                     android:max="100"
-                    android:progress="0" />
+                    android:progress="0"
+                    android:progressTint="#2DD4BF"
+                    android:thumbTint="#2DD4BF" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/settings_btn_save"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:text="💾 Сохранить настройки"
+                android:text="Сохранить настройки"
                 android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                app:cornerRadius="14dp" />
+                app:backgroundTint="#14B8A6"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_check"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="18dp"
+                app:iconTint="#FFFFFFFF" />
         </LinearLayout>
 
         <!-- РАЗДЕЛ 2: ИСТОЧНИКИ ДАННЫХ -->
@@ -648,17 +671,32 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚖️ Независимый статус"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_shield"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Независимый статус"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="match_parent"
@@ -666,7 +704,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:text="«Монитор Света» — независимое некоммерческое справочное приложение. Оно не принадлежит и не аффилировано с ПрАТ «ПЕЕМ «ЦЕК», проектом «СвітлоБот» или государственными органами. Наименования указаны исключительно для ссылки на первоисточники открытой общественно значимой информации (ст. 29 Закона Украины «Об информации»)."
-                    android:textColor="@color/text_secondary"
+                    android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -675,24 +713,39 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚡ ПрАТ «ПЕЕМ «ЦЕК»"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_bolt_thin"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ПрАТ «ПЕЕМ «ЦЕК»"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="Оператор системы распределения"
-                    android:textColor="@color/accent_blue"
+                    android:textColor="#2DD4BF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -702,7 +755,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:text="Плановые и стабилизационные графики отключений берутся из открытых официальных публикаций оператора. Данные носят справочный характер — точная и юридически значимая информация всегда размещена на ресурсах компании:"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -711,12 +764,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="12dp"
-                    android:text="🌐 Официальный сайт cek.dp.ua"
+                    android:text="Официальный сайт cek.dp.ua"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_globe"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_source_cek_tg"
@@ -724,36 +783,57 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:text="📢 Официальный Telegram @cek_info"
+                    android:text="Официальный Telegram @cek_info"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_globe"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
 
             <!-- Карточка СвітлоБот -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📡 Данные датчиков — СвітлоБот"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_sensor"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Данные датчиков — СвітлоБот"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="Волонтёрский мониторинг наличия света"
-                    android:textColor="@color/accent_blue"
+                    android:textColor="#2DD4BF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -763,7 +843,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:text="Фактический статус питания на точках наблюдения отображается по открытым публичным каналам системы «СвітлоБот». Приложение не проводит никаких сборов средств от имени проекта."
-                    android:textColor="@color/text_secondary"
+                    android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -772,12 +852,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="12dp"
-                    android:text="🌐 Сайт проекта svitlobot.in.ua"
+                    android:text="Сайт проекта svitlobot.in.ua"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_globe"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_source_svitlobot_map"
@@ -785,12 +871,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:text="🗺️ Карта света svitlobot.in.ua/map"
+                    android:text="Карта света svitlobot.in.ua/map"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_globe"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
         </LinearLayout>
 
@@ -805,24 +897,39 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💻 Исходный код приложения"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_github"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Исходный код приложения"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="github.com/Sergey0006/power-widget-android"
-                    android:textColor="@color/accent_blue"
+                    android:textColor="#2DD4BF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -832,7 +939,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:text="Исходный код Android-приложения и виджетов полностью открыт на GitHub. Новые версии автоматически собираются через GitHub Actions и публикуются в разделе релизов."
-                    android:textColor="@color/text_secondary"
+                    android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -841,12 +948,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="14dp"
-                    android:text="🐙 Открыть репозиторий на GitHub"
+                    android:text="Открыть репозиторий на GitHub"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_github"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_github_releases"
@@ -854,23 +967,36 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="8dp"
-                    android:text="📦 Все версии (GitHub Releases)"
+                    android:text="Все версии (GitHub Releases)"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_globe"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_github_check_update"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
-                    android:text="🚀 Проверить обновления сейчас"
+                    android:text="Проверить обновления сейчас"
                     android:textAllCaps="false"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold"
-                    app:cornerRadius="12dp" />
+                    app:backgroundTint="#14B8A6"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_update"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="18dp"
+                    app:iconTint="#FFFFFFFF" />
             </LinearLayout>
         </LinearLayout>
 
@@ -885,17 +1011,32 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_settings_card"
+                android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✉️ Обратная связь"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_mail"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Обратная связь"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="match_parent"
@@ -903,7 +1044,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:text="Нашли ошибку, баг виджета или хотите предложить идею для обновления? Напишите удобным способом:"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="#A6FFFFFF"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -912,12 +1053,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="14dp"
-                    android:text="🐛 Сообщить о проблеме (GitHub Issues)"
+                    android:text="Сообщить о проблеме (GitHub Issues)"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_github"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_contact_email"
@@ -925,12 +1072,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="8dp"
-                    android:text="📧 Написать на почту (sergejgardubej49@gmail.com)"
+                    android:text="Написать на почту (sergejgardubej49@gmail.com)"
                     android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
+                    app:backgroundTint="#14FFFFFF"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/widget_stroke" />
+                    app:icon="@drawable/ic_mail"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="#2DD4BF"
+                    app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
         </LinearLayout>
 

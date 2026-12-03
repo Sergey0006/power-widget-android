@@ -4,11 +4,15 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 
 class WidgetConfigActivity : AppCompatActivity() {
@@ -16,9 +20,9 @@ class WidgetConfigActivity : AppCompatActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var selectedQueue = "2.1"
 
-    private lateinit var btnQ12: Button
-    private lateinit var btnQ21: Button
-    private lateinit var btnQ41: Button
+    private lateinit var btnQ12: MaterialButton
+    private lateinit var btnQ21: MaterialButton
+    private lateinit var btnQ41: MaterialButton
     private lateinit var switchSensor: SwitchMaterial
     private lateinit var switchTimer: SwitchMaterial
     private lateinit var switchTimeline: SwitchMaterial
@@ -30,6 +34,8 @@ class WidgetConfigActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setResult(Activity.RESULT_CANCELED)
         setContentView(R.layout.activity_widget_config)
+        window.statusBarColor = Color.parseColor("#090D16")
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
 
         intent?.extras?.let {
             appWidgetId = it.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -59,16 +65,20 @@ class WidgetConfigActivity : AppCompatActivity() {
 
     private fun loadSavedConfig() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        selectedQueue = prefs.getString("${PowerWidgetProvider.KEY_QUEUE}_$appWidgetId",
-            prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1") ?: "2.1"
+        selectedQueue = prefs.getString(
+            "${PowerWidgetProvider.KEY_QUEUE}_$appWidgetId",
+            prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        ) ?: "2.1"
         updateQueueButtonsUi()
 
         switchSensor.isChecked = prefs.getBoolean("widget_show_sensor_$appWidgetId", true)
         switchTimer.isChecked = prefs.getBoolean("widget_show_timer_$appWidgetId", true)
         switchTimeline.isChecked = prefs.getBoolean("widget_show_timeline_$appWidgetId", true)
 
-        val transparency = prefs.getInt("widget_transparency_$appWidgetId",
-            prefs.getInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, 0)).coerceIn(0, 100)
+        val transparency = prefs.getInt(
+            "widget_transparency_$appWidgetId",
+            prefs.getInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, 0)
+        ).coerceIn(0, 100)
         seekTransparency.progress = transparency
         tvTransparency.text = "Прозрачность фона: $transparency%"
     }
@@ -97,9 +107,24 @@ class WidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun updateQueueButtonsUi() {
-        btnQ12.alpha = if (selectedQueue == "1.2") 1.0f else 0.6f
-        btnQ21.alpha = if (selectedQueue == "2.1") 1.0f else 0.6f
-        btnQ41.alpha = if (selectedQueue == "4.1") 1.0f else 0.6f
+        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
+        val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
+        val stroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+        val strokePx = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+        val inactiveText = Color.parseColor("#B8FFFFFF")
+
+        listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
+            if (q == selectedQueue) {
+                btn.backgroundTintList = activeBg
+                btn.strokeWidth = 0
+                btn.setTextColor(Color.WHITE)
+            } else {
+                btn.backgroundTintList = transparent
+                btn.strokeColor = stroke
+                btn.strokeWidth = strokePx
+                btn.setTextColor(inactiveText)
+            }
+        }
     }
 
     private fun saveAndFinish() {

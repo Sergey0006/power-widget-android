@@ -1,68 +1,63 @@
 package com.sergey.powerwidget
 
-import android.app.AlertDialog
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.View
+import android.view.animation.LinearInterpolator
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var auroraRoot: AuroraBackgroundLayout
+    private lateinit var auroraWave: AuroraWaveView
     private lateinit var tvDate: TextView
     private lateinit var tvStatusBadge: TextView
-    private lateinit var tvStatusSource: TextView
+    private lateinit var tvBigTimer: TextView
     private lateinit var tvNextEvent: TextView
+    private lateinit var tvStatusSource: TextView
     private lateinit var tvSensor: TextView
+    private lateinit var tvDayBalance: TextView
     private lateinit var tvTotalOff: TextView
+    private lateinit var tvWaveInspect: TextView
     private lateinit var tvTodaySchedule: TextView
     private lateinit var cardTomorrow: LinearLayout
     private lateinit var tvTomorrowSchedule: TextView
-    private lateinit var tvVersion: TextView
+    private lateinit var bannerOffline: View
 
     private lateinit var btnQ12: MaterialButton
     private lateinit var btnQ21: MaterialButton
     private lateinit var btnQ41: MaterialButton
-    private lateinit var btnRefresh: MaterialButton
-    private lateinit var btnStyleSwitch: MaterialButton
-    private lateinit var btnOpenSettings: MaterialButton
-
-    // Элементы классического стиля
-    private var cardStatus: LinearLayout? = null
-    private var tvStatusIcon: TextView? = null
-    private var progressSegment: LinearProgressIndicator? = null
-    private var timelineBar: TimelineBarView? = null
-
-    // Элементы стилей «Аврора Glass» и «Кольцо EcoFlow»
-    private var auroraRoot: AuroraBackgroundLayout? = null
-    private var auroraWave: AuroraWaveView? = null
-    private var energyRing: EnergyRingView? = null
-    private var equalizerBar: EqualizerBarView? = null
-    private var tvLivePill: TextView? = null
-    private var tvBigTimer: TextView? = null
-    private var tvDayBalance: TextView? = null
+    private lateinit var btnRefresh: View
+    private lateinit var ivRefreshIcon: ImageView
+    private lateinit var btnOpenSettings: View
 
     private var currentQueue = "2.1"
-    private var currentStyle = STYLE_AURORA
-    private var lastStatus: PowerStatusData? = null
+    private var refreshAnimator: ObjectAnimator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main_aurora)
+        configureStatusBar()
 
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        currentStyle = prefs.getString(KEY_APP_STYLE, STYLE_AURORA) ?: STYLE_AURORA
-        applyStyleLayout(currentStyle)
+        initViews()
+        loadSavedQueue()
+        setupListeners()
 
         // Проверяем наличие обновлений в фоне при запуске
         AppUpdater.checkForUpdate(this, showToastIfLatest = false)
@@ -70,86 +65,44 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val savedStyle = prefs.getString(KEY_APP_STYLE, STYLE_AURORA) ?: STYLE_AURORA
-        if (savedStyle != currentStyle) {
-            applyStyleLayout(savedStyle)
-        } else {
-            loadSavedQueue()
-        }
+        loadSavedQueue()
         loadStatusData()
     }
 
-    /** Применяет выбранный макет, цвета статус-бара и привязывает view. */
-    private fun applyStyleLayout(style: String) {
-        currentStyle = style
-        val layoutRes = when (style) {
-            STYLE_ECOFLOW -> R.layout.activity_main_ecoflow
-            STYLE_CLASSIC -> R.layout.activity_main
-            else -> R.layout.activity_main_aurora
-        }
-        setContentView(layoutRes)
-        updateStatusBarForStyle(style)
-        initViews()
-        loadSavedQueue()
-        setupListeners()
-        lastStatus?.let { renderStatus(it) }
+    override fun onDestroy() {
+        refreshAnimator?.cancel()
+        refreshAnimator = null
+        super.onDestroy()
     }
 
-    private fun updateStatusBarForStyle(style: String) {
-        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-        when (style) {
-            STYLE_AURORA -> {
-                window.statusBarColor = Color.parseColor("#090D16")
-                insetsController.isAppearanceLightStatusBars = false
-            }
-            STYLE_ECOFLOW -> {
-                window.statusBarColor = Color.parseColor("#0D121B")
-                insetsController.isAppearanceLightStatusBars = false
-            }
-            else -> {
-                window.statusBarColor = getColor(R.color.widget_bg)
-                val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                insetsController.isAppearanceLightStatusBars = !isNight
-            }
-        }
+    private fun configureStatusBar() {
+        window.statusBarColor = Color.parseColor("#090D16")
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
     }
 
     private fun initViews() {
+        auroraRoot = findViewById(R.id.aurora_root)
+        auroraWave = findViewById(R.id.aurora_wave)
         tvDate = findViewById(R.id.tv_date)
         tvStatusBadge = findViewById(R.id.tv_status_badge)
-        tvStatusSource = findViewById(R.id.tv_status_source)
+        tvBigTimer = findViewById(R.id.tv_big_timer)
         tvNextEvent = findViewById(R.id.tv_next_event)
+        tvStatusSource = findViewById(R.id.tv_status_source)
         tvSensor = findViewById(R.id.tv_sensor)
+        tvDayBalance = findViewById(R.id.tv_day_balance)
         tvTotalOff = findViewById(R.id.tv_total_off)
+        tvWaveInspect = findViewById(R.id.tv_wave_inspect)
         tvTodaySchedule = findViewById(R.id.tv_today_schedule)
         cardTomorrow = findViewById(R.id.card_tomorrow)
         tvTomorrowSchedule = findViewById(R.id.tv_tomorrow_schedule)
-        tvVersion = findViewById(R.id.tv_version)
+        bannerOffline = findViewById(R.id.banner_offline)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
         btnQ21 = findViewById(R.id.btn_q_2_1)
         btnQ41 = findViewById(R.id.btn_q_4_1)
         btnRefresh = findViewById(R.id.btn_refresh)
-        btnStyleSwitch = findViewById(R.id.btn_style_switch)
+        ivRefreshIcon = findViewById(R.id.iv_refresh_icon)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
-
-        // Опциональные элементы каждого макета
-        cardStatus = findViewById(R.id.card_status)
-        tvStatusIcon = findViewById(R.id.tv_status_icon)
-        progressSegment = findViewById(R.id.progress_segment)
-        timelineBar = findViewById(R.id.timeline_bar)
-
-        auroraRoot = findViewById(R.id.aurora_root)
-        auroraWave = findViewById(R.id.aurora_wave)
-        energyRing = findViewById(R.id.energy_ring)
-        equalizerBar = findViewById(R.id.equalizer_bar)
-        tvLivePill = findViewById(R.id.tv_live_pill)
-        tvBigTimer = findViewById(R.id.tv_big_timer)
-        tvDayBalance = findViewById(R.id.tv_day_balance)
-
-        val versionName = packageManager.getPackageInfo(packageName, 0).versionName
-        tvVersion.text = "Версия $versionName"
     }
 
     private fun loadSavedQueue() {
@@ -168,22 +121,15 @@ class MainActivity : AppCompatActivity() {
         refreshWidgets()
     }
 
-    /** Подсвечиваем выбранную очередь в соответствии с активным стилем экрана. */
+    /** Подсвечивает выбранную очередь фирменным бирюзовым цветом. */
     private fun updateQueueButtonsUi() {
-        val activeBg = when (currentStyle) {
-            STYLE_AURORA -> Color.parseColor("#33FFFFFF")
-            STYLE_ECOFLOW -> Color.parseColor("#2563EB")
-            else -> getColor(R.color.accent_blue)
-        }
-        val inactiveText = when (currentStyle) {
-            STYLE_AURORA -> Color.parseColor("#B8FFFFFF")
-            STYLE_ECOFLOW -> Color.parseColor("#94A3B8")
-            else -> getColor(R.color.text_secondary)
-        }
+        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
+        val inactiveText = Color.parseColor("#B8FFFFFF")
+
         listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
             if (q == currentQueue) {
-                btn.backgroundTintList = ColorStateList.valueOf(activeBg)
+                btn.backgroundTintList = activeBg
                 btn.setTextColor(Color.WHITE)
             } else {
                 btn.backgroundTintList = transparent
@@ -202,39 +148,21 @@ class MainActivity : AppCompatActivity() {
             refreshWidgets()
         }
 
-        btnStyleSwitch.setOnClickListener {
-            showStylePickerDialog()
-        }
-
         btnOpenSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-    }
 
-    private fun showStylePickerDialog() {
-        val labels = arrayOf(
-            "🌌 Аврора Glass (сияние и волна)",
-            "⚡ Кольцо EcoFlow (приборная панель)",
-            "📋 Классический (светлая / тёмная тема)"
-        )
-        val keys = arrayOf(STYLE_AURORA, STYLE_ECOFLOW, STYLE_CLASSIC)
-        val currentIdx = keys.indexOf(currentStyle).coerceAtLeast(0)
-
-        AlertDialog.Builder(this)
-            .setTitle("Стиль главного экрана")
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                val chosen = keys[which]
-                if (chosen != currentStyle) {
-                    getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit()
-                        .putString(KEY_APP_STYLE, chosen)
-                        .apply()
-                    applyStyleLayout(chosen)
-                }
-                dialog.dismiss()
+        auroraWave.onScrubListener = { info ->
+            if (info != null) {
+                val statusText = if (info.isPowerOn) "Свет есть" else "Света нет"
+                val suffix = info.intervalText?.let { " ($it)" } ?: ""
+                tvWaveInspect.text = "${info.timeHm}  •  $statusText$suffix"
+                tvWaveInspect.setTextColor(Color.parseColor(if (info.isPowerOn) "#2DD4BF" else "#F87171"))
+            } else {
+                tvWaveInspect.text = "Проведите по графику, чтобы проверить час"
+                tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
             }
-            .setNegativeButton("Отмена", null)
-            .show()
+        }
     }
 
     private fun refreshWidgets() {
@@ -248,25 +176,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLoadingState() {
         btnRefresh.isEnabled = false
-        btnRefresh.text = "⏳ Обновление..."
+        if (refreshAnimator == null) {
+            refreshAnimator = ObjectAnimator.ofFloat(ivRefreshIcon, View.ROTATION, 0f, 360f).apply {
+                duration = 750
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+            }
+        }
+        if (refreshAnimator?.isRunning != true) {
+            refreshAnimator?.start()
+        }
         if (tvStatusBadge.text.isNullOrBlank() || tvStatusBadge.text.toString().contains("Загрузка", ignoreCase = true)) {
-            cardStatus?.setBackgroundResource(R.drawable.bg_hero_loading)
-            auroraRoot?.setPowerState(null)
-            energyRing?.setState(0.25f, null)
+            auroraRoot.setPowerState(null)
         }
     }
 
     private fun hideLoadingState() {
         btnRefresh.isEnabled = true
-        btnRefresh.text = "🔄 Обновить статус"
+        refreshAnimator?.cancel()
+        ivRefreshIcon.rotation = 0f
     }
 
     private fun loadStatusData(userInitiated: Boolean = false) {
         val queue = currentQueue
-        // Сначала мгновенно показываем пересчитанный офлайн-кэш (если есть), чтобы в блекаут не мигал пустой экран
+        // Сначала мгновенно показываем пересчитанный офлайн-кэш, чтобы не мигал пустой экран
         PowerRepository.getCachedStatus(this, queue)?.let { cached ->
             if (queue == currentQueue) {
-                lastStatus = cached
                 renderStatus(cached)
             }
         }
@@ -280,12 +215,10 @@ class MainActivity : AppCompatActivity() {
 
                 val online = outcome.status
                 if (online != null) {
-                    lastStatus = online
                     renderStatus(online)
                 } else {
                     val fallback = PowerRepository.getCachedStatus(this, queue)
                     if (fallback != null) {
-                        lastStatus = fallback
                         renderStatus(fallback)
                         if (userInitiated) {
                             Toast.makeText(this, "Нет сети — показан офлайн-кэш", Toast.LENGTH_SHORT).show()
@@ -308,6 +241,8 @@ class MainActivity : AppCompatActivity() {
         val hasSensor = status.hasSensor
         val isOffline = status.isFromCache
 
+        bannerOffline.visibility = if (isOffline) View.VISIBLE else View.GONE
+
         tvDate.text = if (isOffline) {
             if (dayRu.isNotEmpty()) "$dayRu • офлайн-кэш ($nowTime)" else "Офлайн-кэш ($nowTime)"
         } else {
@@ -316,98 +251,83 @@ class MainActivity : AppCompatActivity() {
 
         val todayList = status.scheduleToday
         val tomorrowList = status.scheduleTomorrow
-        val progress = PowerRepository.segmentProgress(todayList, nowTime)
 
-        // Статусные блоки в зависимости от активного стиля
-        when (currentStyle) {
-            STYLE_AURORA -> {
-                auroraRoot?.setPowerState(isPower)
-                tvStatusBadge.text = if (isPower) "СВЕТ ЕСТЬ" else "СВЕТА НЕТ"
-                tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#34D399" else "#F87171"))
-                tvStatusSource.text = when {
-                    isOffline -> "офлайн-кэш (график ЦЕК) • оч. $currentQueue"
-                    hasSensor -> "LIVE • по датчику • оч. $currentQueue"
-                    else -> "по графику ЦЕК • оч. $currentQueue"
-                }
-                tvBigTimer?.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
-                auroraWave?.setData(todayList, nowTime, isPower)
-            }
-            STYLE_ECOFLOW -> {
-                energyRing?.setState(progress ?: if (isPower) 0.7f else 0.35f, isPower)
-                tvStatusBadge.text = if (isPower) "Свет есть" else "Света нет"
-                tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#10B981" else "#EF4444"))
-                tvStatusSource.text = when {
-                    isOffline -> "офлайн-кэш • оч. $currentQueue"
-                    hasSensor -> "по данным датчика • оч. $currentQueue"
-                    else -> "по графику ЦЕК • оч. $currentQueue"
-                }
-                tvBigTimer?.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
-                tvLivePill?.apply {
-                    text = when {
-                        isOffline -> "● ОФЛАЙН"
-                        hasSensor -> if (isPower) "● LIVE 220V" else "● LIVE 0V"
-                        else -> "● ЦЕК $currentQueue"
-                    }
-                    setTextColor(Color.parseColor(if (isOffline) "#F59E0B" else if (isPower) "#10B981" else "#EF4444"))
-                }
-                equalizerBar?.setData(todayList, nowTime)
-            }
-            else -> {
-                if (isPower) {
-                    cardStatus?.setBackgroundResource(R.drawable.bg_hero_on)
-                    tvStatusIcon?.text = "💡"
-                    tvStatusBadge.text = "Свет есть"
-                } else {
-                    cardStatus?.setBackgroundResource(R.drawable.bg_hero_off)
-                    tvStatusIcon?.text = "🕯️"
-                    tvStatusBadge.text = "Света нет"
-                }
-                tvStatusSource.text = when {
-                    isOffline -> "офлайн-кэш • очередь $currentQueue"
-                    hasSensor -> "по данным датчика • очередь $currentQueue"
-                    else -> "по графику ЦЕК • очередь $currentQueue"
-                }
-                if (progress != null) {
-                    progressSegment?.visibility = View.VISIBLE
-                    progressSegment?.setProgressCompat((progress * 1000).toInt(), true)
-                } else {
-                    progressSegment?.visibility = View.GONE
-                }
-                timelineBar?.setData(todayList, nowTime)
+        auroraRoot.setPowerState(isPower)
+        tvStatusBadge.text = if (isPower) "СВЕТ ЕСТЬ" else "СВЕТА НЕТ"
+        tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
+        tvBigTimer.text = PowerRepository.formatRemainingTimer(nowTime, nextEventTime)
+        auroraWave.setData(todayList, nowTime, isPower)
+
+        tvNextEvent.text = if (nextEvent.isNotEmpty()) nextEvent else "Изменений не ожидается"
+
+        if (isOffline) {
+            tvStatusSource.setBackgroundResource(R.drawable.bg_offline_pill)
+            tvStatusSource.setTextColor(Color.parseColor("#FDE68A"))
+            tvStatusSource.text = "Офлайн-кэш • график ЦЕК • оч. $currentQueue"
+        } else {
+            tvStatusSource.setBackgroundResource(R.drawable.bg_glass_pill)
+            tvStatusSource.setTextColor(Color.parseColor("#E6FFFFFF"))
+            tvStatusSource.text = if (hasSensor) {
+                "LIVE • по датчику • оч. $currentQueue"
+            } else {
+                "По графику ЦЕК • оч. $currentQueue"
             }
         }
 
-        tvNextEvent.text = if (nextEvent.isNotEmpty()) "⏳ $nextEvent" else "Изменений не ожидается"
-
-        // Датчик
         tvSensor.text = status.sensorText
+        tvDayBalance.text = buildBalanceText(todayList)
 
-        // Баланс суток (для Авроры и EcoFlow)
-        val offMins = PowerRepository.totalOffMinutes(todayList)
-        val onHours = (1440 - offMins) / 60.0
-        val offHours = offMins / 60.0
-        tvDayBalance?.text = String.format(Locale.US, "🟢 %.1f ч  •  🔴 %.1f ч", onHours, offHours)
-
-        // График на сегодня и завтра
         tvTotalOff.text = if (todayList.isNotEmpty()) "без света: $totalOff" else ""
         tvTodaySchedule.text = if (todayList.isNotEmpty()) {
-            todayList.joinToString("\n") { "🔴  ${it.replace("-", " – ")}" }
+            buildScheduleText(todayList)
         } else {
-            "🎉 Отключений на сегодня не запланировано"
+            "Отключений на сегодня не запланировано"
         }
 
         if (tomorrowList.isNotEmpty()) {
             cardTomorrow.visibility = View.VISIBLE
-            tvTomorrowSchedule.text = tomorrowList.joinToString("\n") { "🔴  ${it.replace("-", " – ")}" }
+            tvTomorrowSchedule.text = buildScheduleText(tomorrowList)
         } else {
             cardTomorrow.visibility = View.GONE
         }
     }
 
-    companion object {
-        const val KEY_APP_STYLE = "app_main_style"
-        const val STYLE_AURORA = "aurora"
-        const val STYLE_ECOFLOW = "ecoflow"
-        const val STYLE_CLASSIC = "classic"
+    /** Форматирует баланс суток с цветными точками вместо эмодзи. */
+    private fun buildBalanceText(todayList: List<String>): CharSequence {
+        val offMins = PowerRepository.totalOffMinutes(todayList)
+        val onHours = (1440 - offMins) / 60.0
+        val offHours = offMins / 60.0
+
+        val onText = String.format(Locale.US, "● %.1f ч", onHours)
+        val offText = String.format(Locale.US, "● %.1f ч", offHours)
+        val sep = "   "
+
+        return SpannableStringBuilder().apply {
+            append(onText)
+            setSpan(ForegroundColorSpan(Color.parseColor("#2DD4BF")), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(sep)
+            val offDotStart = length
+            append(offText)
+            setSpan(
+                ForegroundColorSpan(Color.parseColor("#F87171")),
+                offDotStart,
+                offDotStart + 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+    }
+
+    /** Форматирует список интервалов отключений с аккуратными точками #F87171 вместо эмодзи. */
+    private fun buildScheduleText(intervals: List<String>): CharSequence {
+        val builder = SpannableStringBuilder()
+        val dotColor = Color.parseColor("#F87171")
+        intervals.forEachIndexed { index, interval ->
+            if (index > 0) builder.append("\n")
+            val dotStart = builder.length
+            builder.append("●  ")
+            builder.setSpan(ForegroundColorSpan(dotColor), dotStart, dotStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            builder.append(interval.replace("-", " – "))
+        }
+        return builder
     }
 }

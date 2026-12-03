@@ -1,10 +1,11 @@
 package com.sergey.powerwidget
 
-import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -15,6 +16,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
@@ -37,17 +40,15 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var sectionContact: View
 
     // Пункты меню
-    private lateinit var menuItemStyle: View
-    private lateinit var tvCurrentStyleSubtitle: TextView
     private lateinit var menuItemWidgets: View
     private lateinit var menuItemSources: View
     private lateinit var menuItemGithub: View
     private lateinit var menuItemContact: View
 
     // Настройка виджетов
-    private lateinit var btnQ12: Button
-    private lateinit var btnQ21: Button
-    private lateinit var btnQ41: Button
+    private lateinit var btnQ12: MaterialButton
+    private lateinit var btnQ21: MaterialButton
+    private lateinit var btnQ41: MaterialButton
     private lateinit var switchSensor: SwitchMaterial
     private lateinit var switchTimer: SwitchMaterial
     private lateinit var switchTimeline: SwitchMaterial
@@ -79,6 +80,8 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        window.statusBarColor = Color.parseColor("#090D16")
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
 
         initViews()
         loadSavedConfig()
@@ -108,8 +111,6 @@ class SettingsActivity : AppCompatActivity() {
         sectionGithub = findViewById(R.id.section_github)
         sectionContact = findViewById(R.id.section_contact)
 
-        menuItemStyle = findViewById(R.id.menu_item_style)
-        tvCurrentStyleSubtitle = findViewById(R.id.tv_current_style_subtitle)
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
         menuItemSources = findViewById(R.id.menu_item_sources)
         menuItemGithub = findViewById(R.id.menu_item_github)
@@ -158,11 +159,11 @@ class SettingsActivity : AppCompatActivity() {
         sectionContact.visibility = if (section == Section.CONTACT) View.VISIBLE else View.GONE
 
         headerTitle.text = when (section) {
-            Section.MENU -> "⚙️ Настройки"
-            Section.WIDGETS -> "🧩 Настройка виджетов"
-            Section.SOURCES -> "📡 Источники данных"
-            Section.GITHUB -> "💻 Проект на GitHub"
-            Section.CONTACT -> "✉️ Связь"
+            Section.MENU -> "Настройки"
+            Section.WIDGETS -> "Настройка виджетов"
+            Section.SOURCES -> "Источники данных"
+            Section.GITHUB -> "Проект на GitHub"
+            Section.CONTACT -> "Связь"
         }
         settingsScroll.scrollTo(0, 0)
     }
@@ -184,39 +185,6 @@ class SettingsActivity : AppCompatActivity() {
 
         seekTransparency.progress = transparency
         updateTransparencyLabel(transparency)
-        updateStyleSubtitle()
-    }
-
-    private fun updateStyleSubtitle() {
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val style = prefs.getString(MainActivity.KEY_APP_STYLE, MainActivity.STYLE_AURORA) ?: MainActivity.STYLE_AURORA
-        tvCurrentStyleSubtitle.text = when (style) {
-            MainActivity.STYLE_ECOFLOW -> "⚡ Кольцо EcoFlow"
-            MainActivity.STYLE_CLASSIC -> "📋 Классический"
-            else -> "🌌 Аврора Glass"
-        }
-    }
-
-    private fun showStylePickerDialog() {
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val currentStyle = prefs.getString(MainActivity.KEY_APP_STYLE, MainActivity.STYLE_AURORA) ?: MainActivity.STYLE_AURORA
-        val labels = arrayOf(
-            "🌌 Аврора Glass (сияние и волна)",
-            "⚡ Кольцо EcoFlow (приборная панель)",
-            "📋 Классический (светлая / тёмная тема)"
-        )
-        val keys = arrayOf(MainActivity.STYLE_AURORA, MainActivity.STYLE_ECOFLOW, MainActivity.STYLE_CLASSIC)
-        val currentIdx = keys.indexOf(currentStyle).coerceAtLeast(0)
-
-        AlertDialog.Builder(this)
-            .setTitle("Стиль главного экрана")
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                prefs.edit().putString(MainActivity.KEY_APP_STYLE, keys[which]).apply()
-                updateStyleSubtitle()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
     }
 
     private fun updateTransparencyLabel(value: Int) {
@@ -242,7 +210,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        menuItemStyle.setOnClickListener { showStylePickerDialog() }
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
         menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
@@ -305,9 +272,24 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun updateQueueButtonsUi() {
-        btnQ12.alpha = if (selectedQueue == "1.2") 1.0f else 0.6f
-        btnQ21.alpha = if (selectedQueue == "2.1") 1.0f else 0.6f
-        btnQ41.alpha = if (selectedQueue == "4.1") 1.0f else 0.6f
+        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
+        val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
+        val stroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+        val strokePx = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+        val inactiveText = Color.parseColor("#B8FFFFFF")
+
+        listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
+            if (q == selectedQueue) {
+                btn.backgroundTintList = activeBg
+                btn.strokeWidth = 0
+                btn.setTextColor(Color.WHITE)
+            } else {
+                btn.backgroundTintList = transparent
+                btn.strokeColor = stroke
+                btn.strokeWidth = strokePx
+                btn.setTextColor(inactiveText)
+            }
+        }
     }
 
     private fun saveConfig() {

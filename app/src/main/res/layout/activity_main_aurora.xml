@@ -14,7 +14,7 @@
         android:paddingTop="16dp"
         android:paddingBottom="28dp">
 
-        <!-- Шапка: название, дата и стеклянные кнопки стиля / настроек -->
+        <!-- Шапка: название, дата и компактные кнопки обновления / настроек -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -45,42 +45,45 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_style_switch"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginEnd="8dp"
-                android:contentDescription="Сменить стиль"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:padding="0dp"
-                android:text="🎨"
-                android:textSize="18sp"
-                app:backgroundTint="#18FFFFFF"
-                app:cornerRadius="22dp"
-                app:strokeColor="#33FFFFFF" />
+            <FrameLayout
+                android:id="@+id/btn_refresh"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_glass_icon_btn"
+                android:clickable="true"
+                android:contentDescription="Обновить статус"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
 
-            <com.google.android.material.button.MaterialButton
+                <ImageView
+                    android:id="@+id/iv_refresh_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_refresh_white"
+                    app:tint="#E6FFFFFF" />
+            </FrameLayout>
+
+            <FrameLayout
                 android:id="@+id/btn_open_settings"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_glass_icon_btn"
+                android:clickable="true"
                 android:contentDescription="Настройки"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:padding="0dp"
-                android:text="⚙️"
-                android:textSize="18sp"
-                app:backgroundTint="#18FFFFFF"
-                app:cornerRadius="22dp"
-                app:strokeColor="#33FFFFFF" />
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_settings"
+                    app:tint="#E6FFFFFF" />
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Стеклянный переключатель очередей -->
@@ -104,7 +107,7 @@
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                app:cornerRadius="15dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_q_2_1"
@@ -119,7 +122,7 @@
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                app:cornerRadius="15dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_q_4_1"
@@ -133,7 +136,53 @@
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                app:cornerRadius="15dp" />
+                app:cornerRadius="13dp" />
+        </LinearLayout>
+
+        <!-- Заметный акцентный баннер офлайн-режима -->
+        <LinearLayout
+            android:id="@+id/banner_offline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_offline_banner"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wifi_off"
+                app:tint="#FBBF24" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Нет интернета — офлайн-режим"
+                    android:textColor="#FDE68A"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_offline_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="График и таймер рассчитаны локально из кэша"
+                    android:textColor="#D9FEF3C7"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Центральный воздушный блок (над сиянием) -->
@@ -152,7 +201,7 @@
                 android:letterSpacing="0.14"
                 android:text="ЗАГРУЗКА"
                 android:textAllCaps="true"
-                android:textColor="#34D399"
+                android:textColor="#2DD4BF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -164,17 +213,32 @@
                 android:fontFamily="sans-serif-light"
                 android:text="--:--"
                 android:textColor="#FFFFFFFF"
-                android:textSize="54sp" />
+                android:textSize="56sp" />
 
-            <TextView
-                android:id="@+id/tv_next_event"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:gravity="center"
-                android:text="⏳ Загрузка графика..."
-                android:textColor="#D9FFFFFF"
-                android:textSize="14sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_clock"
+                    app:tint="#B8FFFFFF" />
+
+                <TextView
+                    android:id="@+id/tv_next_event"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="Загрузка графика..."
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_status_source"
@@ -204,19 +268,34 @@
                 android:orientation="vertical"
                 android:padding="14dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📡 ДАТЧИК"
-                    android:textColor="#99FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_sensor"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ДАТЧИК"
+                        android:textColor="#99FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_sensor"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:text="Проверяется..."
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp" />
@@ -231,19 +310,34 @@
                 android:orientation="vertical"
                 android:padding="14dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚡ БАЛАНС СУТОК"
-                    android:textColor="#99FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_bolt_thin"
+                        app:tint="#2DD4BF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="БАЛАНС СУТОК"
+                        android:textColor="#99FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_day_balance"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:text="—"
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
@@ -266,11 +360,19 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wave"
+                    app:tint="#2DD4BF" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="ВОЛНА СУТОК (СЕГОДНЯ)"
+                    android:text="ВОЛНА СУТОК"
                     android:textColor="#99FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -284,11 +386,20 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tv_wave_inspect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Проведите по графику, чтобы проверить час"
+                android:textColor="#80FFFFFF"
+                android:textSize="12sp" />
+
             <com.sergey.powerwidget.AuroraWaveView
                 android:id="@+id/aurora_wave"
                 android:layout_width="match_parent"
-                android:layout_height="76dp"
-                android:layout_marginTop="8dp" />
+                android:layout_height="86dp"
+                android:layout_marginTop="6dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -363,13 +474,28 @@
             android:padding="16dp"
             android:visibility="gone">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="ЗАВТРА"
-                android:textColor="#99FFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_calendar"
+                    app:tint="#2DD4BF" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ЗАВТРА"
+                    android:textColor="#99FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_tomorrow_schedule"
@@ -380,43 +506,6 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="14sp" />
         </LinearLayout>
-
-        <!-- Стеклянная кнопка обновления -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_refresh"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="16dp"
-            android:text="🔄 Обновить статус"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            app:backgroundTint="#22FFFFFF"
-            app:cornerRadius="16dp"
-            app:strokeColor="#40FFFFFF" />
-
-        <!-- Футер -->
-        <TextView
-            android:id="@+id/tv_version"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center"
-            android:text="Версия"
-            android:textColor="#80FFFFFF"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/tv_disclaimer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:text="@string/disclaimer"
-            android:textColor="#66FFFFFF"
-            android:textSize="11sp" />
 
     </LinearLayout>
 </com.sergey.powerwidget.AuroraBackgroundLayout>

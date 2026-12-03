@@ -80,10 +80,17 @@ class MainActivity : AppCompatActivity() {
             scheduleNextMinuteTick()
         }
     }
+    private val foregroundSyncRunnable = object : Runnable {
+        override fun run() {
+            syncQuietlyInForeground()
+            scheduleNextForegroundSync()
+        }
+    }
 
     companion object {
         const val EXTRA_FROM_SPLASH = "extra_from_splash"
         const val EXTRA_FRESH_FETCHED = "extra_fresh_fetched"
+        private const val FOREGROUND_SYNC_INTERVAL_MS = 3 * 60 * 1000L
     }
 
     private val notifPermLauncher = registerForActivityResult(
@@ -140,6 +147,7 @@ class MainActivity : AppCompatActivity() {
         }
         PowerNotificationManager.clearActiveNotifications(this)
         scheduleNextMinuteTick()
+        scheduleNextForegroundSync()
         loadSavedQueue()
         if (skipFirstNetworkFetch) {
             skipFirstNetworkFetch = false
@@ -160,14 +168,45 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
+        minuteTickerHandler.removeCallbacks(foregroundSyncRunnable)
         super.onPause()
     }
 
     override fun onDestroy() {
         minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
+        minuteTickerHandler.removeCallbacks(foregroundSyncRunnable)
         refreshAnimator?.cancel()
         refreshAnimator = null
         super.onDestroy()
+    }
+
+    private fun scheduleNextForegroundSync() {
+        minuteTickerHandler.removeCallbacks(foregroundSyncRunnable)
+        minuteTickerHandler.postDelayed(foregroundSyncRunnable, FOREGROUND_SYNC_INTERVAL_MS)
+    }
+
+    /** Тихая синхронизация датчика и графика раз в 3 минуты строго пока экран открыт. */
+    private fun syncQuietlyInForeground() {
+        if (isFinishing || isDestroyed) return
+        if (!PowerRepository.isNetworkAvailable(this)) return
+        val queue = currentQueue
+        thread {
+            val outcome = PowerRepository.fetchStatus(
+                this,
+                queue,
+                maxAttempts = 1,
+                connectTimeoutMs = 6000,
+                readTimeoutMs = 8000
+            )
+            runOnUiThread {
+                if (isFinishing || isDestroyed || queue != currentQueue) return@runOnUiThread
+                val online = outcome.status ?: return@runOnUiThread
+                PowerNotificationManager.handleStatusUpdate(this, online, allowNotify = false)
+                NotificationScheduler.scheduleReminders(this)
+                renderStatus(online)
+                refreshWidgets()
+            }
+        }
     }
 
     private fun scheduleNextMinuteTick() {
@@ -356,6 +395,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadStatusData(userInitiated: Boolean = false) {
+        if (userInitiated) {
+            scheduleNextForegroundSync()
+        }
         val queue = currentQueue
         // Сначала мгновенно показываем пересчитанный офлайн-кэш, чтобы не мигал пустой экран
         PowerRepository.getCachedStatus(this, queue)?.let { cached ->

@@ -147,7 +147,6 @@ object PowerNotificationManager {
     /** Показывает уведомление об изменении или появлении графика ЦЕК. */
     fun showScheduleNotification(
         context: Context,
-        queue: String,
         title: String,
         body: String,
         isTomorrow: Boolean
@@ -232,7 +231,10 @@ object PowerNotificationManager {
         if (status.queue != activeQueue) return
 
         val q = status.queue
-        val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
+        val cal = Calendar.getInstance()
+        val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+        val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val yesterdayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(yesterdayCal.time)
         val todayStr = status.scheduleToday.joinToString(",")
         val tomorrowStr = status.scheduleTomorrow.joinToString(",")
 
@@ -240,12 +242,14 @@ object PowerNotificationManager {
         val savedToday = prefs.getString(KEY_LAST_TODAY_PREFIX + q, "") ?: ""
         val savedTomorrow = prefs.getString(KEY_LAST_TOMORROW_PREFIX + q, "") ?: ""
 
-        if (savedDate == todayIso && allowNotify && isScheduleNotifEnabled(ctx)) {
-            if (todayStr != savedToday) {
+        val todayChanged = (savedDate == todayIso && todayStr != savedToday) ||
+            (savedDate == yesterdayIso && savedTomorrow.isNotEmpty() && todayStr != savedTomorrow)
+
+        if (allowNotify && isScheduleNotifEnabled(ctx)) {
+            if (todayChanged) {
                 if (status.scheduleToday.isEmpty()) {
                     showScheduleNotification(
                         ctx,
-                        q,
                         ctx.getString(R.string.notif_sched_canceled_title),
                         ctx.getString(R.string.notif_sched_canceled_body_fmt, q),
                         isTomorrow = false
@@ -253,7 +257,6 @@ object PowerNotificationManager {
                 } else {
                     showScheduleNotification(
                         ctx,
-                        q,
                         ctx.getString(R.string.notif_sched_changed_today_title),
                         ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", ")),
                         isTomorrow = false
@@ -261,14 +264,13 @@ object PowerNotificationManager {
                 }
             }
 
-            if (tomorrowStr.isNotEmpty() && tomorrowStr != savedTomorrow) {
+            if (tomorrowStr.isNotEmpty() && (savedDate != todayIso || tomorrowStr != savedTomorrow)) {
                 val title = ctx.getString(
-                    if (savedTomorrow.isEmpty()) R.string.notif_sched_tomorrow_new_title
+                    if (savedDate != todayIso || savedTomorrow.isEmpty()) R.string.notif_sched_tomorrow_new_title
                     else R.string.notif_sched_tomorrow_changed_title
                 )
                 showScheduleNotification(
                     ctx,
-                    q,
                     title,
                     ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", ")),
                     isTomorrow = true

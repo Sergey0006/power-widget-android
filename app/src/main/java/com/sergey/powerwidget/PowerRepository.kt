@@ -184,7 +184,16 @@ object PowerRepository {
         if (age !in 0..maxAgeMs) return null
         val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null) ?: return null
         return try {
-            parseOnlineJson(context, queue, JSONObject(allJson), isFromCache = false)
+            val parsed = parseOnlineJson(context, queue, JSONObject(allJson), isFromCache = false) ?: return null
+            val liveNow = currentHm()
+            val ctx = LocaleHelper.wrap(context)
+            val refreshedText = if (parsed.nextEventType.isNotEmpty() && parsed.nextEventTime.isNotEmpty()) {
+                val rem = remainingMinutes(liveNow, parsed.nextEventTime, parsed.isNextEventTomorrow) ?: 0
+                buildWidgetEventText(ctx, parsed.nextEventType, parsed.nextEventTime, rem, parsed.isNextEventTomorrow)
+            } else {
+                parsed.nextEventText
+            }
+            parsed.copy(nowTime = liveNow, nextEventText = refreshedText)
         } catch (_: Exception) {
             null
         }
@@ -370,10 +379,42 @@ object PowerRepository {
         val nowTime = json.optString("now", currentHm())
         val todayList = jsonArrayToList(activeQ.optJSONArray("schedule_today"))
         val tomorrowList = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow"))
-        val nextEventType = activeQ.optString("next_event_type", "")
-        val nextEventTime = activeQ.optString("next_event_time", "")
+        val actualPowerOn = activeQ.optBoolean("power", true)
+        var nextEventType = activeQ.optString("next_event_type", "")
+        val rawNextTime = activeQ.optString("next_event_time", "")
+        var nextEventTime = Regex("\\d{1,2}:\\d{2}").find(rawNextTime)?.value?.let {
+            if (it.length == 4) "0$it" else it
+        } ?: ""
         val rawNextText = activeQ.optString("next_event_text", "")
-        val isTomorrowEvent = rawNextText.contains("завтра", ignoreCase = true)
+        var isTomorrowEvent = activeQ.optBoolean("is_next_event_tomorrow", false) ||
+            rawNextTime.contains("завтра", ignoreCase = true) ||
+            rawNextText.contains("завтра", ignoreCase = true)
+
+        // Клиентская защита: если датчик показал досрочное включение, а сервер ещё отдал старый next_event_type == "on",
+        // пересчитываем ближайшее реальное отключение по графику
+        if (actualPowerOn && nextEventType == "on") {
+            val nowMin = hmToMinutes(nowTime) ?: 0
+            val nextToday = todayList.mapNotNull { parseInterval(it) }
+                .sortedBy { it.first }
+                .firstOrNull { it.first > nowMin }
+            if (nextToday != null) {
+                nextEventType = "off"
+                nextEventTime = String.format(Locale.US, "%02d:%02d", nextToday.first / 60, nextToday.first % 60)
+                isTomorrowEvent = false
+            } else {
+                val firstTomorrow = tomorrowList.mapNotNull { parseInterval(it) }
+                    .minByOrNull { it.first }
+                if (firstTomorrow != null) {
+                    nextEventType = "off"
+                    nextEventTime = String.format(Locale.US, "%02d:%02d", firstTomorrow.first / 60, firstTomorrow.first % 60)
+                    isTomorrowEvent = true
+                } else {
+                    nextEventType = ""
+                    nextEventTime = ""
+                    isTomorrowEvent = false
+                }
+            }
+        }
 
         val nextEventShort: String
         val nextEventText: String
@@ -383,7 +424,7 @@ object PowerRepository {
             nextEventText = buildWidgetEventText(ctx, nextEventType, nextEventTime, remMins, isTomorrowEvent)
         } else {
             nextEventShort = ""
-            nextEventText = rawNextText
+            nextEventText = if (actualPowerOn && todayList.isEmpty() && tomorrowList.isEmpty()) "" else rawNextText
         }
 
         val dayIso = normalizeIsoDate(json.optString("date", ""))

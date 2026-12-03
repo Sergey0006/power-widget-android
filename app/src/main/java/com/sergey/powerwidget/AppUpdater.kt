@@ -152,6 +152,7 @@ object AppUpdater {
     }
 
     private fun showUpdateDialog(context: Context, newVersion: String, notes: String, downloadUrl: String) {
+        if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) return
         val ctx = LocaleHelper.wrap(context)
         AlertDialog.Builder(context)
             .setTitle(ctx.getString(R.string.update_available_title_fmt, newVersion))

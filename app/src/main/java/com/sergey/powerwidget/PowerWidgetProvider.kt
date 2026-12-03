@@ -3,12 +3,14 @@ package com.sergey.powerwidget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -32,8 +34,11 @@ class PowerWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        if (appWidgetIds.isEmpty()) return
+        val pendingResult = goAsync()
+        val remaining = AtomicInteger(appWidgetIds.size)
         for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
+            updateAppWidget(context, appWidgetManager, appWidgetId, pendingResult, remaining)
         }
     }
 
@@ -53,8 +58,11 @@ class PowerWidgetProvider : AppWidgetProvider() {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val thisWidget = ComponentName(context, PowerWidgetProvider::class.java)
             val allIds = appWidgetManager.getAppWidgetIds(thisWidget)
+            if (allIds.isEmpty()) return
+            val pendingResult = goAsync()
+            val remaining = AtomicInteger(allIds.size)
             for (id in allIds) {
-                updateAppWidget(context, appWidgetManager, id)
+                updateAppWidget(context, appWidgetManager, id, pendingResult, remaining)
             }
         }
     }
@@ -72,7 +80,13 @@ class PowerWidgetProvider : AppWidgetProvider() {
         editor.apply()
     }
 
-    private fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    private fun updateAppWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        pendingResult: BroadcastReceiver.PendingResult? = null,
+        remaining: AtomicInteger? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         val queue = prefs.getString("${KEY_QUEUE}_$appWidgetId",
@@ -148,21 +162,35 @@ class PowerWidgetProvider : AppWidgetProvider() {
 
         appWidgetManager.updateAppWidget(appWidgetId, views)
 
-        // Фоновый запрос к серверу через единый репозиторий
+        // Фоновый запрос к серверу с удержанием BroadcastReceiver через goAsync()
         thread {
-            val outcome = PowerRepository.fetchStatus(ctx, queue)
-            if (outcome.status != null) {
-                PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
-                NotificationScheduler.scheduleReminders(ctx)
-            }
-            val status = outcome.status ?: PowerRepository.getCachedStatus(ctx, queue)
-            if (status != null) {
-                applyStatusToViews(ctx, views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
-                appWidgetManager.updateAppWidget(appWidgetId, views)
-            } else if (layoutId != R.layout.widget_power_small) {
-                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
-                views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+            try {
+                val freshShared = PowerRepository.getFreshOnlineFromCache(ctx, queue, maxAgeMs = 15_000L)
+                val outcome = if (freshShared != null) {
+                    FetchOutcome(status = freshShared)
+                } else {
+                    PowerRepository.fetchStatus(ctx, queue)
+                }
+                if (outcome.status != null && freshShared == null) {
+                    PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
+                    NotificationScheduler.scheduleReminders(ctx)
+                }
+                val status = outcome.status ?: PowerRepository.getCachedStatus(ctx, queue)
+                if (status != null) {
+                    applyStatusToViews(ctx, views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                } else if (layoutId != R.layout.widget_power_small) {
+                    views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
+                    views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                }
+            } finally {
+                if (pendingResult != null && (remaining == null || remaining.decrementAndGet() <= 0)) {
+                    try {
+                        pendingResult.finish()
+                    } catch (_: Exception) {
+                    }
+                }
             }
         }
     }

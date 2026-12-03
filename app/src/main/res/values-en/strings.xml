@@ -215,4 +215,18 @@
     <string name="update_download_error_fmt">Download failed: %1$s</string>
     <string name="update_install_error_fmt">Could not start installer: %1$s</string>
     <string name="update_default_notes">A new app version is available!</string>
+
+    <string name="emergency_banner_title">Emergency outages (GAO / SGAO)</string>
+    <string name="emergency_banner_subtitle">Schedule may not apply • tap for details</string>
+    <string name="emergency_dialog_title">Emergency outages</string>
+    <string name="emergency_dialog_default">The operator has activated emergency outages (GAO / SGAO). Planned schedules may not apply.</string>
+    <string name="widget_emergency_text">⚠️ Emergency outages active (GAO)</string>
+    <string name="channel_emergency_name">Emergency outages</string>
+    <string name="channel_emergency_desc">Urgent alerts when emergency outages (GAO / SGAO) start or end</string>
+    <string name="notif_emergency_title">Emergency outages (GAO / SGAO)</string>
+    <string name="notif_emergency_desc">Urgent notifications when emergency schedules start or end</string>
+    <string name="notif_emergency_start_title">⚠️ Emergency outages active!</string>
+    <string name="notif_emergency_start_body_default">Emergency schedules (GAO / SGAO) are in effect. Planned schedules may not be followed.</string>
+    <string name="notif_emergency_stop_title">✅ Emergency outages ended</string>
+    <string name="notif_emergency_stop_body">Returning to standard CEK planned schedules.</string>
 </resources>

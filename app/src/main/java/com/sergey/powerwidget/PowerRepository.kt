@@ -39,7 +39,9 @@ data class PowerStatusData(
     val sensorSince: String = "",
     val widgetSensorText: String = "",
     val nextEventShort: String = "",
-    val isNextEventTomorrow: Boolean = false
+    val isNextEventTomorrow: Boolean = false,
+    val isEmergency: Boolean = false,
+    val emergencyText: String = ""
 )
 
 /**
@@ -299,6 +301,8 @@ object PowerRepository {
             json.optString("day_ru", "")
         }
         val totalOffStr = formatDuration(ctx, totalOffMinutes(todayList))
+        val isEmergency = json.optBoolean("emergency", false)
+        val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
 
         return PowerStatusData(
             queue = queue,
@@ -318,7 +322,9 @@ object PowerRepository {
             sensorSince = sensorSince,
             widgetSensorText = widgetSensorText,
             nextEventShort = nextEventShort,
-            isNextEventTomorrow = isTomorrowEvent
+            isNextEventTomorrow = isTomorrowEvent,
+            isEmergency = isEmergency,
+            emergencyText = emergencyText
         )
     }
 
@@ -405,6 +411,8 @@ object PowerRepository {
             if (hasSensor) R.string.sensor_offline_with_sensor else R.string.sensor_offline_no_sensor
         )
         val widgetSensorText = if (hasSensor) ctx.getString(R.string.widget_sensor_offline) else ""
+        val isEmergency = (cachedDate == todayIso) && json.optBoolean("emergency", false)
+        val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
 
         return PowerStatusData(
             queue = queue,
@@ -424,7 +432,9 @@ object PowerRepository {
             sensorSince = "",
             widgetSensorText = widgetSensorText,
             nextEventShort = nextEventShort,
-            isNextEventTomorrow = isTomorrowEvent
+            isNextEventTomorrow = isTomorrowEvent,
+            isEmergency = isEmergency,
+            emergencyText = emergencyText
         )
     }
 

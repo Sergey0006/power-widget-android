@@ -215,4 +215,18 @@
     <string name="update_download_error_fmt">Ошибка скачивания: %1$s</string>
     <string name="update_install_error_fmt">Не удалось запустить установку: %1$s</string>
     <string name="update_default_notes">Доступна новая версия приложения!</string>
+
+    <string name="emergency_banner_title">Экстренные отключения (ГАВ / СГАВ)</string>
+    <string name="emergency_banner_subtitle">График может не действовать • нажмите для подробностей</string>
+    <string name="emergency_dialog_title">Экстренные отключения</string>
+    <string name="emergency_dialog_default">Оператор применил экстренные или аварийные отключения (ГАВ / СГАВ). Плановый график может не действовать.</string>
+    <string name="widget_emergency_text">⚠️ Действуют экстренные отключения (ГАВ)</string>
+    <string name="channel_emergency_name">Экстренные отключения</string>
+    <string name="channel_emergency_desc">Срочные оповещения о вводе или отмене аварийных отключений (ГАВ / СГАВ)</string>
+    <string name="notif_emergency_title">Экстренные отключения (ГАВ / СГАВ)</string>
+    <string name="notif_emergency_desc">Срочные уведомления о вводе или отмене аварийных графиков</string>
+    <string name="notif_emergency_start_title">⚠️ Введены экстренные отключения!</string>
+    <string name="notif_emergency_start_body_default">Действуют аварийные графики (ГАВ / СГАВ). Плановое расписание может не соблюдаться.</string>
+    <string name="notif_emergency_stop_title">✅ Экстренные отключения отменены</string>
+    <string name="notif_emergency_stop_body">Возврат к плановым графикам отключений ЦЕК.</string>
 </resources>

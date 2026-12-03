@@ -134,7 +134,8 @@ object NotificationScheduler {
     fun syncBackgroundMonitor(context: Context) {
         val jobScheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
         val needMonitor = PowerNotificationManager.isScheduleNotifEnabled(context) ||
-            PowerNotificationManager.isSensorNotifEnabled(context)
+            PowerNotificationManager.isSensorNotifEnabled(context) ||
+            PowerNotificationManager.isEmergencyNotifEnabled(context)
 
         if (!needMonitor) {
             jobScheduler.cancel(MONITOR_JOB_ID)

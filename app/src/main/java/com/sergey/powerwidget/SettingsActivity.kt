@@ -69,6 +69,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnLead30: MaterialButton
     private lateinit var switchNotifSchedule: SwitchMaterial
     private lateinit var switchNotifSensor: SwitchMaterial
+    private lateinit var switchNotifEmergency: SwitchMaterial
     private lateinit var btnTestNotification: Button
     private lateinit var btnSaveNotifications: Button
 
@@ -171,6 +172,7 @@ class SettingsActivity : AppCompatActivity() {
         btnLead30 = findViewById(R.id.btn_lead_30)
         switchNotifSchedule = findViewById(R.id.switch_notif_schedule)
         switchNotifSensor = findViewById(R.id.switch_notif_sensor)
+        switchNotifEmergency = findViewById(R.id.switch_notif_emergency)
         btnTestNotification = findViewById(R.id.btn_test_notification)
         btnSaveNotifications = findViewById(R.id.btn_save_notifications)
 
@@ -263,6 +265,7 @@ class SettingsActivity : AppCompatActivity() {
         selectedLeadMinutes = PowerNotificationManager.getLeadMinutes(this)
         switchNotifSchedule.isChecked = PowerNotificationManager.isScheduleNotifEnabled(this)
         switchNotifSensor.isChecked = PowerNotificationManager.isSensorNotifEnabled(this)
+        switchNotifEmergency.isChecked = PowerNotificationManager.isEmergencyNotifEnabled(this)
         updateLeadButtonsUi()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
@@ -469,12 +472,13 @@ class SettingsActivity : AppCompatActivity() {
         val reminders = PowerNotificationManager.isRemindersEnabled(this)
         val schedule = PowerNotificationManager.isScheduleNotifEnabled(this)
         val sensor = PowerNotificationManager.isSensorNotifEnabled(this)
+        val emergency = PowerNotificationManager.isEmergencyNotifEnabled(this)
         val lead = PowerNotificationManager.getLeadMinutes(this)
 
         tvNotifMenuSubtitle.text = when {
             !PowerNotificationManager.hasNotificationPermission(this) ->
                 getString(R.string.settings_notif_subtitle_perm)
-            !reminders && !schedule && !sensor ->
+            !reminders && !schedule && !sensor && !emergency ->
                 getString(R.string.settings_notif_subtitle_off)
             reminders ->
                 getString(R.string.settings_notif_subtitle_reminders_fmt, lead)
@@ -515,6 +519,7 @@ class SettingsActivity : AppCompatActivity() {
             .putInt(PowerNotificationManager.KEY_NOTIF_LEAD_MINUTES, selectedLeadMinutes)
             .putBoolean(PowerNotificationManager.KEY_NOTIF_SCHEDULE, switchNotifSchedule.isChecked)
             .putBoolean(PowerNotificationManager.KEY_NOTIF_SENSOR, switchNotifSensor.isChecked)
+            .putBoolean(PowerNotificationManager.KEY_NOTIF_EMERGENCY, switchNotifEmergency.isChecked)
             .apply()
 
         NotificationScheduler.syncAll(this)

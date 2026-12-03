@@ -27,17 +27,20 @@ object PowerNotificationManager {
     const val KEY_NOTIF_LEAD_MINUTES = "notif_lead_minutes"
     const val KEY_NOTIF_SCHEDULE = "notif_schedule_changes"
     const val KEY_NOTIF_SENSOR = "notif_sensor_events"
+    const val KEY_NOTIF_EMERGENCY = "notif_emergency_events"
     const val KEY_NOTIF_PERM_ASKED = "notif_permission_asked"
 
     const val CHANNEL_REMINDERS = "channel_reminders"
     const val CHANNEL_SCHEDULE = "channel_schedule"
     const val CHANNEL_SENSOR = "channel_sensor"
+    const val CHANNEL_EMERGENCY = "channel_emergency"
 
     private const val KEY_LAST_DATE_PREFIX = "last_notif_date_"
     private const val KEY_LAST_TODAY_PREFIX = "last_notif_today_"
     private const val KEY_LAST_TOMORROW_PREFIX = "last_notif_tomorrow_"
     private const val KEY_LAST_SENSOR_POWER_PREFIX = "last_notif_sensor_power_"
     private const val KEY_LAST_SENSOR_SINCE_PREFIX = "last_notif_sensor_since_"
+    private const val KEY_LAST_EMERGENCY = "last_notif_emergency_active"
 
     fun isRemindersEnabled(context: Context): Boolean =
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
@@ -57,7 +60,11 @@ object PowerNotificationManager {
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NOTIF_SENSOR, true)
 
-    /** Создаёт или обновляет названия 3 каналов уведомлений на выбранном языке. */
+    fun isEmergencyNotifEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIF_EMERGENCY, true)
+
+    /** Создаёт или обновляет названия 4 каналов уведомлений на выбранном языке. */
     fun createChannels(context: Context) {
         val ctx = LocaleHelper.wrap(context)
         val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -86,7 +93,15 @@ object PowerNotificationManager {
             description = ctx.getString(R.string.channel_sensor_desc)
         }
 
-        manager.createNotificationChannels(listOf(reminders, schedule, sensor))
+        val emergency = NotificationChannel(
+            CHANNEL_EMERGENCY,
+            ctx.getString(R.string.channel_emergency_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = ctx.getString(R.string.channel_emergency_desc)
+        }
+
+        manager.createNotificationChannels(listOf(reminders, schedule, sensor, emergency))
     }
 
     /** Проверяет, разрешена ли отправка уведомлений в системе. */
@@ -148,6 +163,26 @@ object PowerNotificationManager {
         val body = ctx.getString(R.string.notif_sensor_body_fmt, queue, sincePart)
         val notifId = 3000 + (queue.hashCode() and 0xFF)
         postNotification(ctx, CHANNEL_SENSOR, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
+    }
+
+    /** Показывает срочное уведомление о вводе или отмене экстренных отключений (ГАВ / СГАВ). */
+    fun showEmergencyNotification(context: Context, isStart: Boolean, detailText: String) {
+        val ctx = LocaleHelper.wrap(context)
+        val title = ctx.getString(
+            if (isStart) R.string.notif_emergency_start_title else R.string.notif_emergency_stop_title
+        )
+        val body = if (isStart) {
+            val clean = detailText.replace(Regex("<[^>]*>"), "").trim()
+            if (clean.isNotEmpty()) {
+                if (clean.length > 260) clean.take(257) + "…" else clean
+            } else {
+                ctx.getString(R.string.notif_emergency_start_body_default)
+            }
+        } else {
+            ctx.getString(R.string.notif_emergency_stop_body)
+        }
+        val notifId = if (isStart) 4001 else 4002
+        postNotification(ctx, CHANNEL_EMERGENCY, notifId, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
     /** Отправляет тестовое уведомление для проверки работы. */
@@ -241,6 +276,13 @@ object PowerNotificationManager {
             editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + q, newState)
             editor.putString(KEY_LAST_SENSOR_SINCE_PREFIX + q, status.sensorSince)
         }
+
+        val newEm = if (status.isEmergency) "on" else "off"
+        val savedEm = prefs.getString(KEY_LAST_EMERGENCY, null)
+        if (savedEm != null && savedEm != newEm && allowNotify && isEmergencyNotifEnabled(ctx)) {
+            showEmergencyNotification(ctx, isStart = status.isEmergency, detailText = status.emergencyText)
+        }
+        editor.putString(KEY_LAST_EMERGENCY, newEm)
 
         editor.apply()
     }

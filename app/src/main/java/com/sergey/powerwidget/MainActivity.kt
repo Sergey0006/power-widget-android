@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var llTomorrowSchedule: LinearLayout
     private lateinit var tvTomorrowEmpty: TextView
     private lateinit var bannerOffline: View
+    private lateinit var bannerEmergency: View
 
     private lateinit var btnQ12: MaterialButton
     private lateinit var btnQ21: MaterialButton
@@ -153,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         llTomorrowSchedule = findViewById(R.id.ll_tomorrow_schedule)
         tvTomorrowEmpty = findViewById(R.id.tv_tomorrow_empty)
         bannerOffline = findViewById(R.id.banner_offline)
+        bannerEmergency = findViewById(R.id.banner_emergency)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
         btnQ21 = findViewById(R.id.btn_q_2_1)
@@ -216,6 +218,10 @@ class MainActivity : AppCompatActivity() {
 
         cardSensor.setOnClickListener {
             showSensorHistoryDialog()
+        }
+
+        bannerEmergency.setOnClickListener {
+            showEmergencyDialog()
         }
 
         auroraWave.onScrubListener = { info ->
@@ -315,6 +321,7 @@ class MainActivity : AppCompatActivity() {
         val isOffline = status.isFromCache
 
         bannerOffline.visibility = if (isOffline) View.VISIBLE else View.GONE
+        bannerEmergency.visibility = if (status.isEmergency) View.VISIBLE else View.GONE
 
         tvDate.text = if (isOffline) {
             if (dayRu.isNotEmpty()) getString(R.string.offline_at_fmt, dayRu, nowTime)
@@ -529,18 +536,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Создаёт диалог в едином стиле «Аврора Glass» на 90% ширины экрана. */
+    private fun createAuroraDialog(layoutRes: Int): Dialog {
+        return Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(layoutRes)
+            window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.90).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+        }
+    }
+
+    /** Показывает модальное окно с текстом экстренных / аварийных отключений ЦЕК. */
+    private fun showEmergencyDialog() {
+        val dialog = createAuroraDialog(R.layout.dialog_emergency_info)
+        val tvBody = dialog.findViewById<TextView>(R.id.tv_emergency_body)
+        val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_emergency)
+
+        val raw = lastStatus?.emergencyText.orEmpty().replace(Regex("<[^>]*>"), "").trim()
+        tvBody.text = raw.ifEmpty { getString(R.string.emergency_dialog_default) }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
     /** Показывает модальное окно с мини-историей включений/отключений по датчику. */
     private fun showSensorHistoryDialog() {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(R.layout.dialog_sensor_history)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(
-                (resources.displayMetrics.widthPixels * 0.90).toInt(),
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
+        val dialog = createAuroraDialog(R.layout.dialog_sensor_history)
 
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_dialog_title)
         val svHistory = dialog.findViewById<ScrollView>(R.id.sv_history)

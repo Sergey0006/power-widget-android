@@ -195,7 +195,10 @@ class PowerWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
         }
 
-        if (showTimer && status.nextEventText.isNotEmpty()) {
+        if (status.isEmergency) {
+            views.setTextViewText(R.id.widget_next_event, ctx.getString(R.string.widget_emergency_text))
+            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+        } else if (showTimer && status.nextEventText.isNotEmpty()) {
             views.setTextViewText(R.id.widget_next_event, status.nextEventText)
             views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
         } else {

@@ -517,7 +517,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             ""
         }
-        renderScheduleGrid(llTodaySchedule, tvTodayEmpty, todayList, getString(R.string.no_outages_today))
+        val nowMinutes = PowerRepository.hmToMinutes(nowTime)
+        renderScheduleGrid(llTodaySchedule, tvTodayEmpty, todayList, getString(R.string.no_outages_today), nowMinutes)
 
         cardTomorrow.visibility = View.VISIBLE
         if (tomorrowList.isNotEmpty()) {
@@ -587,7 +588,8 @@ class MainActivity : AppCompatActivity() {
         container: LinearLayout,
         emptyView: TextView,
         intervals: List<String>,
-        emptyText: String
+        emptyText: String,
+        nowMinutes: Int? = null
     ) {
         container.removeAllViews()
         if (intervals.isEmpty()) {
@@ -604,7 +606,9 @@ class MainActivity : AppCompatActivity() {
         val colGapPx = (6 * density).toInt()
         val blockGapPx = (10 * density).toInt()
         val padV = (3 * density).toInt()
-        val dotColor = Color.parseColor("#F87171")
+        val upcomingDotColor = Color.parseColor("#F87171")
+        val passedDotColor = Color.parseColor("#2DD4BF")
+        val passedTextColor = Color.parseColor("#B3FFFFFF")
         val singleColumn = intervals.size <= 3
         val textSp = if (singleColumn) 13.5f else 11.5f
 
@@ -641,6 +645,8 @@ class MainActivity : AppCompatActivity() {
                         layoutParams = slotParams
                     }
                     cols[colIdx].forEach { interval ->
+                        val passed = isIntervalPassed(interval, nowMinutes)
+                        val itemDotColor = if (passed) passedDotColor else upcomingDotColor
                         val formatted = if (singleColumn) {
                             interval.replace("-", " – ")
                         } else {
@@ -648,13 +654,13 @@ class MainActivity : AppCompatActivity() {
                         }
                         val lineText = SpannableStringBuilder().apply {
                             append(if (singleColumn) "●  " else "● ")
-                            setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            setSpan(ForegroundColorSpan(itemDotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                             append(formatted)
                         }
                         val tv = TextView(this).apply {
                             maxLines = 1
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
-                            setTextColor(Color.WHITE)
+                            setTextColor(if (passed) passedTextColor else Color.WHITE)
                             setPadding(0, padV, 0, padV)
                             text = lineText
                         }
@@ -672,6 +678,16 @@ class MainActivity : AppCompatActivity() {
 
             container.addView(blockRow)
         }
+    }
+
+    /** Возвращает true, если временной интервал вида "HH:MM-HH:MM" уже полностью завершился к nowMinutes. */
+    private fun isIntervalPassed(interval: String, nowMinutes: Int?): Boolean {
+        if (nowMinutes == null) return false
+        val parts = interval.split("-")
+        if (parts.size != 2) return false
+        var endMin = PowerRepository.hmToMinutes(parts[1]) ?: return false
+        if (endMin == 0) endMin = 1440
+        return nowMinutes >= endMin
     }
 
     /** Создаёт диалог в едином стиле «Аврора Glass» на 90% ширины экрана. */

@@ -5,10 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -158,58 +155,18 @@ object AppUpdater {
             .setTitle(ctx.getString(R.string.update_available_title_fmt, newVersion))
             .setMessage(ctx.getString(R.string.update_available_message_fmt, notes))
             .setPositiveButton(ctx.getString(R.string.update_btn_now)) { _, _ ->
-                downloadAndInstall(context, downloadUrl)
+                openDownloadInBrowser(context, downloadUrl)
             }
             .setNegativeButton(ctx.getString(R.string.update_btn_later), null)
             .show()
     }
 
-    private fun downloadAndInstall(context: Context, downloadUrl: String) {
-        val ctx = LocaleHelper.wrap(context)
-        Toast.makeText(context, ctx.getString(R.string.update_downloading), Toast.LENGTH_SHORT).show()
-        thread {
-            try {
-                val url = URL(downloadUrl)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 30000
-
-                val cacheDir = context.externalCacheDir ?: context.cacheDir
-                val apkFile = File(cacheDir, "update.apk")
-                if (apkFile.exists()) apkFile.delete()
-
-                conn.inputStream.use { input ->
-                    FileOutputStream(apkFile).use { output ->
-                        input.copyTo(output)
-                    }
-                }
-
-                android.os.Handler(context.mainLooper).post {
-                    installApk(context, apkFile)
-                }
-            } catch (e: Exception) {
-                android.os.Handler(context.mainLooper).post {
-                    Toast.makeText(
-                        context,
-                        ctx.getString(R.string.update_download_error_fmt, e.localizedMessage ?: ""),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
-
-    private fun installApk(context: Context, file: File) {
+    /** Открывает прямую ссылку на скачивание APK в браузере (без разрешения REQUEST_INSTALL_PACKAGES). */
+    private fun openDownloadInBrowser(context: Context, downloadUrl: String) {
         val ctx = LocaleHelper.wrap(context)
         try {
-            val uri: Uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
             context.startActivity(intent)
         } catch (e: Exception) {

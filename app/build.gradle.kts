@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.bufferedReader(Charsets.UTF_8).use { load(it) }
+    }
+}
+
+fun signingProp(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.sergey.powerwidget"
@@ -18,17 +31,19 @@ android {
     }
 
     signingConfigs {
-        create("config") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("release") {
+            val storePath = signingProp("SIGNING_STORE_FILE", "storeFile")
+            if (storePath != null) {
+                storeFile = file(storePath)
+                storePassword = signingProp("SIGNING_STORE_PASSWORD", "storePassword")
+                keyAlias = signingProp("SIGNING_KEY_ALIAS", "keyAlias")
+                keyPassword = signingProp("SIGNING_KEY_PASSWORD", "keyPassword")
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("config")
         }
         release {
             isMinifyEnabled = false
@@ -36,7 +51,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("config")
+            if (signingProp("SIGNING_STORE_FILE", "storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

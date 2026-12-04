@@ -34,8 +34,21 @@ jobs:
           echo "tag=v$VER" >> $GITHUB_OUTPUT
           echo "name=PowerWidget v$VER" >> $GITHUB_OUTPUT
 
+      - name: Decode release keystore
+        run: |
+          echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > app/release.jks
+
       - name: Build APK with Gradle
+        env:
+          SIGNING_STORE_FILE: release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f app/release.jks
 
       - name: Rename APK
         run: |
@@ -54,14 +67,7 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.name }}
-          body: |
-            🚀 Обновление виджета отключений света для Android!
-
-            ### Что нового в v1.0.5:
-            - 🎨 Настройка прозрачности фона виджета с предпросмотром
-            - 📐 Адаптивные размеры виджета (компактный, стандартный и большой)
-            - 📅 Исправлено отображение графика отключений прямо на виджете
-            - ⚙️ Настройки по клику на заголовок очереди
+          body_path: RELEASE_NOTES.md
           files: release-output/PowerWidget.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

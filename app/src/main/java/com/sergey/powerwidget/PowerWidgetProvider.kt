@@ -241,6 +241,9 @@ class PowerWidgetProvider : AppWidgetProvider() {
         }
 
         if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
+            if (layoutId == R.layout.widget_power_large) {
+                views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
+            }
             if (showTimeline && status.scheduleToday.isNotEmpty()) {
                 val timelineStr = PowerRepository.formatWidgetTimeline(
                     status.scheduleToday,

@@ -269,6 +269,9 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
             }
 
             // График на сегодня
+            if (layoutId == R.layout.widget_power_color_large) {
+                views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
+            }
             if (showTimeline && scheduleList.isNotEmpty()) {
                 val timelineStr = PowerRepository.formatWidgetTimeline(
                     scheduleList,

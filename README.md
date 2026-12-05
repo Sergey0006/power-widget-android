@@ -39,7 +39,6 @@ Android-приложение и виджеты рабочего стола дл�
 
 ## Документы и дисклеймер
 
-* [План развития (`ROADMAP.md`)](ROADMAP.md)
 * [Политика конфиденциальности (`PRIVACY_POLICY.md`)](PRIVACY_POLICY.md)
 * [Лицензия MIT (`LICENSE`)](LICENSE)
 

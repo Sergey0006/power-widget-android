@@ -3,6 +3,12 @@ name: Build and Release PowerWidget APK
 on:
   push:
     branches: [ "main" ]
+    paths-ignore:
+      - 'README.md'
+      - 'ROADMAP.md'
+      - 'LICENSE'
+      - 'PRIVACY_POLICY.md'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 permissions:

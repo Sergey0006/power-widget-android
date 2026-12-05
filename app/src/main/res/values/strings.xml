@@ -7,7 +7,6 @@
 
     <string name="queue_default">Очередь 2.1</string>
     <string name="refresh">Обновить</string>
-    <string name="check_updates">Проверить обновления</string>
 
     <string name="loading_data">Загрузка данных...</string>
     <string name="loading_upper">ЗАГРУЗКА</string>
@@ -212,8 +211,6 @@
     <string name="update_available_message_fmt">Что нового:\n%1$s\n\nСкачать и обновить прямо сейчас?</string>
     <string name="update_btn_now">Обновить</string>
     <string name="update_btn_later">Позже</string>
-    <string name="update_downloading">Загрузка обновления...</string>
-    <string name="update_download_error_fmt">Ошибка скачивания: %1$s</string>
     <string name="update_install_error_fmt">Не удалось запустить установку: %1$s</string>
     <string name="update_default_notes">Доступна новая версия приложения!</string>
 

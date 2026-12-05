@@ -7,7 +7,6 @@
 
     <string name="queue_default">Черга 2.1</string>
     <string name="refresh">Оновити</string>
-    <string name="check_updates">Перевірити оновлення</string>
 
     <string name="loading_data">Завантаження даних...</string>
     <string name="loading_upper">ЗАВАНТАЖЕННЯ</string>
@@ -212,8 +211,6 @@
     <string name="update_available_message_fmt">Що нового:\n%1$s\n\nЗавантажити та оновити зараз?</string>
     <string name="update_btn_now">Оновити</string>
     <string name="update_btn_later">Пізніше</string>
-    <string name="update_downloading">Завантаження оновлення...</string>
-    <string name="update_download_error_fmt">Помилка завантаження: %1$s</string>
     <string name="update_install_error_fmt">Не вдалося запустити встановлення: %1$s</string>
     <string name="update_default_notes">Доступна нова версія додатку!</string>
 

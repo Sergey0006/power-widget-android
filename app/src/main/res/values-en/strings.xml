@@ -7,7 +7,6 @@
 
     <string name="queue_default">Queue 2.1</string>
     <string name="refresh">Refresh</string>
-    <string name="check_updates">Check for updates</string>
 
     <string name="loading_data">Loading data...</string>
     <string name="loading_upper">LOADING</string>
@@ -212,8 +211,6 @@
     <string name="update_available_message_fmt">What\'s new:\n%1$s\n\nDownload and update now?</string>
     <string name="update_btn_now">Update</string>
     <string name="update_btn_later">Later</string>
-    <string name="update_downloading">Downloading update...</string>
-    <string name="update_download_error_fmt">Download failed: %1$s</string>
     <string name="update_install_error_fmt">Could not start installer: %1$s</string>
     <string name="update_default_notes">A new app version is available!</string>
 

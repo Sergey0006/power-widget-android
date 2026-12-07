@@ -197,6 +197,13 @@
     <string name="notif_sched_changed_body_fmt">Очередь %1$s • %2$s</string>
     <string name="notif_sched_tomorrow_new_title">Появился график на завтра</string>
     <string name="notif_sched_tomorrow_changed_title">Изменился график на завтра</string>
+    <string name="notif_diff_removed_fmt">➖ Убрали: %1$s</string>
+    <string name="notif_diff_added_fmt">➕ Добавили: %1$s</string>
+    <string name="notif_diff_delta_plus_fmt">📊 Без света: %1$s → %2$s (+%3$s)</string>
+    <string name="notif_diff_delta_minus_fmt">📊 Без света: %1$s → %2$s (-%3$s)</string>
+    <string name="notif_diff_delta_same_fmt">📊 Без света: без изменений (%1$s)</string>
+    <string name="notif_sched_reason_fmt">📢 %1$s</string>
+    <string name="notif_sched_hours_fmt">🔌 %1$s</string>
 
     <string name="notif_sensor_on_title">Свет включили!</string>
     <string name="notif_sensor_off_title">Свет отключили</string>
@@ -227,6 +234,19 @@
     <string name="notif_emergency_start_body_default">Действуют аварийные графики (ГАВ / СГАВ). Плановое расписание может не соблюдаться.</string>
     <string name="notif_emergency_stop_title">✅ Экстренные отключения отменены</string>
     <string name="notif_emergency_stop_body">Возврат к плановым графикам отключений ЦЕК.</string>
+
+    <string name="schedule_note_banner_title">График обновлён (ЦЕК)</string>
+    <string name="schedule_note_banner_subtitle_default">Есть пояснение оператора • нажмите для подробностей</string>
+    <string name="schedule_note_banner_subtitle_time_fmt">Обновлено в %1$s • нажмите для причины</string>
+    <string name="schedule_note_dialog_title">Изменение графика ЦЕК</string>
+
+    <string name="repairs_banner_title_fmt">Работы в Жёлтых Водах (%1$d)</string>
+    <string name="repairs_banner_subtitle">Плановые и аварийные отключения ЦЕК • нажмите</string>
+    <string name="repairs_dialog_title">Ремонты ЦЕК • Жёлтые Воды</string>
+    <string name="repairs_dialog_subtitle">Актуальные данные с сайта cek.dp.ua (не путать с ГПВ)</string>
+    <string name="repair_type_accident">🚨 Аварийное отключение</string>
+    <string name="repair_type_planned">🔧 Плановые работы</string>
+    <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
     <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
     <string name="splash_step_init">Подготовка данных...</string>

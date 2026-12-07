@@ -246,33 +246,64 @@ object PowerNotificationManager {
             (savedDate == yesterdayIso && savedTomorrow.isNotEmpty() && todayStr != savedTomorrow)
 
         if (allowNotify && isScheduleNotifEnabled(ctx)) {
+            val cleanNote = status.urgentNote.replace(Regex("<[^>]*>"), "").trim()
+            val shortNote = if (cleanNote.length > 140) cleanNote.take(137) + "…" else cleanNote
+
             if (todayChanged) {
+                val oldTodayRaw = if (savedDate == yesterdayIso) savedTomorrow else savedToday
+                val oldTodayList = oldTodayRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
                 if (status.scheduleToday.isEmpty()) {
+                    val baseBody = ctx.getString(R.string.notif_sched_canceled_body_fmt, q)
+                    val fullBody = if (shortNote.isNotEmpty()) {
+                        "$baseBody\n${ctx.getString(R.string.notif_sched_reason_fmt, shortNote)}"
+                    } else {
+                        baseBody
+                    }
                     showScheduleNotification(
                         ctx,
                         ctx.getString(R.string.notif_sched_canceled_title),
-                        ctx.getString(R.string.notif_sched_canceled_body_fmt, q),
+                        fullBody,
                         isTomorrow = false
                     )
                 } else {
+                    val parts = mutableListOf(
+                        ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", "))
+                    )
+                    if (oldTodayList.isNotEmpty()) {
+                        val diff = PowerRepository.buildScheduleDiffText(ctx, oldTodayList, status.scheduleToday)
+                        if (diff.isNotEmpty()) parts.add(diff)
+                    }
+                    if (shortNote.isNotEmpty()) {
+                        parts.add(ctx.getString(R.string.notif_sched_reason_fmt, shortNote))
+                    }
                     showScheduleNotification(
                         ctx,
                         ctx.getString(R.string.notif_sched_changed_today_title),
-                        ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", ")),
+                        parts.joinToString("\n"),
                         isTomorrow = false
                     )
                 }
             }
 
             if (tomorrowStr.isNotEmpty() && (savedDate != todayIso || tomorrowStr != savedTomorrow)) {
+                val isNewTomorrow = (savedDate != todayIso || savedTomorrow.isEmpty())
                 val title = ctx.getString(
-                    if (savedDate != todayIso || savedTomorrow.isEmpty()) R.string.notif_sched_tomorrow_new_title
+                    if (isNewTomorrow) R.string.notif_sched_tomorrow_new_title
                     else R.string.notif_sched_tomorrow_changed_title
                 )
+                val parts = mutableListOf(
+                    ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", "))
+                )
+                if (!isNewTomorrow) {
+                    val oldTomList = savedTomorrow.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    val diffTom = PowerRepository.buildScheduleDiffText(ctx, oldTomList, status.scheduleTomorrow)
+                    if (diffTom.isNotEmpty()) parts.add(diffTom)
+                }
                 showScheduleNotification(
                     ctx,
                     title,
-                    ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", ")),
+                    parts.joinToString("\n"),
                     isTomorrow = true
                 )
             }

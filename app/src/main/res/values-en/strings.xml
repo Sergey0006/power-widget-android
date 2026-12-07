@@ -197,6 +197,13 @@
     <string name="notif_sched_changed_body_fmt">Queue %1$s • %2$s</string>
     <string name="notif_sched_tomorrow_new_title">Tomorrow schedule released</string>
     <string name="notif_sched_tomorrow_changed_title">Tomorrow schedule changed</string>
+    <string name="notif_diff_removed_fmt">➖ Removed: %1$s</string>
+    <string name="notif_diff_added_fmt">➕ Added: %1$s</string>
+    <string name="notif_diff_delta_plus_fmt">📊 Without power: %1$s → %2$s (+%3$s)</string>
+    <string name="notif_diff_delta_minus_fmt">📊 Without power: %1$s → %2$s (-%3$s)</string>
+    <string name="notif_diff_delta_same_fmt">📊 Without power: unchanged (%1$s)</string>
+    <string name="notif_sched_reason_fmt">📢 %1$s</string>
+    <string name="notif_sched_hours_fmt">🔌 %1$s</string>
 
     <string name="notif_sensor_on_title">Power restored!</string>
     <string name="notif_sensor_off_title">Power lost</string>
@@ -227,6 +234,19 @@
     <string name="notif_emergency_start_body_default">Emergency schedules (GAO / SGAO) are in effect. Planned schedules may not be followed.</string>
     <string name="notif_emergency_stop_title">✅ Emergency outages ended</string>
     <string name="notif_emergency_stop_body">Returning to standard CEK planned schedules.</string>
+
+    <string name="schedule_note_banner_title">Schedule updated (CEK)</string>
+    <string name="schedule_note_banner_subtitle_default">Operator notice available • tap for details</string>
+    <string name="schedule_note_banner_subtitle_time_fmt">Updated at %1$s • tap to see reason</string>
+    <string name="schedule_note_dialog_title">CEK schedule update</string>
+
+    <string name="repairs_banner_title_fmt">Works in Zhovti Vody (%1$d)</string>
+    <string name="repairs_banner_subtitle">CEK planned &amp; emergency works • tap</string>
+    <string name="repairs_dialog_title">CEK works • Zhovti Vody</string>
+    <string name="repairs_dialog_subtitle">Live data from cek.dp.ua (separate from outage schedule)</string>
+    <string name="repair_type_accident">🚨 Emergency outage</string>
+    <string name="repair_type_planned">🔧 Planned maintenance</string>
+    <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
     <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
     <string name="splash_step_init">Preparing data...</string>

@@ -21,6 +21,18 @@ data class SensorHistoryItem(
 )
 
 /**
+ * Запись о плановом или аварийном ремонте по городу с сайта ЦЕК.
+ */
+data class RepairOutageItem(
+    val type: String,
+    val isAccident: Boolean,
+    val addresses: String,
+    val reason: String,
+    val start: String,
+    val end: String
+)
+
+/**
  * Единая модель состояния электроснабжения для приложения и виджетов.
  */
 data class PowerStatusData(
@@ -43,7 +55,10 @@ data class PowerStatusData(
     val nextEventShort: String = "",
     val isNextEventTomorrow: Boolean = false,
     val isEmergency: Boolean = false,
-    val emergencyText: String = ""
+    val emergencyText: String = "",
+    val urgentNote: String = "",
+    val scheduleUpdatedAt: String = "",
+    val repairs: List<RepairOutageItem> = emptyList()
 )
 
 /**
@@ -436,6 +451,9 @@ object PowerRepository {
         val totalOffStr = formatDuration(ctx, totalOffMinutes(todayList))
         val isEmergency = json.optBoolean("emergency", false)
         val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
+        val urgentNote = json.optString("urgent_note", "").trim()
+        val scheduleUpdatedAt = json.optString("schedule_updated_at", "").trim()
+        val repairs = parseRepairs(json.optJSONArray("repairs"))
 
         return PowerStatusData(
             queue = queue,
@@ -457,7 +475,10 @@ object PowerRepository {
             nextEventShort = nextEventShort,
             isNextEventTomorrow = isTomorrowEvent,
             isEmergency = isEmergency,
-            emergencyText = emergencyText
+            emergencyText = emergencyText,
+            urgentNote = urgentNote,
+            scheduleUpdatedAt = scheduleUpdatedAt,
+            repairs = repairs
         )
     }
 
@@ -546,6 +567,9 @@ object PowerRepository {
         val widgetSensorText = if (hasSensor) ctx.getString(R.string.widget_sensor_offline) else ""
         val isEmergency = (cachedDate == todayIso) && json.optBoolean("emergency", false)
         val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
+        val urgentNote = if (cachedDate == todayIso) json.optString("urgent_note", "").trim() else ""
+        val scheduleUpdatedAt = if (cachedDate == todayIso) json.optString("schedule_updated_at", "").trim() else ""
+        val repairs = if (cachedDate == todayIso) filterActiveRepairs(parseRepairs(json.optJSONArray("repairs")), cal) else emptyList()
 
         return PowerStatusData(
             queue = queue,
@@ -567,7 +591,10 @@ object PowerRepository {
             nextEventShort = nextEventShort,
             isNextEventTomorrow = isTomorrowEvent,
             isEmergency = isEmergency,
-            emergencyText = emergencyText
+            emergencyText = emergencyText,
+            urgentNote = urgentNote,
+            scheduleUpdatedAt = scheduleUpdatedAt,
+            repairs = repairs
         )
     }
 
@@ -579,6 +606,82 @@ object PowerRepository {
             if (item.isNotEmpty()) list.add(item)
         }
         return list
+    }
+
+    private fun parseRepairs(arr: JSONArray?): List<RepairOutageItem> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<RepairOutageItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val addresses = obj.optString("addresses", "").trim()
+            if (addresses.isEmpty()) continue
+            list.add(
+                RepairOutageItem(
+                    type = obj.optString("type", "").trim(),
+                    isAccident = obj.optBoolean("is_accident", false),
+                    addresses = addresses,
+                    reason = obj.optString("reason", "").trim(),
+                    start = obj.optString("start", "").trim(),
+                    end = obj.optString("end", "").trim()
+                )
+            )
+        }
+        return list
+    }
+
+    private fun filterActiveRepairs(items: List<RepairOutageItem>, nowCal: Calendar): List<RepairOutageItem> {
+        if (items.isEmpty()) return emptyList()
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val nowMs = nowCal.timeInMillis
+        return items.filter { item ->
+            if (item.end.length >= 16) {
+                try {
+                    val endDate = sdf.parse(item.end.substring(0, 16))
+                    if (endDate != null && nowMs > endDate.time) {
+                        return@filter false
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            true
+        }
+    }
+
+    /** Формирует наглядное сравнение «Было → Стало» для уведомления об изменении графика. */
+    fun buildScheduleDiffText(
+        context: Context,
+        oldIntervals: List<String>,
+        newIntervals: List<String>
+    ): String {
+        val ctx = LocaleHelper.wrap(context)
+        val oldClean = oldIntervals.map { it.trim() }.filter { it.isNotEmpty() }
+        val newClean = newIntervals.map { it.trim() }.filter { it.isNotEmpty() }
+        if (oldClean == newClean) return ""
+
+        val oldSet = oldClean.toSet()
+        val newSet = newClean.toSet()
+        val removed = oldClean.filter { it !in newSet }
+        val added = newClean.filter { it !in oldSet }
+
+        val lines = mutableListOf<String>()
+        if (removed.isNotEmpty()) {
+            lines.add(ctx.getString(R.string.notif_diff_removed_fmt, removed.joinToString(", ") { it.replace("-", " – ") }))
+        }
+        if (added.isNotEmpty()) {
+            lines.add(ctx.getString(R.string.notif_diff_added_fmt, added.joinToString(", ") { it.replace("-", " – ") }))
+        }
+
+        val oldMins = totalOffMinutes(oldClean)
+        val newMins = totalOffMinutes(newClean)
+        val delta = newMins - oldMins
+        val oldTxt = formatDuration(ctx, oldMins)
+        val newTxt = formatDuration(ctx, newMins)
+        when {
+            delta > 0 -> lines.add(ctx.getString(R.string.notif_diff_delta_plus_fmt, oldTxt, newTxt, formatDuration(ctx, delta)))
+            delta < 0 -> lines.add(ctx.getString(R.string.notif_diff_delta_minus_fmt, oldTxt, newTxt, formatDuration(ctx, -delta)))
+            else -> lines.add(ctx.getString(R.string.notif_diff_delta_same_fmt, newTxt))
+        }
+        return lines.joinToString("\n")
     }
 
     /** Форматирует список интервалов для виджета (в Large по 2 в ряд, если больше 4). */

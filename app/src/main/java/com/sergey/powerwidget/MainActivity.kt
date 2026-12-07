@@ -59,6 +59,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTomorrowEmpty: TextView
     private lateinit var bannerOffline: View
     private lateinit var bannerEmergency: View
+    private lateinit var bannerScheduleNote: View
+    private lateinit var tvScheduleNoteSubtitle: TextView
+    private lateinit var bannerRepairs: View
+    private lateinit var tvRepairsBannerTitle: TextView
 
     private lateinit var btnQ12: MaterialButton
     private lateinit var btnQ21: MaterialButton
@@ -275,6 +279,10 @@ class MainActivity : AppCompatActivity() {
         tvTomorrowEmpty = findViewById(R.id.tv_tomorrow_empty)
         bannerOffline = findViewById(R.id.banner_offline)
         bannerEmergency = findViewById(R.id.banner_emergency)
+        bannerScheduleNote = findViewById(R.id.banner_schedule_note)
+        tvScheduleNoteSubtitle = findViewById(R.id.tv_schedule_note_subtitle)
+        bannerRepairs = findViewById(R.id.banner_repairs)
+        tvRepairsBannerTitle = findViewById(R.id.tv_repairs_banner_title)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
         btnQ21 = findViewById(R.id.btn_q_2_1)
@@ -347,6 +355,14 @@ class MainActivity : AppCompatActivity() {
 
         bannerEmergency.setOnClickListener {
             showEmergencyDialog()
+        }
+
+        bannerScheduleNote.setOnClickListener {
+            showScheduleNoteDialog()
+        }
+
+        bannerRepairs.setOnClickListener {
+            showRepairsDialog()
         }
 
         auroraWave.onScrubListener = { info ->
@@ -450,6 +466,22 @@ class MainActivity : AppCompatActivity() {
 
         bannerOffline.visibility = if (isOffline) View.VISIBLE else View.GONE
         bannerEmergency.visibility = if (status.isEmergency) View.VISIBLE else View.GONE
+
+        val showScheduleNote = !status.isEmergency && status.urgentNote.isNotEmpty()
+        bannerScheduleNote.visibility = if (showScheduleNote) View.VISIBLE else View.GONE
+        if (showScheduleNote) {
+            tvScheduleNoteSubtitle.text = if (status.scheduleUpdatedAt.isNotEmpty()) {
+                getString(R.string.schedule_note_banner_subtitle_time_fmt, status.scheduleUpdatedAt)
+            } else {
+                getString(R.string.schedule_note_banner_subtitle_default)
+            }
+        }
+
+        val repairs = status.repairs
+        bannerRepairs.visibility = if (repairs.isNotEmpty()) View.VISIBLE else View.GONE
+        if (repairs.isNotEmpty()) {
+            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_title_fmt, repairs.size)
+        }
 
         tvDate.text = if (isOffline) {
             if (dayRu.isNotEmpty()) getString(R.string.offline_at_fmt, dayRu, nowTime)
@@ -713,6 +745,106 @@ class MainActivity : AppCompatActivity() {
 
         val raw = lastStatus?.emergencyText.orEmpty().replace(Regex("<[^>]*>"), "").trim()
         tvBody.text = raw.ifEmpty { getString(R.string.emergency_dialog_default) }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    /** Показывает причину дневного обновления / дополнительного отключения из канала ЦЕК. */
+    private fun showScheduleNoteDialog() {
+        val raw = lastStatus?.urgentNote.orEmpty().replace(Regex("<[^>]*>"), "").trim()
+        if (raw.isEmpty()) return
+
+        val dialog = createAuroraDialog(R.layout.dialog_emergency_info)
+        val ivIcon = dialog.findViewById<ImageView>(R.id.iv_emergency_icon)
+        val tvTitle = dialog.findViewById<TextView>(R.id.tv_emergency_title)
+        val tvBody = dialog.findViewById<TextView>(R.id.tv_emergency_body)
+        val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_emergency)
+
+        ivIcon.setImageResource(R.drawable.ic_bolt_thin)
+        ivIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
+        tvTitle.text = getString(R.string.schedule_note_dialog_title)
+        tvBody.text = raw
+        btnClose.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D97706"))
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    /** Показывает актуальные плановые и аварийные ремонты ЦЕК по г. Жёлтые Воды. */
+    private fun showRepairsDialog() {
+        val items = lastStatus?.repairs.orEmpty()
+        if (items.isEmpty()) return
+
+        val dialog = createAuroraDialog(R.layout.dialog_repairs_info)
+        val svRepairs = dialog.findViewById<ScrollView>(R.id.sv_repairs)
+        val llContainer = dialog.findViewById<LinearLayout>(R.id.ll_repairs_container)
+        val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_repairs)
+        val density = resources.displayMetrics.density
+
+        if (items.size > 3) {
+            svRepairs.layoutParams = svRepairs.layoutParams.apply {
+                height = (320 * density).toInt()
+            }
+        }
+
+        val vPad = (10 * density).toInt()
+        val smallGap = (4 * density).toInt()
+
+        items.forEachIndexed { index, item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, vPad, 0, vPad)
+            }
+
+            val tvType = TextView(this).apply {
+                text = getString(if (item.isAccident) R.string.repair_type_accident else R.string.repair_type_planned)
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor(if (item.isAccident) "#F87171" else "#38BDF8"))
+            }
+            card.addView(tvType)
+
+            if (item.start.isNotEmpty() || item.end.isNotEmpty()) {
+                val tvPeriod = TextView(this).apply {
+                    text = getString(R.string.repair_period_fmt, item.start, item.end)
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#FDE68A"))
+                    setPadding(0, smallGap, 0, 0)
+                }
+                card.addView(tvPeriod)
+            }
+
+            val tvAddr = TextView(this).apply {
+                text = item.addresses
+                textSize = 13f
+                setTextColor(Color.parseColor("#F2FFFFFF"))
+                setPadding(0, smallGap, 0, 0)
+            }
+            card.addView(tvAddr)
+
+            if (item.reason.isNotEmpty()) {
+                val tvReason = TextView(this).apply {
+                    text = item.reason
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#99FFFFFF"))
+                    setPadding(0, smallGap, 0, 0)
+                }
+                card.addView(tvReason)
+            }
+
+            llContainer.addView(card)
+
+            if (index < items.lastIndex) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (1 * density).toInt().coerceAtLeast(1)
+                    )
+                    setBackgroundColor(Color.parseColor("#1AFFFFFF"))
+                }
+                llContainer.addView(divider)
+            }
+        }
 
         btnClose.setOnClickListener { dialog.dismiss() }
         dialog.show()

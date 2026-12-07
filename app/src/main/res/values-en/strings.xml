@@ -248,6 +248,21 @@
     <string name="repair_type_planned">🔧 Planned maintenance</string>
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
+    <string name="repairs_banner_match_title_fmt">⚠️ Maintenance at your address!</string>
+    <string name="repairs_banner_match_subtitle_fmt">Matches: %1$d • total works in city: %2$d</string>
+    <string name="repairs_banner_no_match_subtitle">Your address is clear • tap for full list</string>
+    <string name="repair_match_badge_fmt">📍 YOUR ADDRESS: %1$s</string>
+    <string name="btn_my_addresses">📍 My addresses</string>
+    <string name="btn_my_addresses_count_fmt">📍 My addresses (%1$d)</string>
+    <string name="settings_addresses_title">My addresses (works)</string>
+    <string name="settings_addresses_subtitle_empty">Highlight CEK works matching your streets</string>
+    <string name="settings_addresses_subtitle_fmt">Tracking: %1$s</string>
+    <string name="user_addresses_dialog_title">My addresses for works</string>
+    <string name="user_addresses_dialog_hint">Enter street and building number (one per line). Stored only on this device.\nExample:\nHrushevskoho 72\nSvobody 53</string>
+    <string name="user_addresses_input_hint">Street and building number...</string>
+    <string name="btn_clear">Clear</string>
+    <string name="toast_addresses_saved">Addresses saved</string>
+
     <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
     <string name="splash_step_init">Preparing data...</string>
     <string name="splash_step_schedule">Loading schedule &amp; sensor...</string>

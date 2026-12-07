@@ -62,7 +62,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bannerScheduleNote: View
     private lateinit var tvScheduleNoteSubtitle: TextView
     private lateinit var bannerRepairs: View
+    private lateinit var ivRepairsBannerIcon: ImageView
     private lateinit var tvRepairsBannerTitle: TextView
+    private lateinit var tvRepairsBannerSubtitle: TextView
+    private lateinit var ivRepairsBannerChevron: ImageView
 
     private lateinit var btnQ12: MaterialButton
     private lateinit var btnQ21: MaterialButton
@@ -167,6 +170,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
         }
+        lastStatus?.let { updateRepairsBanner(it.repairs) }
         loadStatusData()
     }
 
@@ -282,7 +286,10 @@ class MainActivity : AppCompatActivity() {
         bannerScheduleNote = findViewById(R.id.banner_schedule_note)
         tvScheduleNoteSubtitle = findViewById(R.id.tv_schedule_note_subtitle)
         bannerRepairs = findViewById(R.id.banner_repairs)
+        ivRepairsBannerIcon = findViewById(R.id.iv_repairs_banner_icon)
         tvRepairsBannerTitle = findViewById(R.id.tv_repairs_banner_title)
+        tvRepairsBannerSubtitle = findViewById(R.id.tv_repairs_banner_subtitle)
+        ivRepairsBannerChevron = findViewById(R.id.iv_repairs_banner_chevron)
 
         btnQ12 = findViewById(R.id.btn_q_1_2)
         btnQ21 = findViewById(R.id.btn_q_2_1)
@@ -477,11 +484,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val repairs = status.repairs
-        bannerRepairs.visibility = if (repairs.isNotEmpty()) View.VISIBLE else View.GONE
-        if (repairs.isNotEmpty()) {
-            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_title_fmt, repairs.size)
-        }
+        updateRepairsBanner(status.repairs)
 
         tvDate.text = if (isOffline) {
             if (dayRu.isNotEmpty()) getString(R.string.offline_at_fmt, dayRu, nowTime)
@@ -770,30 +773,99 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    /** Обновляет баннер ремонтов ЦЕК с учётом совпадений по сохранённым адресам. */
+    private fun updateRepairsBanner(repairs: List<RepairOutageItem>) {
+        if (repairs.isEmpty()) {
+            bannerRepairs.visibility = View.GONE
+            return
+        }
+        bannerRepairs.visibility = View.VISIBLE
+        val matchedCount = repairs.count {
+            AddressMatcher.findMatchingUserAddresses(this, it.addresses).isNotEmpty()
+        }
+        if (matchedCount > 0) {
+            bannerRepairs.setBackgroundResource(R.drawable.bg_schedule_note_banner)
+            ivRepairsBannerIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
+            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_match_title_fmt)
+            tvRepairsBannerTitle.setTextColor(Color.parseColor("#FDE68A"))
+            tvRepairsBannerSubtitle.text = getString(R.string.repairs_banner_match_subtitle_fmt, matchedCount, repairs.size)
+            tvRepairsBannerSubtitle.setTextColor(Color.parseColor("#E6FEF3C7"))
+            ivRepairsBannerChevron.imageTintList = ColorStateList.valueOf(Color.parseColor("#99FDE68A"))
+        } else {
+            bannerRepairs.setBackgroundResource(R.drawable.bg_repairs_banner)
+            ivRepairsBannerIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_title_fmt, repairs.size)
+            tvRepairsBannerTitle.setTextColor(Color.parseColor("#BAE6FD"))
+            val hasUserAddresses = AddressMatcher.getAddresses(this).isNotEmpty()
+            tvRepairsBannerSubtitle.text = getString(
+                if (hasUserAddresses) R.string.repairs_banner_no_match_subtitle else R.string.repairs_banner_subtitle
+            )
+            tvRepairsBannerSubtitle.setTextColor(Color.parseColor("#E6E0F2FE"))
+            ivRepairsBannerChevron.imageTintList = ColorStateList.valueOf(Color.parseColor("#99BAE6FD"))
+        }
+    }
+
     /** Показывает актуальные плановые и аварийные ремонты ЦЕК по г. Жёлтые Воды. */
     private fun showRepairsDialog() {
-        val items = lastStatus?.repairs.orEmpty()
-        if (items.isEmpty()) return
+        val rawItems = lastStatus?.repairs.orEmpty()
+        if (rawItems.isEmpty()) return
+
+        val paired = rawItems.map { item ->
+            item to AddressMatcher.findMatchingUserAddresses(this, item.addresses)
+        }.sortedByDescending { it.second.isNotEmpty() }
 
         val dialog = createAuroraDialog(R.layout.dialog_repairs_info)
         val svRepairs = dialog.findViewById<ScrollView>(R.id.sv_repairs)
         val llContainer = dialog.findViewById<LinearLayout>(R.id.ll_repairs_container)
+        val btnManageAddresses = dialog.findViewById<MaterialButton>(R.id.btn_manage_addresses)
         val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_repairs)
         val density = resources.displayMetrics.density
 
-        if (items.size > 3) {
+        val userCount = AddressMatcher.getAddresses(this).size
+        btnManageAddresses.text = if (userCount > 0) {
+            getString(R.string.btn_my_addresses_count_fmt, userCount)
+        } else {
+            getString(R.string.btn_my_addresses)
+        }
+
+        if (paired.size > 3) {
             svRepairs.layoutParams = svRepairs.layoutParams.apply {
                 height = (320 * density).toInt()
             }
         }
 
         val vPad = (10 * density).toInt()
+        val matchPad = (12 * density).toInt()
         val smallGap = (4 * density).toInt()
 
-        items.forEachIndexed { index, item ->
+        paired.forEachIndexed { index, (item, matches) ->
+            val isMatch = matches.isNotEmpty()
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, vPad, 0, vPad)
+                if (isMatch) {
+                    setBackgroundResource(R.drawable.bg_repair_match_card)
+                    setPadding(matchPad, vPad, matchPad, vPad)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = (6 * density).toInt()
+                        bottomMargin = (4 * density).toInt()
+                    }
+                } else {
+                    setPadding(0, vPad, 0, vPad)
+                }
+            }
+
+            if (isMatch) {
+                val tvBadge = TextView(this).apply {
+                    text = getString(R.string.repair_match_badge_fmt, matches.joinToString(", "))
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#FBBF24"))
+                    setPadding(0, 0, 0, smallGap)
+                }
+                card.addView(tvBadge)
             }
 
             val tvType = TextView(this).apply {
@@ -834,7 +906,7 @@ class MainActivity : AppCompatActivity() {
 
             llContainer.addView(card)
 
-            if (index < items.lastIndex) {
+            if (index < paired.lastIndex && !isMatch) {
                 val divider = View(this).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -843,6 +915,14 @@ class MainActivity : AppCompatActivity() {
                     setBackgroundColor(Color.parseColor("#1AFFFFFF"))
                 }
                 llContainer.addView(divider)
+            }
+        }
+
+        btnManageAddresses.setOnClickListener {
+            AddressMatcher.showAddressesDialog(this) {
+                dialog.dismiss()
+                updateRepairsBanner(lastStatus?.repairs.orEmpty())
+                showRepairsDialog()
             }
         }
 

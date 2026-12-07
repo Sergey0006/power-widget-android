@@ -248,6 +248,21 @@
     <string name="repair_type_planned">🔧 Планові роботи</string>
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
+    <string name="repairs_banner_match_title_fmt">⚠️ Ремонт за вашою адресою!</string>
+    <string name="repairs_banner_match_subtitle_fmt">Збігів: %1$d • усього робіт по місту: %2$d</string>
+    <string name="repairs_banner_no_match_subtitle">Вашої адреси немає • натисніть для всього списку</string>
+    <string name="repair_match_badge_fmt">📍 ВАША АДРЕСА: %1$s</string>
+    <string name="btn_my_addresses">📍 Мої адреси</string>
+    <string name="btn_my_addresses_count_fmt">📍 Мої адреси (%1$d)</string>
+    <string name="settings_addresses_title">Мої адреси (ремонти)</string>
+    <string name="settings_addresses_subtitle_empty">Підсвічування ремонтів ЦЕК за вашими вулицями</string>
+    <string name="settings_addresses_subtitle_fmt">Відстежується: %1$s</string>
+    <string name="user_addresses_dialog_title">Мої адреси для ремонтів</string>
+    <string name="user_addresses_dialog_hint">Вкажіть вулицю та будинок (по одному на рядок). Дані зберігаються лише на телефоні.\nНаприклад:\nГрушевського 72\nБульвар Свободи 53</string>
+    <string name="user_addresses_input_hint">Вулиця та номер будинку...</string>
+    <string name="btn_clear">Очистити</string>
+    <string name="toast_addresses_saved">Адреси збережено</string>
+
     <string name="splash_subtitle">Графіки ЦЕК та датчик світла</string>
     <string name="splash_step_init">Підготовка даних...</string>
     <string name="splash_step_schedule">Завантаження графіка та датчика...</string>

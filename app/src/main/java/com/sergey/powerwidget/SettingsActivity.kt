@@ -55,6 +55,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvNotifMenuSubtitle: TextView
     private lateinit var menuItemLanguage: View
     private lateinit var tvLanguageSubtitle: TextView
+    private lateinit var menuItemAddresses: View
+    private lateinit var tvAddressesSubtitle: TextView
     private lateinit var menuItemSources: View
     private lateinit var menuItemGithub: View
     private lateinit var menuItemContact: View
@@ -159,6 +161,8 @@ class SettingsActivity : AppCompatActivity() {
         tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
         menuItemLanguage = findViewById(R.id.menu_item_language)
         tvLanguageSubtitle = findViewById(R.id.tv_language_subtitle)
+        menuItemAddresses = findViewById(R.id.menu_item_addresses)
+        tvAddressesSubtitle = findViewById(R.id.tv_addresses_subtitle)
         menuItemSources = findViewById(R.id.menu_item_sources)
         menuItemGithub = findViewById(R.id.menu_item_github)
         menuItemContact = findViewById(R.id.menu_item_contact)
@@ -214,6 +218,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
+        updateAddressesMenuSubtitle()
         tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
@@ -299,6 +304,9 @@ class SettingsActivity : AppCompatActivity() {
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemNotifications.setOnClickListener { openSection(Section.NOTIFICATIONS) }
         menuItemLanguage.setOnClickListener { showLanguagePickerDialog() }
+        menuItemAddresses.setOnClickListener {
+            AddressMatcher.showAddressesDialog(this) { updateAddressesMenuSubtitle() }
+        }
         menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
         menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
         menuItemContact.setOnClickListener { openSection(Section.CONTACT) }
@@ -484,6 +492,18 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.settings_notif_subtitle_reminders_fmt, lead)
             else ->
                 getString(R.string.settings_notif_subtitle_active)
+        }
+    }
+
+    private fun updateAddressesMenuSubtitle() {
+        val addrs = AddressMatcher.getAddresses(this)
+        if (addrs.isEmpty()) {
+            tvAddressesSubtitle.text = getString(R.string.settings_addresses_subtitle_empty)
+            tvAddressesSubtitle.setTextColor(Color.parseColor("#99FFFFFF"))
+        } else {
+            val preview = addrs.joinToString(", ")
+            tvAddressesSubtitle.text = getString(R.string.settings_addresses_subtitle_fmt, preview)
+            tvAddressesSubtitle.setTextColor(Color.parseColor("#2DD4BF"))
         }
     }
 

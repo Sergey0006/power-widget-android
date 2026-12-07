@@ -248,6 +248,21 @@
     <string name="repair_type_planned">🔧 Плановые работы</string>
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
+    <string name="repairs_banner_match_title_fmt">⚠️ Ремонт по вашему адресу!</string>
+    <string name="repairs_banner_match_subtitle_fmt">Совпадений: %1$d • всего работ по городу: %2$d</string>
+    <string name="repairs_banner_no_match_subtitle">Вашего адреса нет • нажмите для всего списка</string>
+    <string name="repair_match_badge_fmt">📍 ВАШ АДРЕС: %1$s</string>
+    <string name="btn_my_addresses">📍 Мои адреса</string>
+    <string name="btn_my_addresses_count_fmt">📍 Мои адреса (%1$d)</string>
+    <string name="settings_addresses_title">Мои адреса (ремонты)</string>
+    <string name="settings_addresses_subtitle_empty">Подсветка ремонтов ЦЕК по вашим улицам</string>
+    <string name="settings_addresses_subtitle_fmt">Отслеживается: %1$s</string>
+    <string name="user_addresses_dialog_title">Мои адреса для ремонтов</string>
+    <string name="user_addresses_dialog_hint">Укажите улицу и дом (по одному на строку). Данные хранятся только на телефоне.\nНапример:\nГрушевского 72\nБульвар Свободы 53</string>
+    <string name="user_addresses_input_hint">Улица и номер дома...</string>
+    <string name="btn_clear">Очистить</string>
+    <string name="toast_addresses_saved">Адреса сохранены</string>
+
     <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
     <string name="splash_step_init">Подготовка данных...</string>
     <string name="splash_step_schedule">Загрузка графика и датчика...</string>

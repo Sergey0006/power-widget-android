@@ -314,6 +314,7 @@
             android:visibility="gone">
 
             <ImageView
+                android:id="@+id/iv_repairs_banner_icon"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:contentDescription="@null"
@@ -337,6 +338,7 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/tv_repairs_banner_subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
@@ -346,6 +348,7 @@
             </LinearLayout>
 
             <ImageView
+                android:id="@+id/iv_repairs_banner_chevron"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:contentDescription="@null"

@@ -773,36 +773,32 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    /** Обновляет баннер ремонтов ЦЕК с учётом совпадений по сохранённым адресам. */
+    /** Показывает баннер ремонтов на главном экране строго при совпадении с выбранным адресом. */
     private fun updateRepairsBanner(repairs: List<RepairOutageItem>) {
         if (repairs.isEmpty()) {
             bannerRepairs.visibility = View.GONE
             return
         }
+        val matchedAddresses = repairs.flatMap {
+            AddressMatcher.findMatchingUserAddresses(this, it.addresses)
+        }.distinct()
+
+        if (matchedAddresses.isEmpty()) {
+            bannerRepairs.visibility = View.GONE
+            return
+        }
+
         bannerRepairs.visibility = View.VISIBLE
-        val matchedCount = repairs.count {
-            AddressMatcher.findMatchingUserAddresses(this, it.addresses).isNotEmpty()
-        }
-        if (matchedCount > 0) {
-            bannerRepairs.setBackgroundResource(R.drawable.bg_schedule_note_banner)
-            ivRepairsBannerIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
-            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_match_title_fmt)
-            tvRepairsBannerTitle.setTextColor(Color.parseColor("#FDE68A"))
-            tvRepairsBannerSubtitle.text = getString(R.string.repairs_banner_match_subtitle_fmt, matchedCount, repairs.size)
-            tvRepairsBannerSubtitle.setTextColor(Color.parseColor("#E6FEF3C7"))
-            ivRepairsBannerChevron.imageTintList = ColorStateList.valueOf(Color.parseColor("#99FDE68A"))
-        } else {
-            bannerRepairs.setBackgroundResource(R.drawable.bg_repairs_banner)
-            ivRepairsBannerIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
-            tvRepairsBannerTitle.text = getString(R.string.repairs_banner_title_fmt, repairs.size)
-            tvRepairsBannerTitle.setTextColor(Color.parseColor("#BAE6FD"))
-            val hasUserAddresses = AddressMatcher.getAddresses(this).isNotEmpty()
-            tvRepairsBannerSubtitle.text = getString(
-                if (hasUserAddresses) R.string.repairs_banner_no_match_subtitle else R.string.repairs_banner_subtitle
-            )
-            tvRepairsBannerSubtitle.setTextColor(Color.parseColor("#E6E0F2FE"))
-            ivRepairsBannerChevron.imageTintList = ColorStateList.valueOf(Color.parseColor("#99BAE6FD"))
-        }
+        bannerRepairs.setBackgroundResource(R.drawable.bg_schedule_note_banner)
+        ivRepairsBannerIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
+        tvRepairsBannerTitle.text = getString(R.string.repairs_banner_match_title_fmt)
+        tvRepairsBannerTitle.setTextColor(Color.parseColor("#FDE68A"))
+        tvRepairsBannerSubtitle.text = getString(
+            R.string.repairs_banner_matched_one_fmt,
+            matchedAddresses.joinToString(", ")
+        )
+        tvRepairsBannerSubtitle.setTextColor(Color.parseColor("#E6FEF3C7"))
+        ivRepairsBannerChevron.imageTintList = ColorStateList.valueOf(Color.parseColor("#99FDE68A"))
     }
 
     /** Показывает актуальные плановые и аварийные ремонты ЦЕК по г. Жёлтые Воды. */
@@ -821,12 +817,7 @@ class MainActivity : AppCompatActivity() {
         val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_repairs)
         val density = resources.displayMetrics.density
 
-        val userCount = AddressMatcher.getAddresses(this).size
-        btnManageAddresses.text = if (userCount > 0) {
-            getString(R.string.btn_my_addresses_count_fmt, userCount)
-        } else {
-            getString(R.string.btn_my_addresses)
-        }
+        btnManageAddresses.text = getString(R.string.btn_all_repairs_and_addresses)
 
         if (paired.size > 3) {
             svRepairs.layoutParams = svRepairs.layoutParams.apply {
@@ -919,11 +910,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnManageAddresses.setOnClickListener {
-            AddressMatcher.showAddressesDialog(this) {
-                dialog.dismiss()
-                updateRepairsBanner(lastStatus?.repairs.orEmpty())
-                showRepairsDialog()
-            }
+            dialog.dismiss()
+            startActivity(
+                Intent(this, SettingsActivity::class.java).apply {
+                    putExtra(SettingsActivity.EXTRA_OPEN_SECTION, SettingsActivity.SECTION_REPAIRS)
+                }
+            )
         }
 
         btnClose.setOnClickListener { dialog.dismiss() }

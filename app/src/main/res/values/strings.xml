@@ -266,6 +266,25 @@
     <string name="settings_other_title">Другое</string>
     <string name="settings_other_subtitle">Источники данных, GitHub и связь</string>
 
+    <string name="settings_repairs_title">Ремонты и адреса</string>
+    <string name="settings_repairs_subtitle_empty">Адреса для отслеживания и все ремонты ЦЕК</string>
+    <string name="settings_repairs_subtitle_match_fmt">⚠️ Ремонт по вашему адресу (%1$d)</string>
+    <string name="settings_repairs_subtitle_info_fmt">Адресов: %1$d • работ в городе: %2$d</string>
+    <string name="repairs_addresses_card_title">Мои адреса</string>
+    <string name="repairs_addresses_desc">Введите улицу — сработает подсказка (даже по старому названию или с опечаткой). Баннер на главном экране появится, только если работы затронут ваш адрес.</string>
+    <string name="street_input_hint">Улица (например: Грушевского)</string>
+    <string name="house_input_hint">Дом (напр. 72)</string>
+    <string name="btn_add">Добавить</string>
+    <string name="saved_addresses_empty">Адреса ещё не добавлены — укажите улицу выше</string>
+    <string name="suggestion_alias_fmt">ранее: %1$s</string>
+    <string name="suggestion_typo_hint">возможно, вы имели в виду</string>
+    <string name="toast_enter_street">Введите название улицы</string>
+    <string name="toast_street_corrected_fmt">Адрес уточнён и сохранён: %1$s</string>
+    <string name="settings_repairs_list_title_fmt">Все ремонты в Жёлтых Водах (%1$d)</string>
+    <string name="settings_repairs_list_empty">✅ Плановых и аварийных работ по городу сейчас нет</string>
+    <string name="btn_all_repairs_and_addresses">🔧 Все ремонты и мои адреса</string>
+    <string name="repairs_banner_matched_one_fmt">%1$s • нажмите для подробностей</string>
+
     <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
     <string name="splash_step_init">Подготовка данных...</string>
     <string name="splash_step_schedule">Загрузка графика и датчика...</string>

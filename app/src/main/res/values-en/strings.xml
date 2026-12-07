@@ -266,6 +266,25 @@
     <string name="settings_other_title">Other</string>
     <string name="settings_other_subtitle">Data sources, GitHub &amp; contact</string>
 
+    <string name="settings_repairs_title">Works &amp; addresses</string>
+    <string name="settings_repairs_subtitle_empty">Tracked addresses &amp; all CEK works</string>
+    <string name="settings_repairs_subtitle_match_fmt">⚠️ Maintenance at your address (%1$d)</string>
+    <string name="settings_repairs_subtitle_info_fmt">Addresses: %1$d • city works: %2$d</string>
+    <string name="repairs_addresses_card_title">My addresses</string>
+    <string name="repairs_addresses_desc">Type a street — autocomplete works even for old names or typos. A banner appears on the main screen only if works match your address.</string>
+    <string name="street_input_hint">Street (e.g. Hrushevskoho)</string>
+    <string name="house_input_hint">Bldg (e.g. 72)</string>
+    <string name="btn_add">Add</string>
+    <string name="saved_addresses_empty">No addresses added yet — enter a street above</string>
+    <string name="suggestion_alias_fmt">former: %1$s</string>
+    <string name="suggestion_typo_hint">did you mean</string>
+    <string name="toast_enter_street">Enter a street name</string>
+    <string name="toast_street_corrected_fmt">Address corrected and saved: %1$s</string>
+    <string name="settings_repairs_list_title_fmt">All works in Zhovti Vody (%1$d)</string>
+    <string name="settings_repairs_list_empty">✅ No planned or emergency works in the city right now</string>
+    <string name="btn_all_repairs_and_addresses">🔧 All works &amp; my addresses</string>
+    <string name="repairs_banner_matched_one_fmt">%1$s • tap for details</string>
+
     <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
     <string name="splash_step_init">Preparing data...</string>
     <string name="splash_step_schedule">Loading schedule &amp; sensor...</string>

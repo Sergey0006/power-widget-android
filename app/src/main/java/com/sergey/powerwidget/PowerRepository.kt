@@ -233,6 +233,22 @@ object PowerRepository {
         }
     }
 
+    /** Возвращает актуальный закэшированный на сегодня список ремонтов ЦЕК по Жёлтым Водам. */
+    fun getCachedRepairs(context: Context): List<RepairOutageItem> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val cal = Calendar.getInstance()
+        val todayIso = formatIsoDate(cal)
+        val cachedDate = prefs.getString(KEY_CACHED_ALL_DATE, null)
+        if (cachedDate != todayIso) return emptyList()
+        val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null) ?: return emptyList()
+        return try {
+            val json = JSONObject(allJson)
+            filterActiveRepairs(parseRepairs(json.optJSONArray("repairs")), cal)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun saveCache(context: Context, queue: String, rawJson: String, json: JSONObject? = null) {
         val cacheDate = json?.let { normalizeIsoDate(it.optString("date", "")) }
             ?: formatIsoDate(Calendar.getInstance())

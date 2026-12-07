@@ -8,15 +8,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -30,12 +37,14 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
 
-    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, OTHER }
+    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, REPAIRS, OTHER }
 
     private var currentSection = Section.MENU
     private var selectedQueue = "2.1"
     private var initialQueue = "2.1"
     private var selectedLeadMinutes = 15
+    private var cachedRepairs: List<RepairOutageItem> = emptyList()
+    private var suppressStreetSuggestions = false
 
     private lateinit var settingsScroll: ScrollView
     private lateinit var btnBack: Button
@@ -45,6 +54,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var menuHub: View
     private lateinit var sectionWidgets: View
     private lateinit var sectionNotifications: View
+    private lateinit var sectionRepairs: View
     private lateinit var sectionOther: View
 
     // Пункты меню
@@ -53,9 +63,21 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvNotifMenuSubtitle: TextView
     private lateinit var menuItemLanguage: View
     private lateinit var tvLanguageSubtitle: TextView
-    private lateinit var menuItemAddresses: View
-    private lateinit var tvAddressesSubtitle: TextView
+    private lateinit var menuItemRepairs: View
+    private lateinit var ivRepairsMenuIcon: ImageView
+    private lateinit var tvRepairsMenuSubtitle: TextView
     private lateinit var menuItemOther: View
+
+    // Раздел ремонтов и личных адресов
+    private lateinit var etStreetInput: EditText
+    private lateinit var llStreetSuggestions: LinearLayout
+    private lateinit var etHouseInput: EditText
+    private lateinit var btnAddAddress: MaterialButton
+    private lateinit var tvSavedAddressesEmpty: TextView
+    private lateinit var llSavedAddresses: LinearLayout
+    private lateinit var tvSettingsRepairsHeader: TextView
+    private lateinit var tvSettingsRepairsEmpty: TextView
+    private lateinit var llSettingsRepairsContainer: LinearLayout
 
     // Настройка уведомлений
     private lateinit var cardNotifPermission: View
@@ -127,7 +149,13 @@ class SettingsActivity : AppCompatActivity() {
         loadSavedConfig()
         setupListeners()
         updatePreview()
-        openSection(Section.MENU)
+        cachedRepairs = PowerRepository.getCachedRepairs(this)
+        val startSection = if (intent.getStringExtra(EXTRA_OPEN_SECTION) == SECTION_REPAIRS) {
+            Section.REPAIRS
+        } else {
+            Section.MENU
+        }
+        openSection(startSection)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -148,6 +176,7 @@ class SettingsActivity : AppCompatActivity() {
         menuHub = findViewById(R.id.settings_menu_hub)
         sectionWidgets = findViewById(R.id.section_widgets)
         sectionNotifications = findViewById(R.id.section_notifications)
+        sectionRepairs = findViewById(R.id.section_repairs)
         sectionOther = findViewById(R.id.section_other)
 
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
@@ -155,9 +184,20 @@ class SettingsActivity : AppCompatActivity() {
         tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
         menuItemLanguage = findViewById(R.id.menu_item_language)
         tvLanguageSubtitle = findViewById(R.id.tv_language_subtitle)
-        menuItemAddresses = findViewById(R.id.menu_item_addresses)
-        tvAddressesSubtitle = findViewById(R.id.tv_addresses_subtitle)
+        menuItemRepairs = findViewById(R.id.menu_item_repairs)
+        ivRepairsMenuIcon = findViewById(R.id.iv_repairs_menu_icon)
+        tvRepairsMenuSubtitle = findViewById(R.id.tv_repairs_menu_subtitle)
         menuItemOther = findViewById(R.id.menu_item_other)
+
+        etStreetInput = findViewById(R.id.et_street_input)
+        llStreetSuggestions = findViewById(R.id.ll_street_suggestions)
+        etHouseInput = findViewById(R.id.et_house_input)
+        btnAddAddress = findViewById(R.id.btn_add_address)
+        tvSavedAddressesEmpty = findViewById(R.id.tv_saved_addresses_empty)
+        llSavedAddresses = findViewById(R.id.ll_saved_addresses)
+        tvSettingsRepairsHeader = findViewById(R.id.tv_settings_repairs_header)
+        tvSettingsRepairsEmpty = findViewById(R.id.tv_settings_repairs_empty)
+        llSettingsRepairsContainer = findViewById(R.id.ll_settings_repairs_container)
 
         cardNotifPermission = findViewById(R.id.card_notif_permission)
         btnRequestNotifPermission = findViewById(R.id.btn_request_notif_permission)
@@ -208,9 +248,14 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        cachedRepairs = PowerRepository.getCachedRepairs(this)
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
-        updateAddressesMenuSubtitle()
+        updateRepairsMenuSubtitle()
+        if (currentSection == Section.REPAIRS) {
+            renderSavedAddresses()
+            renderCityRepairs()
+        }
         tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
@@ -220,17 +265,22 @@ class SettingsActivity : AppCompatActivity() {
         menuHub.visibility = if (section == Section.MENU) View.VISIBLE else View.GONE
         sectionWidgets.visibility = if (section == Section.WIDGETS) View.VISIBLE else View.GONE
         sectionNotifications.visibility = if (section == Section.NOTIFICATIONS) View.VISIBLE else View.GONE
+        sectionRepairs.visibility = if (section == Section.REPAIRS) View.VISIBLE else View.GONE
         sectionOther.visibility = if (section == Section.OTHER) View.VISIBLE else View.GONE
 
         headerTitle.text = when (section) {
             Section.MENU -> getString(R.string.settings_title)
             Section.WIDGETS -> getString(R.string.settings_widgets_title)
             Section.NOTIFICATIONS -> getString(R.string.settings_notif_title)
+            Section.REPAIRS -> getString(R.string.settings_repairs_title)
             Section.OTHER -> getString(R.string.settings_other_title)
         }
         if (section == Section.NOTIFICATIONS) {
             updateNotificationPermissionBanner()
             tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, selectedQueue)
+        } else if (section == Section.REPAIRS) {
+            renderSavedAddresses()
+            renderCityRepairs()
         }
         settingsScroll.scrollTo(0, 0)
     }
@@ -292,10 +342,46 @@ class SettingsActivity : AppCompatActivity() {
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemNotifications.setOnClickListener { openSection(Section.NOTIFICATIONS) }
         menuItemLanguage.setOnClickListener { showLanguagePickerDialog() }
-        menuItemAddresses.setOnClickListener {
-            AddressMatcher.showAddressesDialog(this) { updateAddressesMenuSubtitle() }
-        }
+        menuItemRepairs.setOnClickListener { openSection(Section.REPAIRS) }
         menuItemOther.setOnClickListener { openSection(Section.OTHER) }
+
+        etStreetInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (suppressStreetSuggestions) {
+                    suppressStreetSuggestions = false
+                    return
+                }
+                val query = s?.toString().orEmpty()
+                renderStreetSuggestions(AddressMatcher.suggestStreets(this@SettingsActivity, query, cachedRepairs))
+            }
+        })
+
+        btnAddAddress.setOnClickListener {
+            val streetRaw = etStreetInput.text.toString().trim()
+            val houseRaw = etHouseInput.text.toString().trim()
+            if (streetRaw.isEmpty()) {
+                Toast.makeText(this, getString(R.string.toast_enter_street), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val (savedAddr, wasCorrected) = AddressMatcher.addAddress(this, streetRaw, houseRaw, cachedRepairs)
+            if (savedAddr.isNotEmpty()) {
+                val msg = if (wasCorrected) {
+                    getString(R.string.toast_street_corrected_fmt, savedAddr)
+                } else {
+                    getString(R.string.toast_addresses_saved)
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                suppressStreetSuggestions = true
+                etStreetInput.setText("")
+                etHouseInput.setText("")
+                llStreetSuggestions.visibility = View.GONE
+                renderSavedAddresses()
+                renderCityRepairs()
+                updateRepairsMenuSubtitle()
+            }
+        }
 
         btnRequestNotifPermission.setOnClickListener { requestNotificationPermissionOrOpenSettings() }
         switchNotifReminders.setOnCheckedChangeListener { _, _ -> updateLeadButtonsUi() }
@@ -481,15 +567,250 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateAddressesMenuSubtitle() {
+    private fun updateRepairsMenuSubtitle() {
+        val addrs = AddressMatcher.getAddresses(this)
+        val matchedCount = cachedRepairs.count {
+            AddressMatcher.findMatchingUserAddresses(this, it.addresses).isNotEmpty()
+        }
+        when {
+            matchedCount > 0 -> {
+                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
+                tvRepairsMenuSubtitle.text = getString(R.string.settings_repairs_subtitle_match_fmt, matchedCount)
+                tvRepairsMenuSubtitle.setTextColor(Color.parseColor("#FBBF24"))
+            }
+            addrs.isEmpty() && cachedRepairs.isEmpty() -> {
+                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+                tvRepairsMenuSubtitle.text = getString(R.string.settings_repairs_subtitle_empty)
+                tvRepairsMenuSubtitle.setTextColor(Color.parseColor("#99FFFFFF"))
+            }
+            else -> {
+                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+                tvRepairsMenuSubtitle.text = getString(
+                    R.string.settings_repairs_subtitle_info_fmt,
+                    addrs.size,
+                    cachedRepairs.size
+                )
+                tvRepairsMenuSubtitle.setTextColor(
+                    Color.parseColor(if (addrs.isNotEmpty()) "#2DD4BF" else "#99FFFFFF")
+                )
+            }
+        }
+    }
+
+    private fun renderStreetSuggestions(suggestions: List<StreetSuggestion>) {
+        llStreetSuggestions.removeAllViews()
+        if (suggestions.isEmpty()) {
+            llStreetSuggestions.visibility = View.GONE
+            return
+        }
+        llStreetSuggestions.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        val hPad = (12 * density).toInt()
+        val vPad = (9 * density).toInt()
+
+        suggestions.forEachIndexed { idx, sug ->
+            val itemLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(hPad, vPad, hPad, vPad)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    suppressStreetSuggestions = true
+                    etStreetInput.setText(sug.officialName)
+                    etStreetInput.setSelection(sug.officialName.length)
+                    llStreetSuggestions.visibility = View.GONE
+                    etHouseInput.requestFocus()
+                }
+            }
+
+            val tvName = TextView(this).apply {
+                text = sug.officialName
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            }
+            itemLayout.addView(tvName)
+
+            val hintText = when {
+                sug.matchedAlias != null -> getString(R.string.suggestion_alias_fmt, sug.matchedAlias)
+                sug.isCorrection -> getString(R.string.suggestion_typo_hint)
+                else -> null
+            }
+            if (hintText != null) {
+                val tvHint = TextView(this).apply {
+                    text = hintText
+                    textSize = 11f
+                    setTextColor(Color.parseColor("#FBBF24"))
+                }
+                itemLayout.addView(tvHint)
+            }
+
+            llStreetSuggestions.addView(itemLayout)
+
+            if (idx < suggestions.lastIndex) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (1 * density).toInt().coerceAtLeast(1)
+                    )
+                    setBackgroundColor(Color.parseColor("#1AFFFFFF"))
+                }
+                llStreetSuggestions.addView(divider)
+            }
+        }
+    }
+
+    private fun renderSavedAddresses() {
+        llSavedAddresses.removeAllViews()
         val addrs = AddressMatcher.getAddresses(this)
         if (addrs.isEmpty()) {
-            tvAddressesSubtitle.text = getString(R.string.settings_addresses_subtitle_empty)
-            tvAddressesSubtitle.setTextColor(Color.parseColor("#99FFFFFF"))
-        } else {
-            val preview = addrs.joinToString(", ")
-            tvAddressesSubtitle.text = getString(R.string.settings_addresses_subtitle_fmt, preview)
-            tvAddressesSubtitle.setTextColor(Color.parseColor("#2DD4BF"))
+            tvSavedAddressesEmpty.visibility = View.VISIBLE
+            return
+        }
+        tvSavedAddressesEmpty.visibility = View.GONE
+        val density = resources.displayMetrics.density
+        val hPad = (12 * density).toInt()
+        val vPad = (9 * density).toInt()
+        val gap = (6 * density).toInt()
+
+        addrs.forEach { addr ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_input_aurora)
+                setPadding(hPad, vPad, (8 * density).toInt(), vPad)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = gap
+                }
+            }
+
+            val tvAddr = TextView(this).apply {
+                text = "📍 $addr"
+                textSize = 13f
+                setTextColor(Color.parseColor("#F2FFFFFF"))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val tvRemove = TextView(this).apply {
+                text = "✕"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F87171"))
+                setPadding((10 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    AddressMatcher.removeAddress(this@SettingsActivity, addr)
+                    renderSavedAddresses()
+                    renderCityRepairs()
+                    updateRepairsMenuSubtitle()
+                }
+            }
+
+            row.addView(tvAddr)
+            row.addView(tvRemove)
+            llSavedAddresses.addView(row)
+        }
+    }
+
+    private fun renderCityRepairs() {
+        llSettingsRepairsContainer.removeAllViews()
+        tvSettingsRepairsHeader.text = getString(R.string.settings_repairs_list_title_fmt, cachedRepairs.size)
+        if (cachedRepairs.isEmpty()) {
+            tvSettingsRepairsEmpty.visibility = View.VISIBLE
+            return
+        }
+        tvSettingsRepairsEmpty.visibility = View.GONE
+        val density = resources.displayMetrics.density
+        val vPad = (10 * density).toInt()
+        val matchPad = (12 * density).toInt()
+        val smallGap = (4 * density).toInt()
+
+        val paired = cachedRepairs.map { item ->
+            item to AddressMatcher.findMatchingUserAddresses(this, item.addresses)
+        }.sortedByDescending { it.second.isNotEmpty() }
+
+        paired.forEachIndexed { index, (item, matches) ->
+            val isMatch = matches.isNotEmpty()
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                if (isMatch) {
+                    setBackgroundResource(R.drawable.bg_repair_match_card)
+                    setPadding(matchPad, vPad, matchPad, vPad)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = (6 * density).toInt()
+                        bottomMargin = (4 * density).toInt()
+                    }
+                } else {
+                    setPadding(0, vPad, 0, vPad)
+                }
+            }
+
+            if (isMatch) {
+                val tvBadge = TextView(this).apply {
+                    text = getString(R.string.repair_match_badge_fmt, matches.joinToString(", "))
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#FBBF24"))
+                    setPadding(0, 0, 0, smallGap)
+                }
+                card.addView(tvBadge)
+            }
+
+            val tvType = TextView(this).apply {
+                text = getString(if (item.isAccident) R.string.repair_type_accident else R.string.repair_type_planned)
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor(if (item.isAccident) "#F87171" else "#38BDF8"))
+            }
+            card.addView(tvType)
+
+            if (item.start.isNotEmpty() || item.end.isNotEmpty()) {
+                val tvPeriod = TextView(this).apply {
+                    text = getString(R.string.repair_period_fmt, item.start, item.end)
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#FDE68A"))
+                    setPadding(0, smallGap, 0, 0)
+                }
+                card.addView(tvPeriod)
+            }
+
+            val tvAddr = TextView(this).apply {
+                text = item.addresses
+                textSize = 13f
+                setTextColor(Color.parseColor("#F2FFFFFF"))
+                setPadding(0, smallGap, 0, 0)
+            }
+            card.addView(tvAddr)
+
+            if (item.reason.isNotEmpty()) {
+                val tvReason = TextView(this).apply {
+                    text = item.reason
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#99FFFFFF"))
+                    setPadding(0, smallGap, 0, 0)
+                }
+                card.addView(tvReason)
+            }
+
+            llSettingsRepairsContainer.addView(card)
+
+            if (index < paired.lastIndex && !isMatch) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (1 * density).toInt().coerceAtLeast(1)
+                    )
+                    setBackgroundColor(Color.parseColor("#1AFFFFFF"))
+                }
+                llSettingsRepairsContainer.addView(divider)
+            }
         }
     }
 
@@ -573,5 +894,7 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val CONTACT_EMAIL = "sergejgardubej49@gmail.com"
+        const val EXTRA_OPEN_SECTION = "open_section"
+        const val SECTION_REPAIRS = "repairs"
     }
 }

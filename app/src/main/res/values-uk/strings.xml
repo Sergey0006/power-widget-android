@@ -266,6 +266,25 @@
     <string name="settings_other_title">Інше</string>
     <string name="settings_other_subtitle">Джерела даних, GitHub та зв\'язок</string>
 
+    <string name="settings_repairs_title">Ремонти та адреси</string>
+    <string name="settings_repairs_subtitle_empty">Адреси для відстеження та всі ремонти ЦЕК</string>
+    <string name="settings_repairs_subtitle_match_fmt">⚠️ Ремонт за вашою адресою (%1$d)</string>
+    <string name="settings_repairs_subtitle_info_fmt">Адрес: %1$d • робіт у місті: %2$d</string>
+    <string name="repairs_addresses_card_title">Мої адреси</string>
+    <string name="repairs_addresses_desc">Введіть вулицю — з\'явиться підказка (навіть за старою назвою або з помилкою). Банер на головному екрані з\'явиться, лише якщо роботи торкнуться вашої адреси.</string>
+    <string name="street_input_hint">Вулиця (наприклад: Грушевського)</string>
+    <string name="house_input_hint">Буд. (напр. 72)</string>
+    <string name="btn_add">Додати</string>
+    <string name="saved_addresses_empty">Адреси ще не додано — вкажіть вулицю вище</string>
+    <string name="suggestion_alias_fmt">раніше: %1$s</string>
+    <string name="suggestion_typo_hint">можливо, ви мали на увазі</string>
+    <string name="toast_enter_street">Введіть назву вулиці</string>
+    <string name="toast_street_corrected_fmt">Адресу уточнено та збережено: %1$s</string>
+    <string name="settings_repairs_list_title_fmt">Усі ремонти у Жовтих Водах (%1$d)</string>
+    <string name="settings_repairs_list_empty">✅ Планових та аварійних робіт у місті зараз немає</string>
+    <string name="btn_all_repairs_and_addresses">🔧 Усі ремонти та мої адреси</string>
+    <string name="repairs_banner_matched_one_fmt">%1$s • натисніть для деталей</string>
+
     <string name="splash_subtitle">Графіки ЦЕК та датчик світла</string>
     <string name="splash_step_init">Підготовка даних...</string>
     <string name="splash_step_schedule">Завантаження графіка та датчика...</string>

@@ -30,7 +30,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
 
-    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, SOURCES, GITHUB, CONTACT }
+    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, OTHER }
 
     private var currentSection = Section.MENU
     private var selectedQueue = "2.1"
@@ -45,9 +45,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var menuHub: View
     private lateinit var sectionWidgets: View
     private lateinit var sectionNotifications: View
-    private lateinit var sectionSources: View
-    private lateinit var sectionGithub: View
-    private lateinit var sectionContact: View
+    private lateinit var sectionOther: View
 
     // Пункты меню
     private lateinit var menuItemWidgets: View
@@ -57,9 +55,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvLanguageSubtitle: TextView
     private lateinit var menuItemAddresses: View
     private lateinit var tvAddressesSubtitle: TextView
-    private lateinit var menuItemSources: View
-    private lateinit var menuItemGithub: View
-    private lateinit var menuItemContact: View
+    private lateinit var menuItemOther: View
 
     // Настройка уведомлений
     private lateinit var cardNotifPermission: View
@@ -152,9 +148,7 @@ class SettingsActivity : AppCompatActivity() {
         menuHub = findViewById(R.id.settings_menu_hub)
         sectionWidgets = findViewById(R.id.section_widgets)
         sectionNotifications = findViewById(R.id.section_notifications)
-        sectionSources = findViewById(R.id.section_sources)
-        sectionGithub = findViewById(R.id.section_github)
-        sectionContact = findViewById(R.id.section_contact)
+        sectionOther = findViewById(R.id.section_other)
 
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
         menuItemNotifications = findViewById(R.id.menu_item_notifications)
@@ -163,9 +157,7 @@ class SettingsActivity : AppCompatActivity() {
         tvLanguageSubtitle = findViewById(R.id.tv_language_subtitle)
         menuItemAddresses = findViewById(R.id.menu_item_addresses)
         tvAddressesSubtitle = findViewById(R.id.tv_addresses_subtitle)
-        menuItemSources = findViewById(R.id.menu_item_sources)
-        menuItemGithub = findViewById(R.id.menu_item_github)
-        menuItemContact = findViewById(R.id.menu_item_contact)
+        menuItemOther = findViewById(R.id.menu_item_other)
 
         cardNotifPermission = findViewById(R.id.card_notif_permission)
         btnRequestNotifPermission = findViewById(R.id.btn_request_notif_permission)
@@ -228,17 +220,13 @@ class SettingsActivity : AppCompatActivity() {
         menuHub.visibility = if (section == Section.MENU) View.VISIBLE else View.GONE
         sectionWidgets.visibility = if (section == Section.WIDGETS) View.VISIBLE else View.GONE
         sectionNotifications.visibility = if (section == Section.NOTIFICATIONS) View.VISIBLE else View.GONE
-        sectionSources.visibility = if (section == Section.SOURCES) View.VISIBLE else View.GONE
-        sectionGithub.visibility = if (section == Section.GITHUB) View.VISIBLE else View.GONE
-        sectionContact.visibility = if (section == Section.CONTACT) View.VISIBLE else View.GONE
+        sectionOther.visibility = if (section == Section.OTHER) View.VISIBLE else View.GONE
 
         headerTitle.text = when (section) {
             Section.MENU -> getString(R.string.settings_title)
             Section.WIDGETS -> getString(R.string.settings_widgets_title)
             Section.NOTIFICATIONS -> getString(R.string.settings_notif_title)
-            Section.SOURCES -> getString(R.string.settings_sources_title)
-            Section.GITHUB -> getString(R.string.settings_github_title)
-            Section.CONTACT -> getString(R.string.settings_contact_title)
+            Section.OTHER -> getString(R.string.settings_other_title)
         }
         if (section == Section.NOTIFICATIONS) {
             updateNotificationPermissionBanner()
@@ -307,9 +295,7 @@ class SettingsActivity : AppCompatActivity() {
         menuItemAddresses.setOnClickListener {
             AddressMatcher.showAddressesDialog(this) { updateAddressesMenuSubtitle() }
         }
-        menuItemSources.setOnClickListener { openSection(Section.SOURCES) }
-        menuItemGithub.setOnClickListener { openSection(Section.GITHUB) }
-        menuItemContact.setOnClickListener { openSection(Section.CONTACT) }
+        menuItemOther.setOnClickListener { openSection(Section.OTHER) }
 
         btnRequestNotifPermission.setOnClickListener { requestNotificationPermissionOrOpenSettings() }
         switchNotifReminders.setOnCheckedChangeListener { _, _ -> updateLeadButtonsUi() }

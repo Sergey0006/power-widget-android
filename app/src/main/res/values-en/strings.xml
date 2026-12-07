@@ -263,6 +263,9 @@
     <string name="btn_clear">Clear</string>
     <string name="toast_addresses_saved">Addresses saved</string>
 
+    <string name="settings_other_title">Other</string>
+    <string name="settings_other_subtitle">Data sources, GitHub &amp; contact</string>
+
     <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
     <string name="splash_step_init">Preparing data...</string>
     <string name="splash_step_schedule">Loading schedule &amp; sensor...</string>

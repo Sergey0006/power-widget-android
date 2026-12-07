@@ -263,6 +263,9 @@
     <string name="btn_clear">Очистить</string>
     <string name="toast_addresses_saved">Адреса сохранены</string>
 
+    <string name="settings_other_title">Другое</string>
+    <string name="settings_other_subtitle">Источники данных, GitHub и связь</string>
+
     <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
     <string name="splash_step_init">Подготовка данных...</string>
     <string name="splash_step_schedule">Загрузка графика и датчика...</string>

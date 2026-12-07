@@ -290,115 +290,9 @@
                     app:tint="#80FFFFFF" />
             </LinearLayout>
 
-            <!-- Пункт 4: Источники данных -->
+            <!-- Пункт 4: Другое (Источники, GitHub, Связь) -->
             <LinearLayout
-                android:id="@+id/menu_item_sources"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_sensor"
-                    app:tint="#2DD4BF" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/settings_sources_title"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/settings_sources_subtitle"
-                        android:textColor="#99FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_chevron_right"
-                    app:tint="#80FFFFFF" />
-            </LinearLayout>
-
-            <!-- Пункт 5: Проект на GitHub -->
-            <LinearLayout
-                android:id="@+id/menu_item_github"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_glass_card"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_github"
-                    app:tint="#2DD4BF" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/settings_github_title"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/settings_github_subtitle"
-                        android:textColor="#99FFFFFF"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_chevron_right"
-                    app:tint="#80FFFFFF" />
-            </LinearLayout>
-
-            <!-- Пункт 6: Связь -->
-            <LinearLayout
-                android:id="@+id/menu_item_contact"
+                android:id="@+id/menu_item_other"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="18dp"
@@ -414,7 +308,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_mail"
+                    android:src="@drawable/ic_globe"
                     app:tint="#2DD4BF" />
 
                 <LinearLayout
@@ -427,7 +321,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/settings_contact_title"
+                        android:text="@string/settings_other_title"
                         android:textColor="#FFFFFFFF"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -436,7 +330,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="@string/settings_contact_subtitle"
+                        android:text="@string/settings_other_subtitle"
                         android:textColor="#99FFFFFF"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -820,9 +714,9 @@
                 app:iconTint="#FFFFFFFF" />
         </LinearLayout>
 
-        <!-- РАЗДЕЛ 2: ИСТОЧНИКИ ДАННЫХ -->
+        <!-- РАЗДЕЛ 2: ДРУГОЕ (Источники, GitHub, Связь) -->
         <LinearLayout
-            android:id="@+id/section_sources"
+            android:id="@+id/section_other"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -963,6 +857,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
                 android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
@@ -1046,19 +941,11 @@
                     app:iconTint="#2DD4BF"
                     app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- РАЗДЕЛ 3: ПРОЕКТ НА GITHUB -->
-        <LinearLayout
-            android:id="@+id/section_github"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
+            <!-- Карточка: Проект на GitHub -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
                 android:background="@drawable/bg_glass_card"
                 android:orientation="vertical"
                 android:padding="16dp">
@@ -1160,16 +1047,7 @@
                     app:iconSize="18dp"
                     app:iconTint="#FFFFFFFF" />
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- РАЗДЕЛ 4: СВЯЗЬ -->
-        <LinearLayout
-            android:id="@+id/section_contact"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
+            <!-- Карточка: Связь с автором -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -29,6 +29,7 @@ object PowerNotificationManager {
     const val KEY_NOTIF_SENSOR = "notif_sensor_events"
     const val KEY_NOTIF_EMERGENCY = "notif_emergency_events"
     const val KEY_NOTIF_PERM_ASKED = "notif_permission_asked"
+    const val KEY_NOTIF_REMINDERS_ALL_FAVS = "notif_reminders_all_favs"
 
     const val CHANNEL_REMINDERS = "channel_reminders"
     const val CHANNEL_SCHEDULE = "channel_schedule"
@@ -40,13 +41,14 @@ object PowerNotificationManager {
     private const val KEY_LAST_TOMORROW_PREFIX = "last_notif_tomorrow_"
     private const val KEY_LAST_SENSOR_POWER_PREFIX = "last_notif_sensor_power_"
     private const val KEY_LAST_SENSOR_SINCE_PREFIX = "last_notif_sensor_since_"
-    private const val KEY_LAST_EMERGENCY = "last_notif_emergency_active"
+    private const val KEY_LAST_EMERGENCY_PREFIX = "last_notif_emergency_"
+    private const val KEY_LAST_EMERGENCY_LEGACY = "last_notif_emergency_active"
 
-    // Фиксированные ID по категориям: новое уведомление заменяет устаревшее, а не копит «кашу» в шторке
-    private const val NOTIF_ID_REMINDER = 1001
+    // Раздельные ID для индивидуальных событий и сводных карточек по графикам/авариям
+    private const val NOTIF_ID_REMINDER_BASE = 1001
     private const val NOTIF_ID_SCHEDULE_TODAY = 2001
     private const val NOTIF_ID_SCHEDULE_TOMORROW = 2002
-    private const val NOTIF_ID_SENSOR = 3001
+    private const val NOTIF_ID_SENSOR_BASE = 3001
     private const val NOTIF_ID_EMERGENCY = 4001
 
     fun isRemindersEnabled(context: Context): Boolean =
@@ -70,6 +72,13 @@ object PowerNotificationManager {
     fun isEmergencyNotifEnabled(context: Context): Boolean =
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NOTIF_EMERGENCY, true)
+
+    fun isRemindersAllFavorites(context: Context): Boolean =
+        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIF_REMINDERS_ALL_FAVS, false)
+
+    private fun queueIndex(queue: String): Int =
+        QueuePrefs.ALL_QUEUES.indexOf(queue).coerceAtLeast(0)
 
     /** Создаёт или обновляет названия 4 каналов уведомлений на выбранном языке. */
     fun createChannels(context: Context) {
@@ -141,7 +150,15 @@ object PowerNotificationManager {
             queue,
             eventHm
         )
-        postNotification(ctx, CHANNEL_REMINDERS, NOTIF_ID_REMINDER, title, body, NotificationCompat.PRIORITY_HIGH)
+        val remId = NOTIF_ID_REMINDER_BASE + queueIndex(queue)
+        postNotification(
+            ctx,
+            CHANNEL_REMINDERS,
+            remId,
+            title,
+            body,
+            NotificationCompat.PRIORITY_HIGH
+        )
     }
 
     /** Показывает уведомление об изменении или появлении графика ЦЕК. */
@@ -152,7 +169,14 @@ object PowerNotificationManager {
         isTomorrow: Boolean
     ) {
         val notifId = if (isTomorrow) NOTIF_ID_SCHEDULE_TOMORROW else NOTIF_ID_SCHEDULE_TODAY
-        postNotification(context, CHANNEL_SCHEDULE, notifId, title, body, NotificationCompat.PRIORITY_DEFAULT)
+        postNotification(
+            context,
+            CHANNEL_SCHEDULE,
+            notifId,
+            title,
+            body,
+            NotificationCompat.PRIORITY_DEFAULT
+        )
     }
 
     /** Показывает уведомление о срабатывании датчика (без адреса) и убирает устаревшее напоминание. */
@@ -166,9 +190,17 @@ object PowerNotificationManager {
         val title = ctx.getString(if (isPowerOn) R.string.notif_sensor_on_title else R.string.notif_sensor_off_title)
         val sincePart = if (since.isNotEmpty()) ctx.getString(R.string.notif_sensor_since_fmt, since) else ""
         val body = ctx.getString(R.string.notif_sensor_body_fmt, queue, sincePart)
-        // Если свет уже фактически переключился, старое предупреждение «через N мин.» больше не актуально
-        NotificationManagerCompat.from(ctx).cancel(NOTIF_ID_REMINDER)
-        postNotification(ctx, CHANNEL_SENSOR, NOTIF_ID_SENSOR, title, body, NotificationCompat.PRIORITY_HIGH)
+        val qIdx = queueIndex(queue)
+        // Если свет уже фактически переключился, старое предупреждение «через N мин.» для этой очереди больше не актуально
+        NotificationManagerCompat.from(ctx).cancel(NOTIF_ID_REMINDER_BASE + qIdx)
+        postNotification(
+            ctx,
+            CHANNEL_SENSOR,
+            NOTIF_ID_SENSOR_BASE + qIdx,
+            title,
+            body,
+            NotificationCompat.PRIORITY_HIGH
+        )
     }
 
     /** Показывает срочное уведомление о вводе или отмене экстренных отключений (ГАВ / СГАВ). */
@@ -193,146 +225,223 @@ object PowerNotificationManager {
     /** Убирает активные рабочие уведомления из шторки (например, когда пользователь уже открыл приложение). */
     fun clearActiveNotifications(context: Context) {
         val nm = NotificationManagerCompat.from(context)
-        nm.cancel(NOTIF_ID_REMINDER)
+        for (i in 0..14) {
+            nm.cancel(NOTIF_ID_REMINDER_BASE + i)
+            nm.cancel(NOTIF_ID_SENSOR_BASE + i)
+        }
         nm.cancel(NOTIF_ID_SCHEDULE_TODAY)
         nm.cancel(NOTIF_ID_SCHEDULE_TOMORROW)
-        nm.cancel(NOTIF_ID_SENSOR)
         nm.cancel(NOTIF_ID_EMERGENCY)
     }
 
-    /** Отправляет тестовое уведомление для проверки работы. */
-    fun showTestNotification(context: Context) {
-        val ctx = LocaleHelper.wrap(context)
-        val queue = QueuePrefs.getPrimaryQueue(ctx)
-        val lead = getLeadMinutes(ctx)
-        postNotification(
-            ctx,
-            CHANNEL_REMINDERS,
-            9001,
-            ctx.getString(R.string.notif_test_title),
-            ctx.getString(R.string.notif_test_body_fmt, queue, lead),
-            NotificationCompat.PRIORITY_HIGH
-        )
-    }
+    private data class TodayChangeBlock(
+        val queue: String,
+        val isCanceled: Boolean,
+        val title: String,
+        val body: String
+    )
+
+    private data class TomorrowChangeBlock(
+        val queue: String,
+        val isNew: Boolean,
+        val title: String,
+        val body: String
+    )
+
+    private data class EmergencyChangeBlock(
+        val queue: String,
+        val isStart: Boolean,
+        val detailText: String
+    )
 
     /**
-     * Сравнивает свежий онлайн-статус с сохранённым эталоном (строго для основной очереди)
-     * и отправляет уведомления об изменении графика ЦЕК или переключении датчика.
+     * Обёртка совместимости: при наличии свежего снимка all_queues сразу проверяет все избранные очереди.
      */
     fun handleStatusUpdate(context: Context, status: PowerStatusData, allowNotify: Boolean) {
         if (status.isFromCache) return
+        if (handleAllFavoritesUpdate(context, allowNotify)) return
+        val favs = QueuePrefs.getFavorites(context)
+        if (status.queue in favs) {
+            processStatusesList(context, listOf(status), allowNotify)
+        }
+    }
 
+    /**
+     * Проверяет изменения графиков, датчика и ГАВ/СГАВ сразу по всем избранным очередям
+     * без лишних сетевых запросов, объединяя одновременные события в сводные уведомления.
+     */
+    fun handleAllFavoritesUpdate(context: Context, allowNotify: Boolean): Boolean {
+        val favs = QueuePrefs.getFavorites(context)
+        val statuses = favs.mapNotNull { q ->
+            PowerRepository.getFreshOnlineFromCache(context, q, maxAgeMs = 180_000L)
+        }
+        if (statuses.isEmpty()) return false
+        processStatusesList(context, statuses, allowNotify)
+        return true
+    }
+
+    private fun processStatusesList(context: Context, statuses: List<PowerStatusData>, allowNotify: Boolean) {
         val ctx = LocaleHelper.wrap(context)
         val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-
-        // Защита от уведомлений по другим очередям с отдельных виджетов и временного просмотра
-        val activeQueue = QueuePrefs.getPrimaryQueue(ctx)
-        if (status.queue != activeQueue) return
-
-        val q = status.queue
+        val primaryQueue = QueuePrefs.getPrimaryQueue(ctx)
         val cal = Calendar.getInstance()
         val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
         val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
         val yesterdayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(yesterdayCal.time)
-        val todayStr = status.scheduleToday.joinToString(",")
-        val tomorrowStr = status.scheduleTomorrow.joinToString(",")
 
-        val savedDate = prefs.getString(KEY_LAST_DATE_PREFIX + q, null)
-        val savedToday = prefs.getString(KEY_LAST_TODAY_PREFIX + q, "") ?: ""
-        val savedTomorrow = prefs.getString(KEY_LAST_TOMORROW_PREFIX + q, "") ?: ""
-
-        val todayChanged = (savedDate == todayIso && todayStr != savedToday) ||
-            (savedDate == yesterdayIso && savedTomorrow.isNotEmpty() && todayStr != savedTomorrow)
-
-        if (allowNotify && isScheduleNotifEnabled(ctx)) {
-            val cleanNote = status.urgentNote.replace(Regex("<[^>]*>"), "").trim()
-            val shortNote = if (cleanNote.length > 140) cleanNote.take(137) + "…" else cleanNote
-
-            if (todayChanged) {
-                val oldTodayRaw = if (savedDate == yesterdayIso) savedTomorrow else savedToday
-                val oldTodayList = oldTodayRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
-                if (status.scheduleToday.isEmpty()) {
-                    val baseBody = ctx.getString(R.string.notif_sched_canceled_body_fmt, q)
-                    val fullBody = if (shortNote.isNotEmpty()) {
-                        "$baseBody\n${ctx.getString(R.string.notif_sched_reason_fmt, shortNote)}"
-                    } else {
-                        baseBody
-                    }
-                    showScheduleNotification(
-                        ctx,
-                        ctx.getString(R.string.notif_sched_canceled_title),
-                        fullBody,
-                        isTomorrow = false
-                    )
-                } else {
-                    val parts = mutableListOf(
-                        ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", "))
-                    )
-                    if (oldTodayList.isNotEmpty()) {
-                        val diff = PowerRepository.buildScheduleDiffText(ctx, oldTodayList, status.scheduleToday)
-                        if (diff.isNotEmpty()) parts.add(diff)
-                    }
-                    if (shortNote.isNotEmpty()) {
-                        parts.add(ctx.getString(R.string.notif_sched_reason_fmt, shortNote))
-                    }
-                    showScheduleNotification(
-                        ctx,
-                        ctx.getString(R.string.notif_sched_changed_today_title),
-                        parts.joinToString("\n"),
-                        isTomorrow = false
-                    )
-                }
-            }
-
-            if (tomorrowStr.isNotEmpty() && (savedDate != todayIso || tomorrowStr != savedTomorrow)) {
-                val isNewTomorrow = (savedDate != todayIso || savedTomorrow.isEmpty())
-                val title = ctx.getString(
-                    if (isNewTomorrow) R.string.notif_sched_tomorrow_new_title
-                    else R.string.notif_sched_tomorrow_changed_title
-                )
-                val parts = mutableListOf(
-                    ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", "))
-                )
-                if (!isNewTomorrow) {
-                    val oldTomList = savedTomorrow.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    val diffTom = PowerRepository.buildScheduleDiffText(ctx, oldTomList, status.scheduleTomorrow)
-                    if (diffTom.isNotEmpty()) parts.add(diffTom)
-                }
-                showScheduleNotification(
-                    ctx,
-                    title,
-                    parts.joinToString("\n"),
-                    isTomorrow = true
-                )
-            }
-        }
-
+        val todayBlocks = mutableListOf<TodayChangeBlock>()
+        val tomorrowBlocks = mutableListOf<TomorrowChangeBlock>()
+        val emergencyBlocks = mutableListOf<EmergencyChangeBlock>()
         val editor = prefs.edit()
-            .putString(KEY_LAST_DATE_PREFIX + q, todayIso)
-            .putString(KEY_LAST_TODAY_PREFIX + q, todayStr)
-            .putString(KEY_LAST_TOMORROW_PREFIX + q, tomorrowStr)
 
-        if (status.hasSensor && status.sensorPower != null) {
-            val newState = if (status.sensorPower) "on" else "off"
-            val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + q, null)
+        for (status in statuses) {
+            if (status.isFromCache) continue
+            val q = status.queue
+            val notifyForQ = allowNotify && QueuePrefs.isQueueNotifEnabled(ctx, q)
 
-            if (savedPower != null && savedPower != newState && allowNotify && isSensorNotifEnabled(ctx)) {
-                showSensorNotification(ctx, q, status.sensorPower, status.sensorSince)
+            val todayStr = status.scheduleToday.joinToString(",")
+            val tomorrowStr = status.scheduleTomorrow.joinToString(",")
+            val savedDate = prefs.getString(KEY_LAST_DATE_PREFIX + q, null)
+            val savedToday = prefs.getString(KEY_LAST_TODAY_PREFIX + q, "") ?: ""
+            val savedTomorrow = prefs.getString(KEY_LAST_TOMORROW_PREFIX + q, "") ?: ""
+
+            val todayChanged = (savedDate == todayIso && todayStr != savedToday) ||
+                (savedDate == yesterdayIso && savedTomorrow.isNotEmpty() && todayStr != savedTomorrow)
+
+            if (notifyForQ && isScheduleNotifEnabled(ctx)) {
+                val cleanNote = status.urgentNote.replace(Regex("<[^>]*>"), "").trim()
+                val shortNote = if (cleanNote.length > 140) cleanNote.take(137) + "…" else cleanNote
+
+                if (todayChanged) {
+                    val oldTodayRaw = if (savedDate == yesterdayIso) savedTomorrow else savedToday
+                    val oldTodayList = oldTodayRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+                    if (status.scheduleToday.isEmpty()) {
+                        val baseBody = ctx.getString(R.string.notif_sched_canceled_body_fmt, q)
+                        val fullBody = if (shortNote.isNotEmpty()) {
+                            "$baseBody\n${ctx.getString(R.string.notif_sched_reason_fmt, shortNote)}"
+                        } else {
+                            baseBody
+                        }
+                        todayBlocks.add(
+                            TodayChangeBlock(
+                                queue = q,
+                                isCanceled = true,
+                                title = ctx.getString(R.string.notif_sched_canceled_title),
+                                body = fullBody
+                            )
+                        )
+                    } else {
+                        val parts = mutableListOf(
+                            ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleToday.joinToString(", "))
+                        )
+                        if (oldTodayList.isNotEmpty()) {
+                            val diff = PowerRepository.buildScheduleDiffText(ctx, oldTodayList, status.scheduleToday)
+                            if (diff.isNotEmpty()) parts.add(diff)
+                        }
+                        if (shortNote.isNotEmpty()) {
+                            parts.add(ctx.getString(R.string.notif_sched_reason_fmt, shortNote))
+                        }
+                        todayBlocks.add(
+                            TodayChangeBlock(
+                                queue = q,
+                                isCanceled = false,
+                                title = ctx.getString(R.string.notif_sched_changed_today_title),
+                                body = parts.joinToString("\n")
+                            )
+                        )
+                    }
+                }
+
+                if (tomorrowStr.isNotEmpty() && (savedDate != todayIso || tomorrowStr != savedTomorrow)) {
+                    val isNewTomorrow = (savedDate != todayIso || savedTomorrow.isEmpty())
+                    val title = ctx.getString(
+                        if (isNewTomorrow) R.string.notif_sched_tomorrow_new_title
+                        else R.string.notif_sched_tomorrow_changed_title
+                    )
+                    val parts = mutableListOf(
+                        ctx.getString(R.string.notif_sched_changed_body_fmt, q, status.scheduleTomorrow.joinToString(", "))
+                    )
+                    if (!isNewTomorrow) {
+                        val oldTomList = savedTomorrow.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        val diffTom = PowerRepository.buildScheduleDiffText(ctx, oldTomList, status.scheduleTomorrow)
+                        if (diffTom.isNotEmpty()) parts.add(diffTom)
+                    }
+                    tomorrowBlocks.add(
+                        TomorrowChangeBlock(
+                            queue = q,
+                            isNew = isNewTomorrow,
+                            title = title,
+                            body = parts.joinToString("\n")
+                        )
+                    )
+                }
             }
 
-            editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + q, newState)
-            editor.putString(KEY_LAST_SENSOR_SINCE_PREFIX + q, status.sensorSince)
-        }
+            editor.putString(KEY_LAST_DATE_PREFIX + q, todayIso)
+                .putString(KEY_LAST_TODAY_PREFIX + q, todayStr)
+                .putString(KEY_LAST_TOMORROW_PREFIX + q, tomorrowStr)
 
-        val newEm = if (status.isEmergency) "on" else "off"
-        val savedEm = prefs.getString(KEY_LAST_EMERGENCY, null)
-        if (savedEm != null && savedEm != newEm && allowNotify && isEmergencyNotifEnabled(ctx)) {
-            showEmergencyNotification(ctx, isStart = status.isEmergency, detailText = status.emergencyText)
+            if (status.hasSensor && status.sensorPower != null) {
+                val newState = if (status.sensorPower) "on" else "off"
+                val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + q, null)
+                if (savedPower != null && savedPower != newState && notifyForQ && isSensorNotifEnabled(ctx)) {
+                    showSensorNotification(ctx, q, status.sensorPower, status.sensorSince)
+                }
+                editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + q, newState)
+                    .putString(KEY_LAST_SENSOR_SINCE_PREFIX + q, status.sensorSince)
+            }
+
+            val newEm = if (status.isEmergency) "on" else "off"
+            val perQueueEm = prefs.getString(KEY_LAST_EMERGENCY_PREFIX + q, null)
+            val savedEm = perQueueEm ?: if (q == primaryQueue) prefs.getString(KEY_LAST_EMERGENCY_LEGACY, null) else null
+            if (savedEm != null && savedEm != newEm && notifyForQ && isEmergencyNotifEnabled(ctx)) {
+                emergencyBlocks.add(EmergencyChangeBlock(q, status.isEmergency, status.emergencyText))
+            }
+            editor.putString(KEY_LAST_EMERGENCY_PREFIX + q, newEm)
         }
-        editor.putString(KEY_LAST_EMERGENCY, newEm)
 
         editor.apply()
+
+        if (todayBlocks.size == 1) {
+            val b = todayBlocks.first()
+            showScheduleNotification(ctx, b.title, b.body, isTomorrow = false)
+        } else if (todayBlocks.size >= 2) {
+            val queuesCsv = todayBlocks.joinToString(", ") { it.queue }
+            val title = ctx.getString(R.string.notif_sched_changed_today_multi_fmt, queuesCsv)
+            val body = todayBlocks.joinToString("\n\n") { it.body }
+            showScheduleNotification(ctx, title, body, isTomorrow = false)
+        }
+
+        if (tomorrowBlocks.size == 1) {
+            val b = tomorrowBlocks.first()
+            showScheduleNotification(ctx, b.title, b.body, isTomorrow = true)
+        } else if (tomorrowBlocks.size >= 2) {
+            val queuesCsv = tomorrowBlocks.joinToString(", ") { it.queue }
+            val allNew = tomorrowBlocks.all { it.isNew }
+            val titleRes = if (allNew) {
+                R.string.notif_sched_tomorrow_new_multi_fmt
+            } else {
+                R.string.notif_sched_tomorrow_changed_multi_fmt
+            }
+            val title = ctx.getString(titleRes, queuesCsv)
+            val body = tomorrowBlocks.joinToString("\n\n") { it.body }
+            showScheduleNotification(ctx, title, body, isTomorrow = true)
+        }
+
+        if (emergencyBlocks.size == 1) {
+            val b = emergencyBlocks.first()
+            val prefix = ctx.getString(R.string.notif_emergency_multi_queues_fmt, b.queue)
+            val detail = if (b.detailText.isNotEmpty()) "$prefix\n${b.detailText}" else prefix
+            showEmergencyNotification(ctx, isStart = b.isStart, detailText = detail)
+        } else if (emergencyBlocks.size >= 2) {
+            val firstStart = emergencyBlocks.any { it.isStart }
+            val queuesCsv = emergencyBlocks.filter { it.isStart == firstStart }.joinToString(", ") { it.queue }
+            val firstText = emergencyBlocks.firstOrNull { it.isStart == firstStart && it.detailText.isNotEmpty() }?.detailText.orEmpty()
+            val prefix = ctx.getString(R.string.notif_emergency_multi_queues_fmt, queuesCsv)
+            val detail = if (firstText.isNotEmpty()) "$prefix\n$firstText" else prefix
+            showEmergencyNotification(ctx, isStart = firstStart, detailText = detail)
+        }
     }
 
     private fun postNotification(
@@ -363,7 +472,7 @@ object PowerNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_bolt_thin)
             .setContentTitle(title)
             .setContentText(body)
@@ -371,8 +480,7 @@ object PowerNotificationManager {
             .setPriority(priority)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
 
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
 }

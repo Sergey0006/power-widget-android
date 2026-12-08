@@ -36,12 +36,13 @@ object QueuePickerUi {
     ) {
         container.removeAllViews()
         val density = context.resources.displayMetrics.density
+        val palette = AppTheme.getPalette(context)
         val gap = (6 * density).toInt()
         val strokePx = density.toInt().coerceAtLeast(1)
-        val activeTint = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
-        val favTint = ColorStateList.valueOf(Color.parseColor("#2614B8A6"))
+        val activeTint = ColorStateList.valueOf(palette.powerOnPrimaryFill)
+        val favTint = ColorStateList.valueOf(AppTheme.withAlpha(palette.powerOnPrimaryFill, 0x2E))
         val clearTint = ColorStateList.valueOf(Color.TRANSPARENT)
-        val strokeActive = ColorStateList.valueOf(Color.parseColor("#2DD4BF"))
+        val strokeActive = ColorStateList.valueOf(palette.powerOnAccent)
         val strokeIdle = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
         val textMuted = Color.parseColor("#CCFFFFFF")
 
@@ -113,9 +114,10 @@ object QueuePickerUi {
         onPickPrimary: (String) -> Unit
     ) {
         container.removeAllViews()
+        val palette = AppTheme.getPalette(context)
         val gap = dp(context, 6f)
         val strokePx = dp(context, 1f)
-        val activeTint = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
+        val activeTint = ColorStateList.valueOf(palette.powerOnPrimaryFill)
         val clearTint = ColorStateList.valueOf(Color.TRANSPARENT)
         val strokeIdle = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
 
@@ -149,6 +151,51 @@ object QueuePickerUi {
                     setTextColor(Color.parseColor("#CCFFFFFF"))
                 }
                 setOnClickListener { onPickPrimary(q) }
+            }
+            container.addView(btn)
+        }
+    }
+
+    /** Отрисовывает чипы вкл/выкл колокольчика уведомлений 🔔/🔕 для каждой избранной очереди. */
+    fun renderNotifToggleChips(
+        context: Context,
+        container: LinearLayout,
+        favorites: List<String>,
+        mutedQueues: Set<String>,
+        onToggle: (String) -> Unit
+    ) {
+        container.removeAllViews()
+        val palette = AppTheme.getPalette(context)
+        val gap = dp(context, 6f)
+        val strokePx = dp(context, 1f)
+        val enabledBg = ColorStateList.valueOf(AppTheme.withAlpha(palette.powerOnPrimaryFill, 0x33))
+        val enabledStroke = ColorStateList.valueOf(palette.powerOnAccent)
+        val mutedBg = ColorStateList.valueOf(Color.TRANSPARENT)
+        val mutedStroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+
+        favorites.forEachIndexed { idx, q ->
+            val enabled = q !in mutedQueues
+            val btn = MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(context, 38f), 1f).apply {
+                    if (idx > 0) marginStart = gap
+                }
+                text = if (enabled) "🔔 $q" else "🔕 $q"
+                isAllCaps = false
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                insetTop = 0
+                insetBottom = 0
+                setPadding(dp(context, 4f), 0, dp(context, 4f), 0)
+                cornerRadius = dp(context, 10f)
+                backgroundTintList = if (enabled) enabledBg else mutedBg
+                strokeColor = if (enabled) enabledStroke else mutedStroke
+                strokeWidth = strokePx
+                setTextColor(if (enabled) Color.WHITE else Color.parseColor("#88FFFFFF"))
+                setOnClickListener { onToggle(q) }
             }
             container.addView(btn)
         }

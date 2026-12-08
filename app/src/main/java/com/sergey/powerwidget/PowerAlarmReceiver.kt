@@ -25,10 +25,10 @@ class PowerAlarmReceiver : BroadcastReceiver() {
                 val leadMin = intent.getIntExtra(NotificationScheduler.EXTRA_LEAD_MIN, 15)
                 val eventMillis = intent.getLongExtra(NotificationScheduler.EXTRA_EVENT_MILLIS, 0L)
 
-                val activeQueue = QueuePrefs.getPrimaryQueue(context)
+                val targetQueues = NotificationScheduler.getReminderTargetQueues(context)
                 val isExpired = eventMillis > 0L && System.currentTimeMillis() >= eventMillis - 60_000L
 
-                if (eventHm.isEmpty() || queue != activeQueue || isExpired) {
+                if (eventHm.isEmpty() || queue !in targetQueues || isExpired) {
                     NotificationScheduler.scheduleReminders(context)
                     return
                 }
@@ -46,7 +46,7 @@ class PowerAlarmReceiver : BroadcastReceiver() {
                             readTimeoutMs = 3500
                         ).status
                         if (fetchedStatus != null && freshCache == null) {
-                            PowerNotificationManager.handleStatusUpdate(appCtx, fetchedStatus, allowNotify = true)
+                            PowerNotificationManager.handleAllFavoritesUpdate(appCtx, allowNotify = true)
                         }
 
                         val recentStatus = fetchedStatus ?: PowerRepository.getFreshOnlineFromCache(

@@ -24,8 +24,8 @@ android {
         applicationId = "com.sergey.powerwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "2.3.1"
+        versionCode = 21
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -73,4 +73,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    testImplementation("junit:junit:4.13.2")
 }

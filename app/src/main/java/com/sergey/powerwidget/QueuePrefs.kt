@@ -25,6 +25,7 @@ object QueuePrefs {
     private const val KEY_FAVORITE_QUEUES = "favorite_queues_csv"
     private const val KEY_PRIMARY_QUEUE = "primary_notif_queue"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
+    private const val KEY_MUTED_NOTIF_QUEUES = "muted_notif_queues_csv"
 
     fun hasSensor(queue: String): Boolean = queue in SENSOR_QUEUES
 
@@ -67,20 +68,23 @@ object QueuePrefs {
             .apply()
     }
 
-    /** Возвращает список избранных очередей (от 1 до MAX_FAVORITES) в сохранённом порядке. */
+    /** Сортирует очереди строго по возрастанию номера (1.1 < 1.2 < ... < 6.2). */
+    fun sortQueues(queues: Iterable<String>): List<String> =
+        queues.map { it.trim() }
+            .filter { it in ALL_QUEUES }
+            .distinct()
+            .sortedBy { ALL_QUEUES.indexOf(it) }
+
+    /** Возвращает список избранных очередей (от 1 до MAX_FAVORITES), отсортированный по возрастанию. */
     fun getFavorites(context: Context): List<String> {
         val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_FAVORITE_QUEUES, null)
         val parsed = if (raw.isNullOrBlank()) {
             DEFAULT_FAVORITES
         } else {
-            raw.split(",")
-                .map { it.trim() }
-                .filter { it in ALL_QUEUES }
-                .distinct()
-                .take(MAX_FAVORITES)
+            sortQueues(raw.split(",")).take(MAX_FAVORITES)
         }
-        return if (parsed.isNotEmpty()) parsed else listOf(getPrimaryQueue(context))
+        return if (parsed.isNotEmpty()) sortQueues(parsed) else listOf(getPrimaryQueue(context))
     }
 
     /** Возвращает основную очередь (используется для уведомлений, напоминаний и старта). */
@@ -113,23 +117,61 @@ object QueuePrefs {
             .apply()
     }
 
-    /** Сохраняет набор избранных очередей и основную очередь для уведомлений. */
+    /** Сохраняет набор избранных очередей (в порядке возрастания) и основную очередь для уведомлений. */
     fun saveFavorites(context: Context, favorites: List<String>, primaryQueue: String) {
-        val cleaned = favorites
-            .map { it.trim() }
-            .filter { it in ALL_QUEUES }
-            .distinct()
+        val cleaned = sortQueues(favorites)
             .take(MAX_FAVORITES)
             .ifEmpty { listOf(PowerWidgetProvider.DEFAULT_QUEUE) }
 
         val safePrimary = if (primaryQueue in cleaned) primaryQueue else cleaned.first()
 
-        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        val prevMuted = getMutedNotifQueues(context).filter { it in cleaned }
+
+        prefs.edit()
             .putBoolean(KEY_ONBOARDING_DONE, true)
             .putString(KEY_FAVORITE_QUEUES, cleaned.joinToString(","))
             .putString(KEY_PRIMARY_QUEUE, safePrimary)
             .putString(PowerWidgetProvider.KEY_QUEUE, safePrimary)
+            .putString(KEY_MUTED_NOTIF_QUEUES, prevMuted.joinToString(","))
             .apply()
+    }
+
+    /** Возвращает множество избранных очередей, у которых отключён колокольчик уведомлений. */
+    fun getMutedNotifQueues(context: Context): Set<String> {
+        val raw = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_MUTED_NOTIF_QUEUES, "")
+            .orEmpty()
+        if (raw.isBlank()) return emptySet()
+        return raw.split(",").map { it.trim() }.filter { it in ALL_QUEUES }.toSet()
+    }
+
+    /** Возвращает true, если для очереди [queue] включены уведомления (по умолчанию включено для всех избранных). */
+    fun isQueueNotifEnabled(context: Context, queue: String): Boolean {
+        return queue !in getMutedNotifQueues(context)
+    }
+
+    /** Сохраняет множество приглушённых очередей (оставляя только входящие в избранное). */
+    fun saveMutedNotifQueues(context: Context, muted: Set<String>) {
+        val favs = getFavorites(context).toSet()
+        val cleaned = muted.filter { it in favs }
+        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_MUTED_NOTIF_QUEUES, cleaned.joinToString(","))
+            .apply()
+    }
+
+    /** Включает или отключает уведомления для конкретной очереди [queue]. */
+    fun setQueueNotifEnabled(context: Context, queue: String, enabled: Boolean) {
+        val muted = getMutedNotifQueues(context).toMutableSet()
+        if (enabled) muted.remove(queue) else if (queue in ALL_QUEUES) muted.add(queue)
+        saveMutedNotifQueues(context, muted)
+    }
+
+    /** Возвращает избранные очереди со включёнными уведомлениями, отсортированные по возрастанию. */
+    fun getNotifiableFavorites(context: Context): List<String> {
+        val favs = getFavorites(context)
+        val muted = getMutedNotifQueues(context)
+        return favs.filter { it !in muted }
     }
 }

@@ -57,6 +57,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTomorrowTotalOff: TextView
     private lateinit var llTomorrowSchedule: LinearLayout
     private lateinit var tvTomorrowEmpty: TextView
+    private var cardFavoritesBar: LinearLayout? = null
+    private var cardHeroCockpit: LinearLayout? = null
+    private var ivWaveIcon: ImageView? = null
+    private var ivSensorIcon: ImageView? = null
+    private var cardBalance: LinearLayout? = null
+    private var ivBalanceIcon: ImageView? = null
+    private var cardToday: LinearLayout? = null
+    private var ivTodayIcon: ImageView? = null
+    private var ivTomorrowIcon: ImageView? = null
     private lateinit var bannerOffline: View
     private lateinit var bannerEmergency: View
     private lateinit var bannerScheduleNote: View
@@ -68,7 +77,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ivRepairsBannerChevron: ImageView
 
     private lateinit var llFavoriteQueues: LinearLayout
-    private lateinit var btnEditFavorites: View
     private lateinit var btnRefresh: View
     private lateinit var ivRefreshIcon: ImageView
     private lateinit var btnOpenSettings: View
@@ -76,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var currentQueue = "2.1"
     private var favoriteQueues = listOf("1.2", "2.1", "4.1")
     private var appliedLang = LocaleHelper.LANG_RU
+    private var appliedTheme = AppTheme.THEME_LAMP
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
     private var skipFirstNetworkFetch = false
@@ -115,10 +124,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appliedLang = LocaleHelper.getLanguage(this)
-        setContentView(R.layout.activity_main_aurora)
+        appliedTheme = AppTheme.getTheme(this)
+        setContentView(if (isAuroraMode()) R.layout.activity_main_aurora else R.layout.activity_main_cockpit)
         configureStatusBar()
 
         initViews()
+        applyThemeToViews()
         loadSavedQueue()
         setupListeners()
 
@@ -126,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         requestNotificationPermissionIfNeeded()
         NotificationScheduler.syncAll(this)
 
-        val fromSplash = intent.getBooleanExtra(EXTRA_FROM_SPLASH, false)
+        val fromSplash = (savedInstanceState == null) && intent.getBooleanExtra(EXTRA_FROM_SPLASH, false)
         skipFirstNetworkFetch = fromSplash && intent.getBooleanExtra(EXTRA_FRESH_FETCHED, false)
         if (fromSplash) {
             AppUpdater.showPendingUpdateIfAny(this)
@@ -152,6 +163,11 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
+        val curTheme = AppTheme.getTheme(this)
+        if (curTheme != appliedTheme) {
+            recreate()
+            return
+        }
         PowerNotificationManager.clearActiveNotifications(this)
         scheduleNextMinuteTick()
         scheduleNextForegroundSync()
@@ -164,9 +180,9 @@ class MainActivity : AppCompatActivity() {
                 renderStatus(preloaded)
                 return
             }
-            val cached = PowerRepository.getCachedStatus(this, currentQueue)
-            if (cached != null) {
-                renderStatus(cached.copy(isFromCache = false))
+            val freshOnline = PowerRepository.getFreshOnlineFromCache(this, currentQueue, maxAgeMs = 90_000L)
+            if (freshOnline != null) {
+                renderStatus(freshOnline)
                 return
             }
         }
@@ -209,7 +225,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed || queue != currentQueue) return@runOnUiThread
                 val online = outcome.status ?: return@runOnUiThread
-                PowerNotificationManager.handleStatusUpdate(this, online, allowNotify = false)
+                PowerNotificationManager.handleAllFavoritesUpdate(this, allowNotify = false)
                 NotificationScheduler.scheduleReminders(this)
                 renderStatus(online)
                 refreshWidgets()
@@ -256,14 +272,64 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isAuroraMode(): Boolean = appliedTheme == AppTheme.THEME_AURORA
+
     private fun configureStatusBar() {
-        window.statusBarColor = Color.parseColor("#090D16")
+        window.statusBarColor = AppTheme.getPalette(this).baseBgColor
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+    }
+
+    /** Применяет активную палитру к элементам экрана («Лампа» — Cockpit, «Аврора» — классический стеклянный вид). */
+    private fun applyThemeToViews() {
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        window.statusBarColor = palette.baseBgColor
+        auroraRoot.setThemePalette(palette)
+        auroraWave.setThemeColors(palette.powerOnAccent, palette.waveMidColor, palette.powerOffAccent)
+        if (isAuroraMode()) return
+
+        val applyCardBg: (View?) -> Unit = { v ->
+            v?.background = AppTheme.makeRoundedDrawable(
+                fillColor = palette.cardBgColor,
+                strokeColor = palette.cardStrokeColor,
+                cornerDp = 18f,
+                strokeDp = 1f,
+                density = density
+            )
+        }
+        applyCardBg(cardFavoritesBar)
+        applyCardBg(cardSensor)
+        applyCardBg(cardBalance)
+        applyCardBg(cardToday)
+        applyCardBg(cardTomorrow)
+
+        val accentTint = ColorStateList.valueOf(palette.powerOnAccent)
+        ivWaveIcon?.imageTintList = accentTint
+        ivSensorIcon?.imageTintList = accentTint
+        ivBalanceIcon?.imageTintList = accentTint
+        ivTodayIcon?.imageTintList = accentTint
+        ivTomorrowIcon?.imageTintList = accentTint
+        cardHeroCockpit?.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.heroCardBgColor,
+            strokeColor = palette.heroStrokeOnColor,
+            cornerDp = 22f,
+            strokeDp = 1.3f,
+            density = density
+        )
     }
 
     private fun initViews() {
         auroraRoot = findViewById(R.id.aurora_root)
         auroraWave = findViewById(R.id.aurora_wave)
+        cardFavoritesBar = findViewById(R.id.card_favorites_bar)
+        cardHeroCockpit = findViewById(R.id.card_hero_cockpit)
+        ivWaveIcon = findViewById(R.id.iv_wave_icon)
+        ivSensorIcon = findViewById(R.id.iv_sensor_icon)
+        cardBalance = findViewById(R.id.card_balance)
+        ivBalanceIcon = findViewById(R.id.iv_balance_icon)
+        cardToday = findViewById(R.id.card_today)
+        ivTodayIcon = findViewById(R.id.iv_today_icon)
+        ivTomorrowIcon = findViewById(R.id.iv_tomorrow_icon)
         tvDate = findViewById(R.id.tv_date)
         tvStatusBadge = findViewById(R.id.tv_status_badge)
         tvTimerCaption = findViewById(R.id.tv_timer_caption)
@@ -292,7 +358,6 @@ class MainActivity : AppCompatActivity() {
         ivRepairsBannerChevron = findViewById(R.id.iv_repairs_banner_chevron)
 
         llFavoriteQueues = findViewById(R.id.ll_favorite_queues)
-        btnEditFavorites = findViewById(R.id.btn_edit_favorites)
         btnRefresh = findViewById(R.id.btn_refresh)
         ivRefreshIcon = findViewById(R.id.iv_refresh_icon)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
@@ -319,16 +384,18 @@ class MainActivity : AppCompatActivity() {
 
     /** Отрисовывает чипы избранных очередей с живым индикатором статуса (●) и отметкой основной ★. */
     private fun renderFavoriteChips() {
-        val displayed = if (currentQueue in favoriteQueues) {
+        val rawDisplayed = if (currentQueue in favoriteQueues) {
             favoriteQueues
         } else {
-            (listOf(currentQueue) + favoriteQueues).distinct().take(QueuePrefs.MAX_FAVORITES)
+            listOf(currentQueue) + favoriteQueues
         }
+        val displayed = QueuePrefs.sortQueues(rawDisplayed).take(QueuePrefs.MAX_FAVORITES)
+        val palette = AppTheme.getPalette(this)
         val primaryQueue = QueuePrefs.getPrimaryQueue(this)
         val density = resources.displayMetrics.density
         val gapPx = (4 * density).toInt()
-        val chipHeightPx = (38 * density).toInt()
-        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
+        val chipHeightPx = (36 * density).toInt()
+        val activeBg = ColorStateList.valueOf(palette.powerOnPrimaryFill)
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
         val inactiveText = Color.parseColor("#CCF1F5F9")
         val showWord = displayed.size <= 2
@@ -356,9 +423,9 @@ class MainActivity : AppCompatActivity() {
                     val dotStart = length
                     append("●")
                     val dotColor = if (cached.isPowerOn) {
-                        if (isSelected) Color.parseColor("#D1FAE5") else Color.parseColor("#2DD4BF")
+                        if (isSelected) Color.WHITE else palette.powerOnAccent
                     } else {
-                        if (isSelected) Color.parseColor("#FEE2E2") else Color.parseColor("#F87171")
+                        if (isSelected) Color.parseColor("#FEE2E2") else palette.powerOffAccent
                     }
                     setSpan(ForegroundColorSpan(dotColor), dotStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
@@ -391,13 +458,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        btnEditFavorites.setOnClickListener {
-            val intent = Intent(this, SettingsActivity::class.java).apply {
-                putExtra(SettingsActivity.EXTRA_OPEN_SECTION, SettingsActivity.SECTION_QUEUES)
-            }
-            startActivity(intent)
-        }
-
         btnRefresh.setOnClickListener {
             loadStatusData(userInitiated = true)
             refreshWidgets()
@@ -425,10 +485,11 @@ class MainActivity : AppCompatActivity() {
 
         auroraWave.onScrubListener = { info ->
             if (info != null) {
+                val pal = AppTheme.getPalette(this)
                 val statusText = getString(if (info.isPowerOn) R.string.power_on_title else R.string.power_off_title)
                 val suffix = info.intervalText?.let { " ($it)" } ?: ""
-                tvWaveInspect.text = "${info.timeHm}  •  $statusText$suffix"
-                tvWaveInspect.setTextColor(Color.parseColor(if (info.isPowerOn) "#2DD4BF" else "#F87171"))
+                tvWaveInspect.text = "${info.timeHm} • $statusText$suffix"
+                tvWaveInspect.setTextColor(if (info.isPowerOn) pal.powerOnAccent else pal.powerOffAccent)
             } else {
                 tvWaveInspect.text = getString(R.string.wave_hint)
                 tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
@@ -493,7 +554,7 @@ class MainActivity : AppCompatActivity() {
 
                 val online = outcome.status
                 if (online != null) {
-                    PowerNotificationManager.handleStatusUpdate(this, online, allowNotify = false)
+                    PowerNotificationManager.handleAllFavoritesUpdate(this, allowNotify = false)
                     NotificationScheduler.scheduleReminders(this)
                     renderStatus(online)
                 } else {
@@ -554,9 +615,32 @@ class MainActivity : AppCompatActivity() {
         val tomorrowList = status.scheduleTomorrow
         val effectiveTodayList = PowerRepository.buildEffectiveScheduleForToday(this, status)
 
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
         auroraRoot.setPowerState(isPower)
-        tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
-        tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
+        if (isAuroraMode()) {
+            tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
+            tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
+            tvStatusBadge.background = null
+        } else {
+            cardHeroCockpit?.background = AppTheme.makeRoundedDrawable(
+                fillColor = palette.heroCardBgColor,
+                strokeColor = if (isPower) palette.heroStrokeOnColor else palette.heroStrokeOffColor,
+                cornerDp = 22f,
+                strokeDp = 1.3f,
+                density = density
+            )
+            val statusAccent = if (isPower) palette.powerOnAccent else palette.powerOffAccent
+            tvStatusBadge.text = "●  ${getString(if (isPower) R.string.power_on else R.string.power_off)}"
+            tvStatusBadge.setTextColor(statusAccent)
+            tvStatusBadge.background = AppTheme.makeRoundedDrawable(
+                fillColor = AppTheme.withAlpha(statusAccent, 0x26),
+                strokeColor = AppTheme.withAlpha(statusAccent, 0x55),
+                cornerDp = 10f,
+                strokeDp = 1f,
+                density = density
+            )
+        }
 
         if (status.nextEventType.isNotEmpty() && nextEventTime.isNotEmpty()) {
             tvTimerCaption.visibility = View.VISIBLE
@@ -655,18 +739,19 @@ class MainActivity : AppCompatActivity() {
         val onHours = (1440 - offMins) / 60.0
         val offHours = offMins / 60.0
 
+        val palette = AppTheme.getPalette(this)
         val onText = "● ${getString(R.string.hours_short_fmt, onHours)}"
         val offText = "● ${getString(R.string.hours_short_fmt, offHours)}"
         val sep = "   "
 
         return SpannableStringBuilder().apply {
             append(onText)
-            setSpan(ForegroundColorSpan(Color.parseColor("#2DD4BF")), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(palette.powerOnAccent), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             append(sep)
             val offDotStart = length
             append(offText)
             setSpan(
-                ForegroundColorSpan(Color.parseColor("#F87171")),
+                ForegroundColorSpan(palette.powerOffAccent),
                 offDotStart,
                 offDotStart + 1,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -674,7 +759,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Отображает интервалы вертикальными колонками по 3 строки (до 3 колонок в блоке по 9 интервалов). */
+    /** Отображает интервалы компактными капсулами-чипами (по 2 или 3 в ряд) с подсветкой текущего и прошедших. */
     private fun renderScheduleGrid(
         container: LinearLayout,
         emptyView: TextView,
@@ -693,92 +778,176 @@ class MainActivity : AppCompatActivity() {
         container.visibility = View.VISIBLE
         emptyView.visibility = View.GONE
 
-        val density = resources.displayMetrics.density
-        val colGapPx = (6 * density).toInt()
-        val blockGapPx = (10 * density).toInt()
-        val padV = (3 * density).toInt()
-        val upcomingDotColor = Color.parseColor("#F87171")
-        val passedDotColor = Color.parseColor("#2DD4BF")
-        val passedTextColor = Color.parseColor("#B3FFFFFF")
-        val singleColumn = intervals.size <= 3
-        val textSp = if (singleColumn) 13.5f else 11.5f
+        if (isAuroraMode()) {
+            renderClassicScheduleColumns(container, intervals, nowMinutes)
+            return
+        }
 
-        val blocks = intervals.chunked(9)
-        blocks.forEachIndexed { blockIdx, blockItems ->
-            val blockRow = LinearLayout(this).apply {
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        val gapPx = (6 * density).toInt()
+        val padV = (7 * density).toInt()
+        val padH = (6 * density).toInt()
+        val colsCount = if (intervals.size >= 5) 3 else 2
+        val textSp = if (colsCount == 3) 11.5f else 12.5f
+
+        val rows = intervals.chunked(colsCount)
+        rows.forEachIndexed { rowIdx, rowItems ->
+            val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (blockIdx < blocks.lastIndex) bottomMargin = blockGapPx
+                    if (rowIdx < rows.lastIndex) bottomMargin = gapPx
                 }
             }
 
-            val cols = blockItems.chunked(3)
-            val colSlots = if (singleColumn) 1 else 3
-
-            for (colIdx in 0 until colSlots) {
-                val slotParams = if (singleColumn) {
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                } else {
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (colIdx < 2) marginEnd = colGapPx
-                    }
+            for (colIdx in 0 until colsCount) {
+                val slotParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (colIdx < colsCount - 1) marginEnd = gapPx
                 }
 
-                if (colIdx < cols.size) {
-                    val colLayout = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
+                if (colIdx < rowItems.size) {
+                    val interval = rowItems[colIdx]
+                    val state = classifyIntervalState(interval, nowMinutes)
+                    val formatted = interval.replace("-", "–")
+                    val chipText = SpannableStringBuilder().apply {
+                        when (state) {
+                            IntervalUiState.PASSED -> append("✓ $formatted")
+                            IntervalUiState.ACTIVE_NOW, IntervalUiState.UPCOMING -> {
+                                append("● $formatted")
+                                setSpan(
+                                    ForegroundColorSpan(palette.powerOffAccent),
+                                    0,
+                                    1,
+                                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                                )
+                            }
+                        }
+                    }
+
+                    val (fillColor, strokeColor, textColor, isBold) = when (state) {
+                        IntervalUiState.PASSED -> listOf(
+                            Color.parseColor("#10FFFFFF"),
+                            Color.parseColor("#1CFFFFFF"),
+                            Color.parseColor("#88FFFFFF"),
+                            false
+                        )
+                        IntervalUiState.ACTIVE_NOW -> listOf(
+                            AppTheme.withAlpha(palette.powerOffAccent, 0x38),
+                            AppTheme.withAlpha(palette.powerOffAccent, 0xA6),
+                            Color.WHITE,
+                            true
+                        )
+                        IntervalUiState.UPCOMING -> listOf(
+                            Color.parseColor("#18FFFFFF"),
+                            Color.parseColor("#2EFFFFFF"),
+                            Color.WHITE,
+                            false
+                        )
+                    }
+
+                    val chipView = TextView(this).apply {
                         layoutParams = slotParams
+                        maxLines = 1
+                        gravity = Gravity.CENTER
+                        fontFeatureSettings = "tnum"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+                        setTextColor(textColor as Int)
+                        typeface = if (isBold as Boolean) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                        setPadding(padH, padV, padH, padV)
+                        background = AppTheme.makeRoundedDrawable(
+                            fillColor = fillColor as Int,
+                            strokeColor = strokeColor as Int,
+                            cornerDp = 10f,
+                            strokeDp = 1f,
+                            density = density
+                        )
+                        text = chipText
                     }
-                    cols[colIdx].forEach { interval ->
-                        val passed = isIntervalPassed(interval, nowMinutes)
-                        val itemDotColor = if (passed) passedDotColor else upcomingDotColor
-                        val formatted = if (singleColumn) {
-                            interval.replace("-", " – ")
-                        } else {
-                            interval.replace("-", "–")
-                        }
-                        val lineText = SpannableStringBuilder().apply {
-                            append(if (singleColumn) "●  " else "● ")
-                            setSpan(ForegroundColorSpan(itemDotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            append(formatted)
-                        }
-                        val tv = TextView(this).apply {
-                            maxLines = 1
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
-                            setTextColor(if (passed) passedTextColor else Color.WHITE)
-                            setPadding(0, padV, 0, padV)
-                            text = lineText
-                        }
-                        colLayout.addView(tv)
-                    }
-                    blockRow.addView(colLayout)
+                    rowLayout.addView(chipView)
                 } else {
-                    val spacer = View(this).apply {
-                        layoutParams = slotParams
-                        visibility = View.INVISIBLE
+                    val spacer = android.widget.Space(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                            if (colIdx < colsCount - 1) marginEnd = gapPx
+                        }
                     }
-                    blockRow.addView(spacer)
+                    rowLayout.addView(spacer)
                 }
             }
-
-            container.addView(blockRow)
+            container.addView(rowLayout)
         }
     }
 
-    /** Возвращает true, если временной интервал вида "HH:MM-HH:MM" уже полностью завершился к nowMinutes. */
-    private fun isIntervalPassed(interval: String, nowMinutes: Int?): Boolean {
-        if (nowMinutes == null) return false
+    /** Классическое 3-строчное отображение интервалов столбиками для темы «Аврора». */
+    private fun renderClassicScheduleColumns(
+        container: LinearLayout,
+        intervals: List<String>,
+        nowMinutes: Int?
+    ) {
+        val density = resources.displayMetrics.density
+        val colGapPx = (14 * density).toInt()
+        val passedColor = Color.parseColor("#2DD4BF")
+        val pendingColor = Color.parseColor("#F87171")
+
+        intervals.chunked(9).forEachIndexed { rowBlockIdx, rowIntervals ->
+            val columns = rowIntervals.chunked(3)
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rowBlockIdx > 0) topMargin = (8 * density).toInt()
+                }
+            }
+            columns.forEachIndexed { colIdx, colItems ->
+                val colLayout = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (colIdx > 0) marginStart = colGapPx
+                    }
+                }
+                colItems.forEach { interval ->
+                    val state = classifyIntervalState(interval, nowMinutes)
+                    val dotColor = if (state == IntervalUiState.PASSED) passedColor else pendingColor
+                    val rowText = SpannableStringBuilder().apply {
+                        append("● ")
+                        setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        append(interval.replace("-", " – "))
+                    }
+                    val tv = TextView(this).apply {
+                        text = rowText
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                        setTextColor(Color.WHITE)
+                        setPadding(0, (3 * density).toInt(), 0, (3 * density).toInt())
+                    }
+                    colLayout.addView(tv)
+                }
+                rowLayout.addView(colLayout)
+            }
+            container.addView(rowLayout)
+        }
+    }
+
+    private enum class IntervalUiState { PASSED, ACTIVE_NOW, UPCOMING }
+
+    private fun classifyIntervalState(interval: String, nowMinutes: Int?): IntervalUiState {
+        if (nowMinutes == null) return IntervalUiState.UPCOMING
         val parts = interval.split("-")
-        if (parts.size != 2) return false
-        var endMin = PowerRepository.hmToMinutes(parts[1]) ?: return false
+        if (parts.size != 2) return IntervalUiState.UPCOMING
+        val startMin = PowerRepository.hmToMinutes(parts[0]) ?: return IntervalUiState.UPCOMING
+        var endMin = PowerRepository.hmToMinutes(parts[1]) ?: return IntervalUiState.UPCOMING
         if (endMin == 0) endMin = 1440
-        return nowMinutes >= endMin
+        return when {
+            nowMinutes >= endMin -> IntervalUiState.PASSED
+            nowMinutes in startMin until endMin -> IntervalUiState.ACTIVE_NOW
+            else -> IntervalUiState.UPCOMING
+        }
     }
 
     /** Создаёт диалог в едином стиле «Аврора Glass» на 90% ширины экрана. */
@@ -1025,10 +1194,11 @@ class MainActivity : AppCompatActivity() {
                     setPadding(0, vPad, 0, vPad)
                 }
 
+                val dialogPalette = AppTheme.getPalette(this)
                 val tvDot = TextView(this).apply {
                     text = "●"
                     textSize = 12f
-                    setTextColor(Color.parseColor(if (item.isPowerOn) "#2DD4BF" else "#F87171"))
+                    setTextColor(if (item.isPowerOn) dialogPalette.powerOnAccent else dialogPalette.powerOffAccent)
                     setPadding(0, 0, dotMargin, 0)
                 }
 

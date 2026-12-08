@@ -149,9 +149,7 @@
     <string name="notif_schedule_desc">Поява графіка на завтра та зміни на сьогодні</string>
     <string name="notif_sensor_title">Спрацювання датчика</string>
     <string name="notif_sensor_desc">Фактичне ввімкнення та вимкнення світла</string>
-    <string name="notif_test_btn">Надіслати тестове сповіщення</string>
     <string name="toast_notif_granted">Сповіщення дозволено</string>
-    <string name="toast_test_sent">Тестове сповіщення надіслано</string>
     <string name="toast_notif_saved">Налаштування сповіщень збережено</string>
     <string name="toast_open_system_notif">Відкрийте налаштування сповіщень для додатку в системі</string>
 
@@ -219,8 +217,6 @@
     <string name="notif_sensor_off_title">Світло вимкнули</string>
     <string name="notif_sensor_body_fmt">Черга %1$s • за датчиком%2$s</string>
     <string name="notif_sensor_since_fmt">\u0020з %1$s</string>
-    <string name="notif_test_title">Сповіщення працюють</string>
-    <string name="notif_test_body_fmt">Черга %1$s • попередження налаштовані за %2$d хв. до подій</string>
 
     <string name="update_latest_fmt">У вас встановлена остання версія (%1$s)</string>
     <string name="update_check_failed_fmt">Не вдалося перевірити оновлення: %1$s</string>
@@ -328,4 +324,33 @@
     <string name="toast_queues_saved">Вибрані черги збережено</string>
     <string name="widget_all_queues_hint">Усі інші черги ЦЕК</string>
     <string name="content_edit_favorites">Налаштувати вибрані черги</string>
+
+    <string name="theme_section_header">ОФОРМЛЕННЯ ДОДАТКУ</string>
+    <string name="theme_lamp_btn">💡 Лампа</string>
+    <string name="theme_aurora_btn">🌌 Аврора</string>
+
+    <string name="queues_notif_header">🔔 СПОВІЩЕННЯ ЗА ЧЕРГАМИ</string>
+    <string name="queues_notif_desc">Натисніть, щоб увімкнути або приглушити графіки, зміни та аварії для потрібної черги</string>
+
+    <string name="notif_active_queue_multi_fmt">★ %1$s • ще %2$d з 🔔</string>
+    <string name="notif_active_queue_none">Немає активних черг 🔔</string>
+    <string name="notif_reminders_all_title">Також для інших вибраних (🔔)</string>
+    <string name="notif_reminders_all_desc">За замовчуванням нагадування за 15/30 хв. лунають лише для головної ★</string>
+
+    <string name="notif_sched_changed_today_multi_fmt">Змінився графік на сьогодні (%1$s)</string>
+    <string name="notif_sched_tomorrow_new_multi_fmt">З\'явився графік на завтра (%1$s)</string>
+    <string name="notif_sched_tomorrow_changed_multi_fmt">Змінився графік на завтра (%1$s)</string>
+    <string name="notif_emergency_multi_queues_fmt">Черги: %1$s</string>
+
+    <string name="notif_diag_header">НАДІЙНІСТЬ ДОСТАВКИ (ФОН / MIUI)</string>
+    <string name="notif_diag_perm_ok">✅ Сповіщення системи дозволені</string>
+    <string name="notif_diag_perm_warn">⚠️ Сповіщення заборонені — натисніть, щоб увімкнути</string>
+    <string name="notif_diag_battery_ok">✅ Батарея: без обмежень</string>
+    <string name="notif_diag_battery_warn">⚠️ Економія заряду може глушити фон — натисніть</string>
+    <string name="notif_diag_alarm_ok">✅ Точні будильники дозволені</string>
+    <string name="notif_diag_alarm_warn">⚠️ Точні будильники обмежені — натисніть</string>
+    <string name="btn_xiaomi_guide_title">Пам\'ятка для Xiaomi / POCO / MIUI</string>
+    <string name="xiaomi_guide_dialog_title">Стабільний фон на Xiaomi / POCO</string>
+    <string name="xiaomi_guide_dialog_body">Щоб MIUI/HyperOS не вимикала перевірку графіків і нагадування:\n\n1. У налаштуваннях додатку увімкніть «Автозапуск у фоні».\n2. Відкрийте «Контроль активності» та оберіть «Без обмежень».\n3. За бажанням закріпіть додаток замком у меню недавніх.</string>
+    <string name="xiaomi_guide_btn_open">Відкрити налаштування додатку</string>
 </resources>

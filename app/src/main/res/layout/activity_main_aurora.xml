@@ -103,26 +103,6 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="horizontal" />
-
-            <FrameLayout
-                android:id="@+id/btn_edit_favorites"
-                android:layout_width="36dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/bg_glass_icon_btn"
-                android:clickable="true"
-                android:contentDescription="@string/content_edit_favorites"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_star"
-                    app:tint="#CCFDE68A" />
-            </FrameLayout>
         </LinearLayout>
 
         <!-- Заметный акцентный баннер офлайн-режима -->

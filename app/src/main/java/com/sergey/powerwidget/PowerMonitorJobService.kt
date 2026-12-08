@@ -19,7 +19,7 @@ class PowerMonitorJobService : JobService() {
                 val outcome = PowerRepository.fetchStatus(appCtx, queue)
                 val status = outcome.status
                 if (status != null) {
-                    PowerNotificationManager.handleStatusUpdate(appCtx, status, allowNotify = true)
+                    PowerNotificationManager.handleAllFavoritesUpdate(appCtx, allowNotify = true)
                     NotificationScheduler.scheduleReminders(appCtx)
                     // Обновляем все активные виджеты свежими данными из фоновой синхронизации
                     listOf(

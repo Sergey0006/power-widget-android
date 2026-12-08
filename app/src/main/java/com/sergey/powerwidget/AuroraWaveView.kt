@@ -61,6 +61,19 @@ class AuroraWaveView @JvmOverloads constructor(
     private var nowMinutes: Int? = null
     private var scrubMinutes: Int? = null
     private var currentPowerOn: Boolean = true
+    private var colorOn: Int = 0xFFFBBF24.toInt()
+    private var colorMid: Int = 0xFFF97316.toInt()
+    private var colorOff: Int = 0xFFFB7185.toInt()
+
+    /** Применяет цвета активной темы к кривой, заливке и маркеру скраббинга. */
+    fun setThemeColors(onColor: Int, midColor: Int, offColor: Int) {
+        if (colorOn == onColor && colorMid == midColor && colorOff == offColor) return
+        colorOn = onColor
+        colorMid = midColor
+        colorOff = offColor
+        updateShaders(height)
+        invalidate()
+    }
 
     private val d = resources.displayMetrics.density
     private fun sp(value: Float): Float =
@@ -175,7 +188,7 @@ class AuroraWaveView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredHeight = (102f * d).roundToInt()
+        val desiredHeight = (90f * d).roundToInt()
         val w = resolveSize(suggestedMinimumWidth, widthMeasureSpec)
         val h = resolveSize(desiredHeight, heightMeasureSpec)
         setMeasuredDimension(w, h)
@@ -194,14 +207,18 @@ class AuroraWaveView @JvmOverloads constructor(
 
         strokePaint.shader = LinearGradient(
             0f, topPad, 0f, waveBottom,
-            intArrayOf(0xFFFF5D5D.toInt(), 0xFFF59E0B.toInt(), 0xFF10E8AE.toInt()),
+            intArrayOf(colorOff, colorMid, colorOn),
             floatArrayOf(0.05f, 0.50f, 0.95f),
             Shader.TileMode.CLAMP
         )
 
         fillPaint.shader = LinearGradient(
             0f, topPad, 0f, waveBottom,
-            intArrayOf(0x3DFF5D5D, 0x1F10E8AE, 0x0310E8AE),
+            intArrayOf(
+                AppTheme.withAlpha(colorOff, 0x42),
+                AppTheme.withAlpha(colorOn, 0x22),
+                AppTheme.withAlpha(colorOn, 0x04)
+            ),
             floatArrayOf(0f, 0.65f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -267,7 +284,7 @@ class AuroraWaveView @JvmOverloads constructor(
 
         val powerOnAtMin = findIntervalAt(activeMin) == null
         val markerColor = if (isScrubbing) {
-            if (powerOnAtMin) 0xFF10E8AE.toInt() else 0xFFFF5D5D.toInt()
+            if (powerOnAtMin) colorOn else colorOff
         } else {
             0xFFFFFFFF.toInt()
         }

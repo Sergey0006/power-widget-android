@@ -149,9 +149,7 @@
     <string name="notif_schedule_desc">Tomorrow schedule release and today updates</string>
     <string name="notif_sensor_title">Sensor state changes</string>
     <string name="notif_sensor_desc">Actual power restoration and outages</string>
-    <string name="notif_test_btn">Send test notification</string>
     <string name="toast_notif_granted">Notifications allowed</string>
-    <string name="toast_test_sent">Test notification sent</string>
     <string name="toast_notif_saved">Notification settings saved</string>
     <string name="toast_open_system_notif">Open app notification settings in your system</string>
 
@@ -219,8 +217,6 @@
     <string name="notif_sensor_off_title">Power lost</string>
     <string name="notif_sensor_body_fmt">Queue %1$s • by sensor%2$s</string>
     <string name="notif_sensor_since_fmt">\u0020since %1$s</string>
-    <string name="notif_test_title">Notifications work</string>
-    <string name="notif_test_body_fmt">Queue %1$s • alerts set for %2$d min before events</string>
 
     <string name="update_latest_fmt">You have the latest version (%1$s)</string>
     <string name="update_check_failed_fmt">Failed to check updates: %1$s</string>
@@ -328,4 +324,33 @@
     <string name="toast_queues_saved">Favorite queues saved</string>
     <string name="widget_all_queues_hint">All other CEK queues</string>
     <string name="content_edit_favorites">Edit favorite queues</string>
+
+    <string name="theme_section_header">APP APPEARANCE</string>
+    <string name="theme_lamp_btn">💡 Lamp</string>
+    <string name="theme_aurora_btn">🌌 Aurora</string>
+
+    <string name="queues_notif_header">🔔 NOTIFICATIONS PER QUEUE</string>
+    <string name="queues_notif_desc">Tap to enable or mute schedule updates and emergency alerts for a queue</string>
+
+    <string name="notif_active_queue_multi_fmt">★ %1$s • +%2$d with 🔔</string>
+    <string name="notif_active_queue_none">No active queues 🔔</string>
+    <string name="notif_reminders_all_title">Also for other favorites (🔔)</string>
+    <string name="notif_reminders_all_desc">By default 15/30 min reminders sound only for your primary ★ queue</string>
+
+    <string name="notif_sched_changed_today_multi_fmt">Today\'s schedule updated (%1$s)</string>
+    <string name="notif_sched_tomorrow_new_multi_fmt">Tomorrow\'s schedule is out (%1$s)</string>
+    <string name="notif_sched_tomorrow_changed_multi_fmt">Tomorrow\'s schedule updated (%1$s)</string>
+    <string name="notif_emergency_multi_queues_fmt">Queues: %1$s</string>
+
+    <string name="notif_diag_header">DELIVERY RELIABILITY (BACKGROUND / MIUI)</string>
+    <string name="notif_diag_perm_ok">✅ System notifications allowed</string>
+    <string name="notif_diag_perm_warn">⚠️ Notifications blocked — tap to allow</string>
+    <string name="notif_diag_battery_ok">✅ Battery: unrestricted</string>
+    <string name="notif_diag_battery_warn">⚠️ Battery saver may pause sync — tap to fix</string>
+    <string name="notif_diag_alarm_ok">✅ Exact alarms allowed</string>
+    <string name="notif_diag_alarm_warn">⚠️ Exact alarms restricted — tap to allow</string>
+    <string name="btn_xiaomi_guide_title">Xiaomi / POCO / MIUI setup guide</string>
+    <string name="xiaomi_guide_dialog_title">Reliable background sync on Xiaomi</string>
+    <string name="xiaomi_guide_dialog_body">To prevent MIUI/HyperOS from killing schedule checks and reminders:\n\n1. Enable \"Background autostart\" in App Info.\n2. Open Battery saver and select \"No restrictions\".\n3. Optionally lock the app in Recents.</string>
+    <string name="xiaomi_guide_btn_open">Open App Info settings</string>
 </resources>

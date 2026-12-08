@@ -24,16 +24,27 @@ object NotificationScheduler {
     const val EXTRA_LEAD_MIN = "extra_lead_min"
     const val EXTRA_EVENT_MILLIS = "extra_event_millis"
 
-    private const val MAX_ALARMS = 6
+    private const val MAX_ALARMS = 10
     private const val BASE_REQUEST_CODE = 4100
     private const val MONITOR_JOB_ID = 7201
 
     private data class TransitionEvent(
+        val queue: String,
         val notifyMillis: Long,
         val eventMillis: Long,
         val isPowerOff: Boolean,
         val eventHm: String
     )
+
+    /** Возвращает очереди, по которым активны будильники-напоминания за 15/30 мин. */
+    fun getReminderTargetQueues(context: Context): List<String> {
+        return if (PowerNotificationManager.isRemindersAllFavorites(context)) {
+            QueuePrefs.getNotifiableFavorites(context)
+        } else {
+            val primary = QueuePrefs.getPrimaryQueue(context)
+            if (QueuePrefs.isQueueNotifEnabled(context, primary)) listOf(primary) else emptyList()
+        }
+    }
 
     /** Синхронизирует и локальные напоминания, и фоновую проверку сети. */
     fun syncAll(context: Context) {
@@ -48,35 +59,10 @@ object NotificationScheduler {
 
         if (!PowerNotificationManager.isRemindersEnabled(context)) return
 
-        val queue = QueuePrefs.getPrimaryQueue(context)
-        val status = PowerRepository.getCachedStatus(context, queue) ?: return
+        val targetQueues = getReminderTargetQueues(context)
+        if (targetQueues.isEmpty()) return
+
         val leadMinutes = PowerNotificationManager.getLeadMinutes(context)
-
-        val rawIntervals = mutableListOf<Pair<Int, Int>>()
-        status.scheduleToday.forEach { raw ->
-            parseIntervalMinutes(raw, dayOffsetMinutes = 0)?.let { rawIntervals.add(it) }
-        }
-        status.scheduleTomorrow.forEach { raw ->
-            parseIntervalMinutes(raw, dayOffsetMinutes = 1440)?.let { rawIntervals.add(it) }
-        }
-        if (rawIntervals.isEmpty()) return
-
-        // Склеиваем соприкасающиеся интервалы (например 23:00-24:00 и 00:00-06:00), чтобы не слать лишних уведомлений в полночь
-        val sorted = rawIntervals.sortedBy { it.first }
-        val merged = mutableListOf<Pair<Int, Int>>()
-        for (iv in sorted) {
-            if (merged.isEmpty()) {
-                merged.add(iv)
-            } else {
-                val last = merged.last()
-                if (iv.first <= last.second) {
-                    merged[merged.lastIndex] = last.first to maxOf(last.second, iv.second)
-                } else {
-                    merged.add(iv)
-                }
-            }
-        }
-
         val todayStartCal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -85,33 +71,63 @@ object NotificationScheduler {
         }
         val todayStartMillis = todayStartCal.timeInMillis
         val nowMillis = System.currentTimeMillis()
-
         val events = mutableListOf<TransitionEvent>()
-        for ((startMin, endMin) in merged) {
-            val offEventMillis = todayStartMillis + startMin * 60_000L
-            val offNotifyMillis = offEventMillis - leadMinutes * 60_000L
-            if (offNotifyMillis > nowMillis + 5_000L) {
-                events.add(
-                    TransitionEvent(
-                        notifyMillis = offNotifyMillis,
-                        eventMillis = offEventMillis,
-                        isPowerOff = true,
-                        eventHm = formatAbsMinuteHm(startMin)
-                    )
-                )
+
+        for (queue in targetQueues) {
+            val status = PowerRepository.getCachedStatus(context, queue) ?: continue
+            val rawIntervals = mutableListOf<Pair<Int, Int>>()
+            status.scheduleToday.forEach { raw ->
+                parseIntervalMinutes(raw, dayOffsetMinutes = 0)?.let { rawIntervals.add(it) }
+            }
+            status.scheduleTomorrow.forEach { raw ->
+                parseIntervalMinutes(raw, dayOffsetMinutes = 1440)?.let { rawIntervals.add(it) }
+            }
+            if (rawIntervals.isEmpty()) continue
+
+            // Склеиваем соприкасающиеся интервалы (например 23:00-24:00 и 00:00-06:00), чтобы не слать лишних уведомлений в полночь
+            val sorted = rawIntervals.sortedBy { it.first }
+            val merged = mutableListOf<Pair<Int, Int>>()
+            for (iv in sorted) {
+                if (merged.isEmpty()) {
+                    merged.add(iv)
+                } else {
+                    val last = merged.last()
+                    if (iv.first <= last.second) {
+                        merged[merged.lastIndex] = last.first to maxOf(last.second, iv.second)
+                    } else {
+                        merged.add(iv)
+                    }
+                }
             }
 
-            val onEventMillis = todayStartMillis + endMin * 60_000L
-            val onNotifyMillis = onEventMillis - leadMinutes * 60_000L
-            if (onNotifyMillis > nowMillis + 5_000L) {
-                events.add(
-                    TransitionEvent(
-                        notifyMillis = onNotifyMillis,
-                        eventMillis = onEventMillis,
-                        isPowerOff = false,
-                        eventHm = formatAbsMinuteHm(endMin)
+            for ((startMin, endMin) in merged) {
+                val offEventMillis = todayStartMillis + startMin * 60_000L
+                val offNotifyMillis = offEventMillis - leadMinutes * 60_000L
+                if (offNotifyMillis > nowMillis + 5_000L) {
+                    events.add(
+                        TransitionEvent(
+                            queue = queue,
+                            notifyMillis = offNotifyMillis,
+                            eventMillis = offEventMillis,
+                            isPowerOff = true,
+                            eventHm = formatAbsMinuteHm(startMin)
+                        )
                     )
-                )
+                }
+
+                val onEventMillis = todayStartMillis + endMin * 60_000L
+                val onNotifyMillis = onEventMillis - leadMinutes * 60_000L
+                if (onNotifyMillis > nowMillis + 5_000L) {
+                    events.add(
+                        TransitionEvent(
+                            queue = queue,
+                            notifyMillis = onNotifyMillis,
+                            eventMillis = onEventMillis,
+                            isPowerOff = false,
+                            eventHm = formatAbsMinuteHm(endMin)
+                        )
+                    )
+                }
             }
         }
 
@@ -120,7 +136,7 @@ object NotificationScheduler {
             .forEachIndexed { index, event ->
                 val intent = Intent(context, PowerAlarmReceiver::class.java).apply {
                     action = ACTION_SCHEDULE_REMINDER
-                    putExtra(EXTRA_QUEUE, queue)
+                    putExtra(EXTRA_QUEUE, event.queue)
                     putExtra(EXTRA_IS_POWER_OFF, event.isPowerOff)
                     putExtra(EXTRA_EVENT_HM, event.eventHm)
                     putExtra(EXTRA_LEAD_MIN, leadMinutes)
@@ -164,7 +180,7 @@ object NotificationScheduler {
     }
 
     private fun cancelExistingAlarms(context: Context, alarmManager: AlarmManager) {
-        for (i in 0 until MAX_ALARMS) {
+        for (i in 0 until 12) {
             val intent = Intent(context, PowerAlarmReceiver::class.java).apply {
                 action = ACTION_SCHEDULE_REMINDER
             }

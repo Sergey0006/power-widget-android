@@ -216,6 +216,9 @@ class OnboardingActivity : AppCompatActivity() {
                 }
                 selectedFavorites.add(q)
             }
+            val sorted = QueuePrefs.sortQueues(selectedFavorites)
+            selectedFavorites.clear()
+            selectedFavorites.addAll(sorted)
             renderQueuesStep()
         }
 

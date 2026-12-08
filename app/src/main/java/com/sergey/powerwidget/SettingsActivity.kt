@@ -1,6 +1,8 @@
 package com.sergey.powerwidget
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.AlertDialog
 import android.app.Dialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -13,6 +15,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -43,6 +46,7 @@ class SettingsActivity : AppCompatActivity() {
     private var selectedQueue = "2.1"
     private var initialQueue = "2.1"
     private val editFavorites = mutableListOf<String>()
+    private val editMutedQueues = mutableSetOf<String>()
     private var editPrimaryQueue = "2.1"
     private var selectedLeadMinutes = 15
     private var cachedRepairs: List<RepairOutageItem> = emptyList()
@@ -60,7 +64,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var sectionRepairs: View
     private lateinit var sectionOther: View
 
-    // Пункты меню
+    // Пункты меню и переключатель темы
+    private lateinit var btnThemeLamp: MaterialButton
+    private lateinit var btnThemeAurora: MaterialButton
     private lateinit var menuItemQueues: View
     private lateinit var tvQueuesMenuSubtitle: TextView
     private lateinit var menuItemWidgets: View
@@ -70,6 +76,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvQueuesCount: TextView
     private lateinit var settingsQueuesPrimaryBlock: View
     private lateinit var settingsQueuesPrimaryChips: LinearLayout
+    private lateinit var settingsQueuesNotifBlock: View
+    private lateinit var settingsQueuesNotifChips: LinearLayout
     private lateinit var btnSaveQueues: MaterialButton
     private lateinit var menuItemNotifications: View
     private lateinit var tvNotifMenuSubtitle: TextView
@@ -99,11 +107,15 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var layoutLeadSelector: View
     private lateinit var btnLead15: MaterialButton
     private lateinit var btnLead30: MaterialButton
+    private lateinit var switchNotifRemindersAll: SwitchMaterial
     private lateinit var switchNotifSchedule: SwitchMaterial
     private lateinit var switchNotifSensor: SwitchMaterial
     private lateinit var switchNotifEmergency: SwitchMaterial
-    private lateinit var btnTestNotification: Button
-    private lateinit var btnSaveNotifications: Button
+    private lateinit var tvDiagPerm: TextView
+    private lateinit var tvDiagBattery: TextView
+    private lateinit var tvDiagAlarm: TextView
+    private lateinit var btnXiaomiGuide: MaterialButton
+    private lateinit var btnSaveNotifications: MaterialButton
 
     // Настройка виджетов
     private lateinit var settingsWidgetQueuesGrid: LinearLayout
@@ -157,6 +169,7 @@ class SettingsActivity : AppCompatActivity() {
 
         initViews()
         loadSavedConfig()
+        applySettingsTheme()
         setupListeners()
         updatePreview()
         cachedRepairs = PowerRepository.getCachedRepairs(this)
@@ -190,6 +203,9 @@ class SettingsActivity : AppCompatActivity() {
         sectionRepairs = findViewById(R.id.section_repairs)
         sectionOther = findViewById(R.id.section_other)
 
+        btnThemeLamp = findViewById(R.id.btn_theme_lamp)
+        btnThemeAurora = findViewById(R.id.btn_theme_aurora)
+
         menuItemQueues = findViewById(R.id.menu_item_queues)
         tvQueuesMenuSubtitle = findViewById(R.id.tv_queues_menu_subtitle)
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
@@ -198,6 +214,8 @@ class SettingsActivity : AppCompatActivity() {
         tvQueuesCount = findViewById(R.id.settings_tv_queues_count)
         settingsQueuesPrimaryBlock = findViewById(R.id.settings_queues_primary_block)
         settingsQueuesPrimaryChips = findViewById(R.id.settings_queues_primary_chips)
+        settingsQueuesNotifBlock = findViewById(R.id.settings_queues_notif_block)
+        settingsQueuesNotifChips = findViewById(R.id.settings_queues_notif_chips)
         btnSaveQueues = findViewById(R.id.settings_btn_save_queues)
         menuItemNotifications = findViewById(R.id.menu_item_notifications)
         tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
@@ -225,10 +243,14 @@ class SettingsActivity : AppCompatActivity() {
         layoutLeadSelector = findViewById(R.id.layout_lead_selector)
         btnLead15 = findViewById(R.id.btn_lead_15)
         btnLead30 = findViewById(R.id.btn_lead_30)
+        switchNotifRemindersAll = findViewById(R.id.switch_notif_reminders_all)
         switchNotifSchedule = findViewById(R.id.switch_notif_schedule)
         switchNotifSensor = findViewById(R.id.switch_notif_sensor)
         switchNotifEmergency = findViewById(R.id.switch_notif_emergency)
-        btnTestNotification = findViewById(R.id.btn_test_notification)
+        tvDiagPerm = findViewById(R.id.tv_diag_perm)
+        tvDiagBattery = findViewById(R.id.tv_diag_battery)
+        tvDiagAlarm = findViewById(R.id.tv_diag_alarm)
+        btnXiaomiGuide = findViewById(R.id.btn_xiaomi_guide)
         btnSaveNotifications = findViewById(R.id.btn_save_notifications)
 
         settingsWidgetQueuesGrid = findViewById(R.id.settings_widget_queues_grid)
@@ -269,6 +291,7 @@ class SettingsActivity : AppCompatActivity() {
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
         updateRepairsMenuSubtitle()
+        updateDeliveryDiagnostics()
         if (currentSection == Section.REPAIRS) {
             renderSavedAddresses()
             renderCityRepairs()
@@ -298,7 +321,8 @@ class SettingsActivity : AppCompatActivity() {
             renderQueuesEditor()
         } else if (section == Section.NOTIFICATIONS) {
             updateNotificationPermissionBanner()
-            tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, QueuePrefs.getPrimaryQueue(this))
+            updateNotifActiveQueueHeader()
+            updateDeliveryDiagnostics()
         } else if (section == Section.REPAIRS) {
             renderSavedAddresses()
             renderCityRepairs()
@@ -312,6 +336,8 @@ class SettingsActivity : AppCompatActivity() {
         initialQueue = selectedQueue
         editFavorites.clear()
         editFavorites.addAll(QueuePrefs.getFavorites(this))
+        editMutedQueues.clear()
+        editMutedQueues.addAll(QueuePrefs.getMutedNotifQueues(this))
         editPrimaryQueue = QueuePrefs.getPrimaryQueue(this)
         updateQueueButtonsUi()
         updateQueuesMenuSubtitle()
@@ -331,13 +357,15 @@ class SettingsActivity : AppCompatActivity() {
         // Настройки уведомлений и языка
         switchNotifReminders.isChecked = PowerNotificationManager.isRemindersEnabled(this)
         selectedLeadMinutes = PowerNotificationManager.getLeadMinutes(this)
+        switchNotifRemindersAll.isChecked = PowerNotificationManager.isRemindersAllFavorites(this)
         switchNotifSchedule.isChecked = PowerNotificationManager.isScheduleNotifEnabled(this)
         switchNotifSensor.isChecked = PowerNotificationManager.isSensorNotifEnabled(this)
         switchNotifEmergency.isChecked = PowerNotificationManager.isEmergencyNotifEnabled(this)
         updateLeadButtonsUi()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
-        tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, editPrimaryQueue)
+        updateNotifActiveQueueHeader()
+        updateDeliveryDiagnostics()
         tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
@@ -363,6 +391,9 @@ class SettingsActivity : AppCompatActivity() {
                 finish()
             }
         }
+
+        btnThemeLamp.setOnClickListener { switchAppTheme(AppTheme.THEME_LAMP) }
+        btnThemeAurora.setOnClickListener { switchAppTheme(AppTheme.THEME_AURORA) }
 
         menuItemQueues.setOnClickListener { openSection(Section.QUEUES) }
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
@@ -411,6 +442,10 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         btnRequestNotifPermission.setOnClickListener { requestNotificationPermissionOrOpenSettings() }
+        tvDiagPerm.setOnClickListener { requestNotificationPermissionOrOpenSettings() }
+        tvDiagBattery.setOnClickListener { openBatteryOptimizationSettings() }
+        tvDiagAlarm.setOnClickListener { openExactAlarmSettings() }
+        btnXiaomiGuide.setOnClickListener { showXiaomiGuideDialog() }
         switchNotifReminders.setOnCheckedChangeListener { _, _ -> updateLeadButtonsUi() }
         btnLead15.setOnClickListener {
             selectedLeadMinutes = 15
@@ -419,14 +454,6 @@ class SettingsActivity : AppCompatActivity() {
         btnLead30.setOnClickListener {
             selectedLeadMinutes = 30
             updateLeadButtonsUi()
-        }
-        btnTestNotification.setOnClickListener {
-            if (!PowerNotificationManager.hasNotificationPermission(this)) {
-                requestNotificationPermissionOrOpenSettings()
-            } else {
-                PowerNotificationManager.showTestNotification(this)
-                Toast.makeText(this, getString(R.string.toast_test_sent), Toast.LENGTH_SHORT).show()
-            }
         }
         btnSaveNotifications.setOnClickListener { saveNotificationSettings() }
 
@@ -582,6 +609,9 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 editFavorites.add(q)
             }
+            val sorted = QueuePrefs.sortQueues(editFavorites)
+            editFavorites.clear()
+            editFavorites.addAll(sorted)
             renderQueuesEditor()
         }
 
@@ -600,6 +630,16 @@ class SettingsActivity : AppCompatActivity() {
         } else {
             settingsQueuesPrimaryBlock.visibility = View.GONE
         }
+
+        QueuePickerUi.renderNotifToggleChips(
+            context = this,
+            container = settingsQueuesNotifChips,
+            favorites = editFavorites,
+            mutedQueues = editMutedQueues
+        ) { q ->
+            if (q in editMutedQueues) editMutedQueues.remove(q) else editMutedQueues.add(q)
+            renderQueuesEditor()
+        }
     }
 
     private fun saveFavoritesSection() {
@@ -609,12 +649,16 @@ class SettingsActivity : AppCompatActivity() {
         }
         val prevPrimary = QueuePrefs.getPrimaryQueue(this)
         QueuePrefs.saveFavorites(this, editFavorites, editPrimaryQueue)
+        QueuePrefs.saveMutedNotifQueues(this, editMutedQueues)
         selectedQueue = QueuePrefs.getPrimaryQueue(this)
         initialQueue = selectedQueue
         updateQueueButtonsUi()
         updateQueuesMenuSubtitle()
+        updateNotifActiveQueueHeader()
+        NotificationScheduler.syncAll(this)
+        refreshAllWidgets()
         if (selectedQueue != prevPrimary) {
-            NotificationScheduler.scheduleReminders(this)
+            updateNotifMenuSubtitle()
         }
         Toast.makeText(this, getString(R.string.toast_queues_saved), Toast.LENGTH_SHORT).show()
         if (intent.getStringExtra(EXTRA_OPEN_SECTION) == SECTION_QUEUES) {
@@ -626,13 +670,64 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateLeadButtonsUi() {
         layoutLeadSelector.visibility = if (switchNotifReminders.isChecked) View.VISIBLE else View.GONE
+        switchNotifRemindersAll.isEnabled = switchNotifReminders.isChecked
         applySegmentedButtonsStyle(
             listOf(btnLead15 to (selectedLeadMinutes == 15), btnLead30 to (selectedLeadMinutes == 30))
         )
     }
 
+    private fun switchAppTheme(themeId: String) {
+        AppTheme.setTheme(this, themeId)
+        applySettingsTheme()
+    }
+
+    /** Применяет выбранную визуальную тему к экрану настроек. */
+    private fun applySettingsTheme() {
+        val themeId = AppTheme.getTheme(this)
+        val palette = AppTheme.paletteFor(themeId)
+        window.statusBarColor = palette.baseBgColor
+        if (themeId == AppTheme.THEME_AURORA) {
+            settingsScroll.setBackgroundResource(R.drawable.bg_aurora_screen)
+        } else {
+            settingsScroll.setBackgroundColor(palette.baseBgColor)
+        }
+
+        applySegmentedButtonsStyle(
+            listOf(
+                btnThemeLamp to (themeId == AppTheme.THEME_LAMP),
+                btnThemeAurora to (themeId == AppTheme.THEME_AURORA)
+            )
+        )
+        updateLeadButtonsUi()
+
+        val fillTint = ColorStateList.valueOf(palette.powerOnPrimaryFill)
+        btnSaveQueues.backgroundTintList = fillTint
+        btnSaveNotifications.backgroundTintList = fillTint
+        btnSave.backgroundTintList = fillTint
+        tvNotifActiveQueue.setTextColor(palette.powerOnAccent)
+        tvLanguageSubtitle.setTextColor(palette.powerOnAccent)
+
+        val accentTint = ColorStateList.valueOf(palette.powerOnAccent)
+        listOf(menuItemWidgets, menuItemNotifications, menuItemLanguage, menuItemOther).forEach { row ->
+            ((row as? ViewGroup)?.getChildAt(0) as? ImageView)?.imageTintList = accentTint
+        }
+        (btnCheckUpdate as? MaterialButton)?.apply {
+            setTextColor(palette.powerOnAccent)
+            iconTint = accentTint
+            strokeColor = ColorStateList.valueOf(AppTheme.withAlpha(palette.powerOnAccent, 0x55))
+        }
+        updateNotifMenuSubtitle()
+        updateRepairsMenuSubtitle()
+
+        updateQueueButtonsUi()
+        if (currentSection == Section.QUEUES) {
+            renderQueuesEditor()
+        }
+    }
+
     private fun applySegmentedButtonsStyle(buttons: List<Pair<MaterialButton, Boolean>>) {
-        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
+        val palette = AppTheme.getPalette(this)
+        val activeBg = ColorStateList.valueOf(palette.powerOnPrimaryFill)
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
         val stroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
         val strokePx = resources.displayMetrics.density.toInt().coerceAtLeast(1)
@@ -642,7 +737,7 @@ class SettingsActivity : AppCompatActivity() {
             if (isActive) {
                 btn.backgroundTintList = activeBg
                 btn.strokeWidth = 0
-                btn.setTextColor(Color.WHITE)
+                btn.setTextColor(palette.powerOnPrimaryText)
             } else {
                 btn.backgroundTintList = transparent
                 btn.strokeColor = stroke
@@ -650,6 +745,97 @@ class SettingsActivity : AppCompatActivity() {
                 btn.setTextColor(inactiveText)
             }
         }
+    }
+
+    private fun updateNotifActiveQueueHeader() {
+        val primary = QueuePrefs.getPrimaryQueue(this)
+        val notifiable = QueuePrefs.getNotifiableFavorites(this)
+        val extraCount = notifiable.count { it != primary }
+        tvNotifActiveQueue.text = when {
+            notifiable.isEmpty() -> getString(R.string.notif_active_queue_none)
+            extraCount > 0 -> getString(R.string.notif_active_queue_multi_fmt, primary, extraCount)
+            else -> getString(R.string.notif_active_queue_fmt, primary)
+        }
+    }
+
+    private fun updateDeliveryDiagnostics() {
+        val permOk = PowerNotificationManager.hasNotificationPermission(this)
+        tvDiagPerm.text = getString(if (permOk) R.string.notif_diag_perm_ok else R.string.notif_diag_perm_warn)
+        tvDiagPerm.setTextColor(Color.parseColor(if (permOk) "#D1FAE5" else "#FDE68A"))
+
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryOk = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        tvDiagBattery.text = getString(if (batteryOk) R.string.notif_diag_battery_ok else R.string.notif_diag_battery_warn)
+        tvDiagBattery.setTextColor(Color.parseColor(if (batteryOk) "#D1FAE5" else "#FDE68A"))
+
+        val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        val alarmOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am?.canScheduleExactAlarms() == true
+        } else {
+            true
+        }
+        tvDiagAlarm.text = getString(if (alarmOk) R.string.notif_diag_alarm_ok else R.string.notif_diag_alarm_warn)
+        tvDiagAlarm.setTextColor(Color.parseColor(if (alarmOk) "#D1FAE5" else "#FDE68A"))
+    }
+
+    private fun openBatteryOptimizationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                )
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openAppDetailsSettings()
+    }
+
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showXiaomiGuideDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.xiaomi_guide_dialog_title))
+            .setMessage(getString(R.string.xiaomi_guide_dialog_body))
+            .setPositiveButton(getString(R.string.xiaomi_guide_btn_open)) { _, _ ->
+                val autostartOpened = try {
+                    startActivity(
+                        Intent().apply {
+                            component = ComponentName(
+                                "com.miui.securitycenter",
+                                "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                            )
+                        }
+                    )
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                if (!autostartOpened) {
+                    openAppDetailsSettings()
+                }
+            }
+            .setNegativeButton(getString(R.string.btn_close), null)
+            .show()
     }
 
     private fun updateNotificationPermissionBanner() {
@@ -664,8 +850,10 @@ class SettingsActivity : AppCompatActivity() {
         val emergency = PowerNotificationManager.isEmergencyNotifEnabled(this)
         val lead = PowerNotificationManager.getLeadMinutes(this)
 
+        val hasPerm = PowerNotificationManager.hasNotificationPermission(this)
+        val palette = AppTheme.getPalette(this)
         tvNotifMenuSubtitle.text = when {
-            !PowerNotificationManager.hasNotificationPermission(this) ->
+            !hasPerm ->
                 getString(R.string.settings_notif_subtitle_perm)
             !reminders && !schedule && !sensor && !emergency ->
                 getString(R.string.settings_notif_subtitle_off)
@@ -674,6 +862,11 @@ class SettingsActivity : AppCompatActivity() {
             else ->
                 getString(R.string.settings_notif_subtitle_active)
         }
+        tvNotifMenuSubtitle.setTextColor(
+            if (!hasPerm) Color.parseColor("#FDE68A")
+            else if (!reminders && !schedule && !sensor && !emergency) Color.parseColor("#99FFFFFF")
+            else palette.powerOnAccent
+        )
     }
 
     private fun updateRepairsMenuSubtitle() {
@@ -681,6 +874,7 @@ class SettingsActivity : AppCompatActivity() {
         val matchedCount = cachedRepairs.count {
             AddressMatcher.findMatchingUserAddresses(this, it.addresses).isNotEmpty()
         }
+        val palette = AppTheme.getPalette(this)
         when {
             matchedCount > 0 -> {
                 ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#FBBF24"))
@@ -688,19 +882,19 @@ class SettingsActivity : AppCompatActivity() {
                 tvRepairsMenuSubtitle.setTextColor(Color.parseColor("#FBBF24"))
             }
             addrs.isEmpty() && cachedRepairs.isEmpty() -> {
-                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
                 tvRepairsMenuSubtitle.text = getString(R.string.settings_repairs_subtitle_empty)
                 tvRepairsMenuSubtitle.setTextColor(Color.parseColor("#99FFFFFF"))
             }
             else -> {
-                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+                ivRepairsMenuIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
                 tvRepairsMenuSubtitle.text = getString(
                     R.string.settings_repairs_subtitle_info_fmt,
                     addrs.size,
                     cachedRepairs.size
                 )
                 tvRepairsMenuSubtitle.setTextColor(
-                    Color.parseColor(if (addrs.isNotEmpty()) "#2DD4BF" else "#99FFFFFF")
+                    if (addrs.isNotEmpty()) palette.powerOnAccent else Color.parseColor("#99FFFFFF")
                 )
             }
         }
@@ -953,6 +1147,7 @@ class SettingsActivity : AppCompatActivity() {
         getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(PowerNotificationManager.KEY_NOTIF_REMINDERS, switchNotifReminders.isChecked)
             .putInt(PowerNotificationManager.KEY_NOTIF_LEAD_MINUTES, selectedLeadMinutes)
+            .putBoolean(PowerNotificationManager.KEY_NOTIF_REMINDERS_ALL_FAVS, switchNotifRemindersAll.isChecked)
             .putBoolean(PowerNotificationManager.KEY_NOTIF_SCHEDULE, switchNotifSchedule.isChecked)
             .putBoolean(PowerNotificationManager.KEY_NOTIF_SENSOR, switchNotifSensor.isChecked)
             .putBoolean(PowerNotificationManager.KEY_NOTIF_EMERGENCY, switchNotifEmergency.isChecked)

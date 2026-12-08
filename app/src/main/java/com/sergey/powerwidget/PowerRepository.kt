@@ -470,9 +470,7 @@ object PowerRepository {
             json.optString("day_ru", "")
         }
         val totalOffStr = formatDuration(ctx, totalOffMinutes(todayList))
-        val isEmergency = json.optBoolean("emergency", false)
-        val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
-        val urgentNote = json.optString("urgent_note", "").trim()
+        val (isEmergency, emergencyText, urgentNote) = resolveQueueAlerts(queue, json, activeQ, allowTodayAlerts = true)
         val scheduleUpdatedAt = json.optString("schedule_updated_at", "").trim()
         val repairs = parseRepairs(json.optJSONArray("repairs"))
 
@@ -590,9 +588,9 @@ object PowerRepository {
             else -> ctx.getString(R.string.sensor_offline_no_sensor)
         }
         val widgetSensorText = if (hasSensor) ctx.getString(R.string.widget_sensor_offline) else ""
-        val isEmergency = (cachedDate == todayIso) && json.optBoolean("emergency", false)
-        val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
-        val urgentNote = if (cachedDate == todayIso) json.optString("urgent_note", "").trim() else ""
+        val (isEmergency, emergencyText, urgentNote) = resolveQueueAlerts(
+            queue, json, activeQ, allowTodayAlerts = (cachedDate == todayIso)
+        )
         val scheduleUpdatedAt = if (cachedDate == todayIso) json.optString("schedule_updated_at", "").trim() else ""
         val repairs = if (cachedDate == todayIso) filterActiveRepairs(parseRepairs(json.optJSONArray("repairs")), cal) else emptyList()
 
@@ -871,6 +869,70 @@ object PowerRepository {
         } else {
             ((targetMin - nowMin) + 1440) % 1440
         }
+    }
+
+    private val subQueueRegex = Regex("(?<!\\d)([1-6]\\.[12])(?!\\d)")
+    private val groupQueueRegex = Regex(
+        "(?:(?:під)?черг\\w*|очеред\\w*)\\s*(?:№\\s*)?([1-6])(?!\\s*[.,]\\s*\\d|\\d)|([1-6])(?:-?[їяю])?\\s*(?:під)?черг\\w*",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Проверяет, относится ли текст изменения/аварии к выбранной очереди [queue]:
+     * если в тексте указаны конкретные очереди (например `4.1` или `4 черга`),
+     * пропускает уведомление только для них; общие сообщения без номера очереди подходят всем.
+     */
+    fun isTextRelevantToQueue(text: String, queue: String): Boolean {
+        if (text.isBlank()) return false
+        val subMatches = subQueueRegex.findAll(text).map { it.groupValues[1] }.toSet()
+        if (subMatches.isNotEmpty()) {
+            return queue in subMatches
+        }
+        val groupMatches = groupQueueRegex.findAll(text)
+            .mapNotNull { m -> m.groupValues[1].ifEmpty { m.groupValues[2] }.takeIf { it.isNotEmpty() } }
+            .toSet()
+        if (groupMatches.isNotEmpty()) {
+            val myGroup = queue.substringBefore('.')
+            return myGroup in groupMatches
+        }
+        return true
+    }
+
+    /** Извлекает флаги экстренных отключений и заметки об изменениях строго для очереди [queue]. */
+    private fun resolveQueueAlerts(
+        queue: String,
+        json: JSONObject,
+        activeQ: JSONObject,
+        allowTodayAlerts: Boolean
+    ): Triple<Boolean, String, String> {
+        if (!allowTodayAlerts) return Triple(false, "", "")
+
+        val rawUrgent = if (activeQ.has("urgent_note")) {
+            activeQ.optString("urgent_note", "").trim()
+        } else {
+            json.optString("urgent_note", "").trim()
+        }
+        val urgentNote = if (rawUrgent.isNotEmpty() && isTextRelevantToQueue(rawUrgent, queue)) {
+            rawUrgent
+        } else {
+            ""
+        }
+
+        val rawEm = if (activeQ.has("emergency")) {
+            activeQ.optBoolean("emergency", false)
+        } else {
+            json.optBoolean("emergency", false)
+        }
+        val rawEmText = if (activeQ.has("emergency_text")) {
+            activeQ.optString("emergency_text", "").trim()
+        } else {
+            json.optString("emergency_text", "").trim()
+        }
+        val emRelevant = rawEm && (rawEmText.isEmpty() || isTextRelevantToQueue(rawEmText, queue))
+        val isEmergency = emRelevant
+        val emergencyText = if (emRelevant) rawEmText else ""
+
+        return Triple(isEmergency, emergencyText, urgentNote)
     }
 
     fun formatDuration(context: Context, totalMinutes: Int): String {

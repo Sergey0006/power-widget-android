@@ -203,8 +203,7 @@ object PowerNotificationManager {
     /** Отправляет тестовое уведомление для проверки работы. */
     fun showTestNotification(context: Context) {
         val ctx = LocaleHelper.wrap(context)
-        val queue = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        val queue = QueuePrefs.getPrimaryQueue(ctx)
         val lead = getLeadMinutes(ctx)
         postNotification(
             ctx,
@@ -226,8 +225,8 @@ object PowerNotificationManager {
         val ctx = LocaleHelper.wrap(context)
         val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
 
-        // Защита от уведомлений по другим очередям с отдельных виджетов
-        val activeQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        // Защита от уведомлений по другим очередям с отдельных виджетов и временного просмотра
+        val activeQueue = QueuePrefs.getPrimaryQueue(ctx)
         if (status.queue != activeQueue) return
 
         val q = status.queue

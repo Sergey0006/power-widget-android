@@ -13,15 +13,306 @@ import android.widget.RemoteViews
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
+/** Общий рендерер для цветных виджетов (ColorPowerWidgetProvider и StripPowerWidgetProvider). */
+internal fun buildColorViews(
+    context: Context,
+    ctx: Context,
+    providerClass: Class<*>,
+    appWidgetId: Int,
+    options: Bundle,
+    status: PowerStatusData?,
+    showTimer: Boolean,
+    showSensor: Boolean,
+    showTimeline: Boolean,
+    alphaInt: Int,
+    preferStripWhenShort: Boolean,
+    defaultW: Int,
+    defaultH: Int,
+    requestOffset: Int,
+    showUpdatingLabel: Boolean = false,
+    showNetworkError: Boolean = false
+): RemoteViews {
+    val plan = WidgetLayoutHelper.buildPlan(
+        context = context,
+        options = options,
+        status = status,
+        showSensor = showSensor,
+        showTimer = showTimer,
+        showTimeline = showTimeline,
+        isColor = true,
+        preferStripWhenShort = preferStripWhenShort,
+        defaultW = defaultW,
+        defaultH = defaultH
+    )
+
+    val layoutId = when (plan.tier) {
+        WidgetTier.STRIP -> R.layout.widget_power_strip
+        WidgetTier.SMALL -> R.layout.widget_power_color_small
+        WidgetTier.MEDIUM -> R.layout.widget_power_color
+        WidgetTier.LARGE, WidgetTier.FULLSCREEN -> R.layout.widget_power_color_large
+    }
+
+    val views = RemoteViews(context.packageName, layoutId)
+    views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+
+    val openAppIntent = Intent(context, MainActivity::class.java)
+    val openAppPendingIntent = PendingIntent.getActivity(
+        context,
+        appWidgetId + requestOffset,
+        openAppIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+
+    val configIntent = Intent(context, WidgetConfigActivity::class.java).apply {
+        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+    }
+    val configPendingIntent = PendingIntent.getActivity(
+        context,
+        appWidgetId + requestOffset + 4000,
+        configIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
+
+    if (layoutId != R.layout.widget_power_color_small) {
+        val refreshIntent = Intent(context, providerClass).apply {
+            action = PowerWidgetProvider.ACTION_REFRESH
+        }
+        val refreshPendingIntent = PendingIntent.getBroadcast(
+            context,
+            appWidgetId + requestOffset + 1000,
+            refreshIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPendingIntent)
+        if (showUpdatingLabel) {
+            views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+        } else if (showNetworkError) {
+            views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
+        }
+    }
+
+    if (status != null) {
+        if (layoutId == R.layout.widget_power_strip) {
+            StripPowerWidgetProvider.bindStripViews(ctx, views, plan, status, showTimer, showSensor, alphaInt)
+        } else {
+            ColorPowerWidgetProvider.bindExpandedOrSmallColorViews(
+                ctx = ctx,
+                views = views,
+                layoutId = layoutId,
+                plan = plan,
+                status = status,
+                showTimer = showTimer,
+                showSensor = showSensor,
+                showTimeline = showTimeline,
+                alphaInt = alphaInt
+            )
+            if (showUpdatingLabel && layoutId != R.layout.widget_power_color_small) {
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+            }
+        }
+    }
+    return views
+}
+
 /**
  * Провайдер цветного виджета (карточка в стиле главного экрана приложения:
  * зелёный градиент при наличии света, красный при отключении).
+ * Поддерживает плавное масштабирование от полоски 5×1 до полноэкранной панели.
  */
 class ColorPowerWidgetProvider : AppWidgetProvider() {
 
     companion object {
         fun updateAppWidgetStatic(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
             ColorPowerWidgetProvider().updateAppWidget(context, appWidgetManager, appWidgetId)
+        }
+
+        /** Заполняет Small, Medium, Large и Fullscreen макеты цветного виджета с учётом бюджета высоты и ширины. */
+        fun bindExpandedOrSmallColorViews(
+            ctx: Context,
+            views: RemoteViews,
+            layoutId: Int,
+            plan: WidgetLayoutPlan,
+            status: PowerStatusData,
+            showTimer: Boolean,
+            showSensor: Boolean,
+            showTimeline: Boolean,
+            alphaInt: Int
+        ) {
+            val scale = plan.scale
+            val isSmall = (layoutId == R.layout.widget_power_color_small)
+            val isLarge = (layoutId == R.layout.widget_power_color_large)
+
+            val padPx = WidgetLayoutHelper.dpToPx(ctx, plan.paddingDp)
+            views.setViewPadding(R.id.widget_content, padPx, padPx, padPx, padPx)
+
+            val queueLabel = if (plan.shortQueueTitle) {
+                "⚡️ ${ctx.getString(R.string.queue_short_fmt, status.queue)}"
+            } else {
+                "⚡️ ${ctx.getString(R.string.queue_fmt, status.queue)}"
+            }
+            views.setTextViewText(R.id.widget_queue_title, queueLabel)
+
+            views.setImageViewResource(
+                R.id.widget_background,
+                if (status.isPowerOn) R.drawable.bg_hero_on else R.drawable.bg_hero_off
+            )
+            views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+
+            if (isSmall) {
+                val title = ctx.getString(if (status.isPowerOn) R.string.power_on_title else R.string.power_off_title)
+                views.setTextViewText(
+                    R.id.widget_status_text,
+                    if (status.isPowerOn) "💡 $title" else "🕯️ $title"
+                )
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 11f, scale, 9f, 14f)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 14.5f, scale, 11f, 18f)
+
+                val compactEvent = if (status.isEmergency || (showTimer && status.nextEventText.isNotEmpty())) {
+                    WidgetLayoutHelper.formatCompactNextEvent(ctx, status, ultraCompact = true)
+                } else {
+                    ""
+                }
+                if (compactEvent.isNotEmpty()) {
+                    views.setTextViewText(R.id.widget_next_event, compactEvent)
+                    views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_next_event, 11f, scale, 9f, 13.5f)
+                } else {
+                    views.setViewVisibility(R.id.widget_next_event, View.GONE)
+                }
+                return
+            }
+
+            // Шапка (Medium / Large / Fullscreen)
+            val timeLabel = if (status.isFromCache) {
+                ctx.getString(R.string.widget_offline_fmt, status.nowTime)
+            } else {
+                status.nowTime
+            }
+            views.setTextViewText(R.id.widget_updated_at, timeLabel)
+
+            val title = ctx.getString(if (status.isPowerOn) R.string.power_on_title else R.string.power_off_title)
+            if (plan.hideHeroIcon) {
+                views.setViewVisibility(R.id.widget_status_icon, View.GONE)
+                views.setTextViewText(
+                    R.id.widget_status_text,
+                    if (status.isPowerOn) "💡 $title" else "🕯️ $title"
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_status_icon, View.VISIBLE)
+                views.setTextViewText(R.id.widget_status_icon, if (status.isPowerOn) "💡" else "🕯️")
+                views.setTextViewText(R.id.widget_status_text, title)
+            }
+
+            if (isLarge) {
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 13f, scale, 10.5f, 19f)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_updated_at, 11f, scale, 9.5f, 16f)
+                if (!plan.hideHeroIcon) {
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_icon, 22f, scale, 16f, 34f)
+                }
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 20f, scale, 15f, 32f)
+            } else {
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 12.5f, scale, 10f, 15f)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_updated_at, 11f, scale, 9f, 12.5f)
+                if (!plan.hideHeroIcon) {
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_icon, 20f, scale, 15f, 22f)
+                }
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 18.5f, scale, 14f, 20f)
+            }
+
+            // Таймер или экстренная тревога
+            val nextStr = if (status.isEmergency || (showTimer && status.nextEventText.isNotEmpty())) {
+                WidgetLayoutHelper.formatCompactNextEvent(ctx, status, ultraCompact = plan.ultraCompactTimer)
+            } else {
+                ""
+            }
+            if (nextStr.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_next_event, nextStr)
+                views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(
+                    views,
+                    R.id.widget_next_event,
+                    if (isLarge) 12f else 11.5f,
+                    scale,
+                    9.5f,
+                    if (isLarge) 18f else 13f
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_next_event, View.GONE)
+            }
+
+            // Прогресс-бар текущего интервала
+            val scheduleList = status.scheduleToday
+            val progress = PowerRepository.segmentProgress(scheduleList, status.nowTime)
+            if (progress != null) {
+                views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
+                views.setProgressBar(R.id.widget_progress, 1000, (progress * 1000).toInt(), false)
+            } else {
+                views.setViewVisibility(R.id.widget_progress, View.GONE)
+            }
+
+            // Датчик
+            if (showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_sensor_line, status.widgetSensorText)
+                views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(
+                    views,
+                    R.id.widget_sensor_line,
+                    11f,
+                    scale,
+                    9f,
+                    if (isLarge) 16.5f else 12f
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+            }
+
+            // График на сегодня
+            if (isLarge) {
+                views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_timeline_title, 11f, scale, 9.5f, 16.5f)
+            }
+            if (showTimeline && scheduleList.isNotEmpty()) {
+                val timelineStr = WidgetLayoutHelper.formatTimelineForPlan(scheduleList, plan)
+                views.setTextViewText(R.id.widget_timeline_text, timelineStr)
+                views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(
+                    views,
+                    R.id.widget_timeline_text,
+                    11f,
+                    scale,
+                    9f,
+                    if (isLarge) 16.5f else 12f
+                )
+            } else {
+                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+            }
+
+            // Расширенные блоки на большом / полноэкранном виджете (баланс суток + график на завтра)
+            if (isLarge) {
+                val balanceStr = if (plan.showBalance) WidgetLayoutHelper.formatDayBalanceLine(ctx, status) else ""
+                if (balanceStr.isNotEmpty()) {
+                    views.setTextViewText(R.id.widget_balance_line, balanceStr)
+                    views.setViewVisibility(R.id.widget_balance_line, View.VISIBLE)
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_balance_line, 11f, scale, 9.5f, 16.5f)
+                } else {
+                    views.setViewVisibility(R.id.widget_balance_line, View.GONE)
+                }
+
+                if (plan.showTomorrow && status.scheduleTomorrow.isNotEmpty()) {
+                    views.setTextViewText(R.id.widget_tomorrow_title, ctx.getString(R.string.widget_tomorrow_title))
+                    views.setTextViewText(
+                        R.id.widget_tomorrow_text,
+                        WidgetLayoutHelper.formatTimelineForPlan(status.scheduleTomorrow, plan)
+                    )
+                    views.setViewVisibility(R.id.widget_tomorrow_layout, View.VISIBLE)
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_tomorrow_title, 11f, scale, 9.5f, 16.5f)
+                    WidgetLayoutHelper.setScaledSp(views, R.id.widget_tomorrow_text, 11f, scale, 9.5f, 16.5f)
+                } else {
+                    views.setViewVisibility(R.id.widget_tomorrow_layout, View.GONE)
+                }
+            }
         }
     }
 
@@ -41,7 +332,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        updateAppWidget(context, appWidgetManager, appWidgetId)
+        updateAppWidget(context, appWidgetManager, appWidgetId, overrideOptions = newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -77,7 +368,8 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         pendingResult: BroadcastReceiver.PendingResult? = null,
-        remaining: AtomicInteger? = null
+        remaining: AtomicInteger? = null,
+        overrideOptions: Bundle? = null
     ) {
         val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -104,66 +396,29 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
             prefs.getInt(PowerWidgetProvider.KEY_WIDGET_TRANSPARENCY, PowerWidgetProvider.DEFAULT_WIDGET_TRANSPARENCY)
         ).coerceIn(0, 100)
 
-        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 100)
-
-        val layoutId = when {
-            minHeight < 90 || minWidth < 160 -> R.layout.widget_power_color_small
-            minHeight >= 140 && minWidth >= 220 -> R.layout.widget_power_color_large
-            else -> R.layout.widget_power_color
-        }
-
-        val views = RemoteViews(context.packageName, layoutId)
-
+        val options = overrideOptions ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
         val alphaInt = (255 * (100 - transparency)) / 100
-        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-
-        // Клик по карточке открывает приложение
-        val openAppIntent = Intent(context, MainActivity::class.java)
-        val openAppPendingIntent = PendingIntent.getActivity(
-            context,
-            appWidgetId + 1000,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
-
-        // Клик по названию очереди открывает настройки именно этого виджета
-        val configIntent = Intent(context, WidgetConfigActivity::class.java).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        }
-        val configPendingIntent = PendingIntent.getActivity(
-            context,
-            appWidgetId + 6000,
-            configIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
-
         val ctx = LocaleHelper.wrap(context)
 
-        // Сразу показываем пересчитанный офлайн-кэш, если он уже есть
-        PowerRepository.getCachedStatus(ctx, queue)?.let { cached ->
-            applyStatusToViews(ctx, views, layoutId, cached, showTimer, showSensor, showTimeline, alphaInt)
-        }
-
-        // Клик по кнопке обновления
-        if (layoutId != R.layout.widget_power_color_small) {
-            val refreshIntent = Intent(context, ColorPowerWidgetProvider::class.java).apply {
-                action = PowerWidgetProvider.ACTION_REFRESH
-            }
-            val refreshPendingIntent = PendingIntent.getBroadcast(
-                context,
-                appWidgetId + 2000,
-                refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPendingIntent)
-            views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
-        }
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        val cached = PowerRepository.getCachedStatus(ctx, queue)
+        val initialViews = buildColorViews(
+            context = context,
+            ctx = ctx,
+            providerClass = ColorPowerWidgetProvider::class.java,
+            appWidgetId = appWidgetId,
+            options = options,
+            status = cached,
+            showTimer = showTimer,
+            showSensor = showSensor,
+            showTimeline = showTimeline,
+            alphaInt = alphaInt,
+            preferStripWhenShort = false,
+            defaultW = 260,
+            defaultH = 120,
+            requestOffset = 1000,
+            showUpdatingLabel = true
+        )
+        appWidgetManager.updateAppWidget(appWidgetId, initialViews)
 
         thread {
             try {
@@ -177,15 +432,25 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                     PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
                     NotificationScheduler.scheduleReminders(ctx)
                 }
-                val status = outcome.status ?: PowerRepository.getCachedStatus(ctx, queue)
-                if (status != null) {
-                    applyStatusToViews(ctx, views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                } else if (layoutId != R.layout.widget_power_color_small) {
-                    views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
-                    views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                }
+                val status = outcome.status ?: cached
+                val updatedViews = buildColorViews(
+                    context = context,
+                    ctx = ctx,
+                    providerClass = ColorPowerWidgetProvider::class.java,
+                    appWidgetId = appWidgetId,
+                    options = options,
+                    status = status,
+                    showTimer = showTimer,
+                    showSensor = showSensor,
+                    showTimeline = showTimeline,
+                    alphaInt = alphaInt,
+                    preferStripWhenShort = false,
+                    defaultW = 260,
+                    defaultH = 120,
+                    requestOffset = 1000,
+                    showNetworkError = (status == null)
+                )
+                appWidgetManager.updateAppWidget(appWidgetId, updatedViews)
             } finally {
                 if (pendingResult != null && (remaining == null || remaining.decrementAndGet() <= 0)) {
                     try {
@@ -193,94 +458,6 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                     } catch (_: Exception) {
                     }
                 }
-            }
-        }
-    }
-
-    private fun applyStatusToViews(
-        ctx: Context,
-        views: RemoteViews,
-        layoutId: Int,
-        status: PowerStatusData,
-        showTimer: Boolean,
-        showSensor: Boolean,
-        showTimeline: Boolean,
-        alphaInt: Int
-    ) {
-        views.setTextViewText(R.id.widget_queue_title, "⚡️ ${ctx.getString(R.string.queue_fmt, status.queue)}")
-        if (layoutId != R.layout.widget_power_color_small) {
-            val timeLabel = if (status.isFromCache) {
-                ctx.getString(R.string.widget_offline_fmt, status.nowTime)
-            } else {
-                status.nowTime
-            }
-            views.setTextViewText(R.id.widget_updated_at, timeLabel)
-        }
-
-        // Цвет фона и текст статуса (после смены ресурса обязательно восстанавливаем прозрачность)
-        views.setImageViewResource(
-            R.id.widget_background,
-            if (status.isPowerOn) R.drawable.bg_hero_on else R.drawable.bg_hero_off
-        )
-        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-
-        if (layoutId == R.layout.widget_power_color_small) {
-            val title = ctx.getString(if (status.isPowerOn) R.string.power_on_title else R.string.power_off_title)
-            views.setTextViewText(
-                R.id.widget_status_text,
-                if (status.isPowerOn) "💡 $title" else "🕯️ $title"
-            )
-        } else {
-            views.setTextViewText(R.id.widget_status_icon, if (status.isPowerOn) "💡" else "🕯️")
-            views.setTextViewText(
-                R.id.widget_status_text,
-                ctx.getString(if (status.isPowerOn) R.string.power_on_title else R.string.power_off_title)
-            )
-        }
-
-        // Таймер до следующей смены или тревога при экстренных отключениях
-        if (status.isEmergency) {
-            views.setTextViewText(R.id.widget_next_event, ctx.getString(R.string.widget_emergency_text))
-            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
-        } else if (showTimer && status.nextEventText.isNotEmpty()) {
-            views.setTextViewText(R.id.widget_next_event, "⏳ ${status.nextEventText}")
-            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.widget_next_event, View.GONE)
-        }
-
-        if (layoutId != R.layout.widget_power_color_small) {
-            // Прогресс текущего интервала
-            val scheduleList = status.scheduleToday
-            val progress = PowerRepository.segmentProgress(scheduleList, status.nowTime)
-            if (progress != null) {
-                views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
-                views.setProgressBar(R.id.widget_progress, 1000, (progress * 1000).toInt(), false)
-            } else {
-                views.setViewVisibility(R.id.widget_progress, View.GONE)
-            }
-
-            // Датчик
-            if (showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
-                views.setTextViewText(R.id.widget_sensor_line, status.widgetSensorText)
-                views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
-            } else {
-                views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
-            }
-
-            // График на сегодня
-            if (layoutId == R.layout.widget_power_color_large) {
-                views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
-            }
-            if (showTimeline && scheduleList.isNotEmpty()) {
-                val timelineStr = PowerRepository.formatWidgetTimeline(
-                    scheduleList,
-                    isLarge = (layoutId == R.layout.widget_power_color_large)
-                )
-                views.setTextViewText(R.id.widget_timeline_text, timelineStr)
-                views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
-            } else {
-                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
             }
         }
     }

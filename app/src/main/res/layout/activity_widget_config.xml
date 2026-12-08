@@ -44,53 +44,13 @@
             android:textStyle="bold" />
 
         <LinearLayout
+            android:id="@+id/cfg_queues_grid"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="18dp"
             android:background="@drawable/bg_glass_card"
-            android:orientation="horizontal"
-            android:padding="6dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/cfg_btn_q12"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="1.2"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:strokeColor="#33FFFFFF" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/cfg_btn_q21"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginHorizontal="6dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="2.1"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:strokeColor="#33FFFFFF" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/cfg_btn_q41"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="4.1"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:strokeColor="#33FFFFFF" />
-        </LinearLayout>
+            android:orientation="vertical"
+            android:padding="10dp" />
 
         <!-- Элементы и прозрачность -->
         <TextView

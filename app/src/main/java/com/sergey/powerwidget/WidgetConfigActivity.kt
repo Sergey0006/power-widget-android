@@ -4,15 +4,14 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 
 class WidgetConfigActivity : AppCompatActivity() {
@@ -20,9 +19,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var selectedQueue = "2.1"
 
-    private lateinit var btnQ12: MaterialButton
-    private lateinit var btnQ21: MaterialButton
-    private lateinit var btnQ41: MaterialButton
+    private lateinit var cfgQueuesGrid: LinearLayout
     private lateinit var switchSensor: SwitchMaterial
     private lateinit var switchTimer: SwitchMaterial
     private lateinit var switchTimeline: SwitchMaterial
@@ -56,9 +53,7 @@ class WidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
-        btnQ12 = findViewById(R.id.cfg_btn_q12)
-        btnQ21 = findViewById(R.id.cfg_btn_q21)
-        btnQ41 = findViewById(R.id.cfg_btn_q41)
+        cfgQueuesGrid = findViewById(R.id.cfg_queues_grid)
         switchSensor = findViewById(R.id.cfg_switch_sensor)
         switchTimer = findViewById(R.id.cfg_switch_timer)
         switchTimeline = findViewById(R.id.cfg_switch_timeline)
@@ -71,8 +66,11 @@ class WidgetConfigActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         selectedQueue = prefs.getString(
             "${PowerWidgetProvider.KEY_QUEUE}_$appWidgetId",
-            prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
-        ) ?: "2.1"
+            QueuePrefs.getPrimaryQueue(this)
+        ) ?: PowerWidgetProvider.DEFAULT_QUEUE
+        if (selectedQueue !in QueuePrefs.ALL_QUEUES) {
+            selectedQueue = PowerWidgetProvider.DEFAULT_QUEUE
+        }
         updateQueueButtonsUi()
 
         switchSensor.isChecked = prefs.getBoolean("widget_show_sensor_$appWidgetId", true)
@@ -88,10 +86,6 @@ class WidgetConfigActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        btnQ12.setOnClickListener { selectQueue("1.2") }
-        btnQ21.setOnClickListener { selectQueue("2.1") }
-        btnQ41.setOnClickListener { selectQueue("4.1") }
-
         seekTransparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 tvTransparency.text = getString(R.string.widget_cfg_transparency_fmt, progress)
@@ -105,29 +99,17 @@ class WidgetConfigActivity : AppCompatActivity() {
         }
     }
 
-    private fun selectQueue(q: String) {
-        selectedQueue = q
-        updateQueueButtonsUi()
-    }
-
     private fun updateQueueButtonsUi() {
-        val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
-        val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
-        val stroke = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
-        val strokePx = resources.displayMetrics.density.toInt().coerceAtLeast(1)
-        val inactiveText = Color.parseColor("#B8FFFFFF")
-
-        listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
-            if (q == selectedQueue) {
-                btn.backgroundTintList = activeBg
-                btn.strokeWidth = 0
-                btn.setTextColor(Color.WHITE)
-            } else {
-                btn.backgroundTintList = transparent
-                btn.strokeColor = stroke
-                btn.strokeWidth = strokePx
-                btn.setTextColor(inactiveText)
-            }
+        QueuePickerUi.renderQueueGrid(
+            context = this,
+            container = cfgQueuesGrid,
+            selectedQueues = setOf(selectedQueue),
+            primaryQueue = selectedQueue,
+            multiSelect = false,
+            columns = 4
+        ) { q ->
+            selectedQueue = q
+            updateQueueButtonsUi()
         }
     }
 
@@ -142,10 +124,13 @@ class WidgetConfigActivity : AppCompatActivity() {
 
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val providerClass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className
-        if (providerClass == ColorPowerWidgetProvider::class.java.name) {
-            ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
-        } else {
-            PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+        when (providerClass) {
+            ColorPowerWidgetProvider::class.java.name ->
+                ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+            StripPowerWidgetProvider::class.java.name ->
+                StripPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
+            else ->
+                PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, appWidgetId)
         }
 
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

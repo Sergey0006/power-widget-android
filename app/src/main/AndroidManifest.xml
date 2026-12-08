@@ -30,6 +30,12 @@
             android:name=".MainActivity"
             android:exported="true" />
 
+        <!-- Мастер первоначальной настройки при первом входе -->
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Активность конфигурации виджета -->
         <activity
             android:name=".WidgetConfigActivity"
@@ -47,7 +53,8 @@
         <!-- Виджет рабочего стола (классический) -->
         <receiver
             android:name=".PowerWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_classic_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.sergey.powerwidget.ACTION_REFRESH" />
@@ -69,6 +76,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/power_widget_color_info" />
+        </receiver>
+
+        <!-- Компактный горизонтальный виджет-полоска (5×1) -->
+        <receiver
+            android:name=".StripPowerWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sergey.powerwidget.ACTION_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/power_widget_strip_info" />
         </receiver>
 
         <!-- Планировщик локальных уведомлений и восстановление после перезагрузки -->

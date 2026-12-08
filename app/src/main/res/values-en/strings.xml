@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Power Monitor</string>
+    <string name="widget_classic_label">Dark card 4×2</string>
     <string name="widget_description">Power outage schedule and live sensor widget</string>
-    <string name="widget_color_label">Power Monitor (Color)</string>
+    <string name="widget_color_label">Color card 4×2</string>
     <string name="widget_color_description">Color card: green when power is on, red during outage</string>
+    <string name="widget_strip_label">Slim bar 5×1</string>
+    <string name="widget_strip_description">Compact full-width strip (can be resized taller)</string>
 
     <string name="queue_default">Queue 2.1</string>
     <string name="refresh">Refresh</string>
@@ -54,6 +57,7 @@
     <string name="label_sensor">SENSOR</string>
     <string name="label_balance">DAY BALANCE</string>
     <string name="label_wave">24H WAVE</string>
+    <string name="label_today">TODAY</string>
     <string name="label_tomorrow">TOMORROW</string>
     <string name="checking">Checking...</string>
     <string name="without_power_fmt">outage: %1$s</string>
@@ -86,6 +90,12 @@
     <string name="widget_offline_fmt">offline %1$s</string>
     <string name="widget_network_error">Network error</string>
     <string name="widget_timeline_title">Today\'s schedule:</string>
+    <string name="widget_tomorrow_title">Tomorrow\'s schedule:</string>
+    <string name="widget_tomorrow_short_prefix">tmrw </string>
+    <string name="widget_preview_status_badge">🟢 POWER ON</string>
+    <string name="widget_preview_timer">Outage at 15:00 (1h 50m)</string>
+    <string name="widget_preview_timer_short">⏳ 15:00 (1h 50m)</string>
+    <string name="widget_preview_sensor">📡 Sensor: 🟢 Power on</string>
 
     <string name="toast_offline_fallback">No network — showing offline schedule</string>
     <string name="toast_connection_error">Connection error</string>
@@ -284,6 +294,7 @@
     <string name="settings_repairs_list_empty">✅ No planned or emergency works in the city right now</string>
     <string name="btn_all_repairs_and_addresses">🔧 All works &amp; my addresses</string>
     <string name="repairs_banner_matched_one_fmt">%1$s • tap for details</string>
+    <string name="sensor_waiting_signal_fmt">Waiting for sensor signal (queue %1$s)...</string>
 
     <string name="splash_subtitle">CEK schedules &amp; power sensor</string>
     <string name="splash_step_init">Preparing data...</string>
@@ -292,4 +303,29 @@
     <string name="splash_step_update_found_fmt">Update v%1$s available!</string>
     <string name="splash_step_ready">Ready</string>
     <string name="splash_version_fmt">Version %1$s</string>
+
+    <string name="onb_step_fmt">Step %1$d of 3</string>
+    <string name="onb_lang_title">Оберіть мову\nВыберите язык\nChoose language</string>
+    <string name="onb_lang_subtitle">Tap a language to proceed straight to queue selection</string>
+    <string name="onb_queues_title">Select CEK queues</string>
+    <string name="onb_queues_subtitle">Pick up to 4 queues for quick access at the top of the home screen. 📡 marks queues with a live sensor.</string>
+    <string name="onb_primary_hint">★ PRIMARY (FOR ALERTS)</string>
+    <string name="onb_selected_count_fmt">Selected: %1$d of 4</string>
+    <string name="onb_pick_at_least_one">Select at least one queue</string>
+    <string name="onb_max_favorites_toast">You can select up to 4 queues</string>
+    <string name="onb_btn_back">Back</string>
+    <string name="onb_btn_next">Next</string>
+    <string name="onb_btn_skip">Skip</string>
+    <string name="onb_btn_done">Done</string>
+    <string name="onb_addr_title">Address for repairs</string>
+    <string name="onb_addr_subtitle">Optional. Enter a street and house in Zhovti Vody to get alerted when CEK maintenance affects your address.</string>
+
+    <string name="settings_queues_title">Queues &amp; favorites</string>
+    <string name="settings_queues_subtitle_fmt">Primary: ★ %1$s • Quick access: %2$s</string>
+    <string name="queues_grid_header">ALL CEK QUEUES (1.1 – 6.2)</string>
+    <string name="queues_primary_header">★ PRIMARY QUEUE (FOR ALERTS)</string>
+    <string name="queues_save_btn">Save favorites</string>
+    <string name="toast_queues_saved">Favorite queues saved</string>
+    <string name="widget_all_queues_hint">All other CEK queues</string>
+    <string name="content_edit_favorites">Edit favorite queues</string>
 </resources>

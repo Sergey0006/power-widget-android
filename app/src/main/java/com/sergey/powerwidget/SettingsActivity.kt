@@ -37,11 +37,13 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 
 class SettingsActivity : AppCompatActivity() {
 
-    private enum class Section { MENU, WIDGETS, NOTIFICATIONS, REPAIRS, OTHER }
+    private enum class Section { MENU, QUEUES, WIDGETS, NOTIFICATIONS, REPAIRS, OTHER }
 
     private var currentSection = Section.MENU
     private var selectedQueue = "2.1"
     private var initialQueue = "2.1"
+    private val editFavorites = mutableListOf<String>()
+    private var editPrimaryQueue = "2.1"
     private var selectedLeadMinutes = 15
     private var cachedRepairs: List<RepairOutageItem> = emptyList()
     private var suppressStreetSuggestions = false
@@ -52,13 +54,23 @@ class SettingsActivity : AppCompatActivity() {
 
     // Контейнеры разделов
     private lateinit var menuHub: View
+    private lateinit var sectionQueues: View
     private lateinit var sectionWidgets: View
     private lateinit var sectionNotifications: View
     private lateinit var sectionRepairs: View
     private lateinit var sectionOther: View
 
     // Пункты меню
+    private lateinit var menuItemQueues: View
+    private lateinit var tvQueuesMenuSubtitle: TextView
     private lateinit var menuItemWidgets: View
+
+    // Раздел избранных очередей
+    private lateinit var settingsQueuesGrid: LinearLayout
+    private lateinit var tvQueuesCount: TextView
+    private lateinit var settingsQueuesPrimaryBlock: View
+    private lateinit var settingsQueuesPrimaryChips: LinearLayout
+    private lateinit var btnSaveQueues: MaterialButton
     private lateinit var menuItemNotifications: View
     private lateinit var tvNotifMenuSubtitle: TextView
     private lateinit var menuItemLanguage: View
@@ -94,9 +106,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnSaveNotifications: Button
 
     // Настройка виджетов
-    private lateinit var btnQ12: MaterialButton
-    private lateinit var btnQ21: MaterialButton
-    private lateinit var btnQ41: MaterialButton
+    private lateinit var settingsWidgetQueuesGrid: LinearLayout
     private lateinit var switchSensor: SwitchMaterial
     private lateinit var switchTimer: SwitchMaterial
     private lateinit var switchTimeline: SwitchMaterial
@@ -150,10 +160,10 @@ class SettingsActivity : AppCompatActivity() {
         setupListeners()
         updatePreview()
         cachedRepairs = PowerRepository.getCachedRepairs(this)
-        val startSection = if (intent.getStringExtra(EXTRA_OPEN_SECTION) == SECTION_REPAIRS) {
-            Section.REPAIRS
-        } else {
-            Section.MENU
+        val startSection = when (intent.getStringExtra(EXTRA_OPEN_SECTION)) {
+            SECTION_REPAIRS -> Section.REPAIRS
+            SECTION_QUEUES -> Section.QUEUES
+            else -> Section.MENU
         }
         openSection(startSection)
 
@@ -174,12 +184,21 @@ class SettingsActivity : AppCompatActivity() {
         headerTitle = findViewById(R.id.settings_header_title)
 
         menuHub = findViewById(R.id.settings_menu_hub)
+        sectionQueues = findViewById(R.id.section_queues)
         sectionWidgets = findViewById(R.id.section_widgets)
         sectionNotifications = findViewById(R.id.section_notifications)
         sectionRepairs = findViewById(R.id.section_repairs)
         sectionOther = findViewById(R.id.section_other)
 
+        menuItemQueues = findViewById(R.id.menu_item_queues)
+        tvQueuesMenuSubtitle = findViewById(R.id.tv_queues_menu_subtitle)
         menuItemWidgets = findViewById(R.id.menu_item_widgets)
+
+        settingsQueuesGrid = findViewById(R.id.settings_queues_grid)
+        tvQueuesCount = findViewById(R.id.settings_tv_queues_count)
+        settingsQueuesPrimaryBlock = findViewById(R.id.settings_queues_primary_block)
+        settingsQueuesPrimaryChips = findViewById(R.id.settings_queues_primary_chips)
+        btnSaveQueues = findViewById(R.id.settings_btn_save_queues)
         menuItemNotifications = findViewById(R.id.menu_item_notifications)
         tvNotifMenuSubtitle = findViewById(R.id.tv_notif_menu_subtitle)
         menuItemLanguage = findViewById(R.id.menu_item_language)
@@ -212,9 +231,7 @@ class SettingsActivity : AppCompatActivity() {
         btnTestNotification = findViewById(R.id.btn_test_notification)
         btnSaveNotifications = findViewById(R.id.btn_save_notifications)
 
-        btnQ12 = findViewById(R.id.settings_btn_q12)
-        btnQ21 = findViewById(R.id.settings_btn_q21)
-        btnQ41 = findViewById(R.id.settings_btn_q41)
+        settingsWidgetQueuesGrid = findViewById(R.id.settings_widget_queues_grid)
         switchSensor = findViewById(R.id.settings_switch_sensor)
         switchTimer = findViewById(R.id.settings_switch_timer)
         switchTimeline = findViewById(R.id.settings_switch_timeline)
@@ -263,6 +280,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun openSection(section: Section) {
         currentSection = section
         menuHub.visibility = if (section == Section.MENU) View.VISIBLE else View.GONE
+        sectionQueues.visibility = if (section == Section.QUEUES) View.VISIBLE else View.GONE
         sectionWidgets.visibility = if (section == Section.WIDGETS) View.VISIBLE else View.GONE
         sectionNotifications.visibility = if (section == Section.NOTIFICATIONS) View.VISIBLE else View.GONE
         sectionRepairs.visibility = if (section == Section.REPAIRS) View.VISIBLE else View.GONE
@@ -270,14 +288,17 @@ class SettingsActivity : AppCompatActivity() {
 
         headerTitle.text = when (section) {
             Section.MENU -> getString(R.string.settings_title)
+            Section.QUEUES -> getString(R.string.settings_queues_title)
             Section.WIDGETS -> getString(R.string.settings_widgets_title)
             Section.NOTIFICATIONS -> getString(R.string.settings_notif_title)
             Section.REPAIRS -> getString(R.string.settings_repairs_title)
             Section.OTHER -> getString(R.string.settings_other_title)
         }
-        if (section == Section.NOTIFICATIONS) {
+        if (section == Section.QUEUES) {
+            renderQueuesEditor()
+        } else if (section == Section.NOTIFICATIONS) {
             updateNotificationPermissionBanner()
-            tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, selectedQueue)
+            tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, QueuePrefs.getPrimaryQueue(this))
         } else if (section == Section.REPAIRS) {
             renderSavedAddresses()
             renderCityRepairs()
@@ -289,7 +310,11 @@ class SettingsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
         selectedQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
         initialQueue = selectedQueue
+        editFavorites.clear()
+        editFavorites.addAll(QueuePrefs.getFavorites(this))
+        editPrimaryQueue = QueuePrefs.getPrimaryQueue(this)
         updateQueueButtonsUi()
+        updateQueuesMenuSubtitle()
 
         switchSensor.isChecked = prefs.getBoolean("widget_show_sensor_global", true)
         switchTimer.isChecked = prefs.getBoolean("widget_show_timer_global", true)
@@ -312,7 +337,7 @@ class SettingsActivity : AppCompatActivity() {
         updateLeadButtonsUi()
         updateNotificationPermissionBanner()
         updateNotifMenuSubtitle()
-        tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, selectedQueue)
+        tvNotifActiveQueue.text = getString(R.string.notif_active_queue_fmt, editPrimaryQueue)
         tvLanguageSubtitle.text = LocaleHelper.getLanguageDisplayName(LocaleHelper.getLanguage(this))
     }
 
@@ -339,11 +364,13 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        menuItemQueues.setOnClickListener { openSection(Section.QUEUES) }
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
         menuItemNotifications.setOnClickListener { openSection(Section.NOTIFICATIONS) }
         menuItemLanguage.setOnClickListener { showLanguagePickerDialog() }
         menuItemRepairs.setOnClickListener { openSection(Section.REPAIRS) }
         menuItemOther.setOnClickListener { openSection(Section.OTHER) }
+        btnSaveQueues.setOnClickListener { saveFavoritesSection() }
 
         etStreetInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -402,10 +429,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         btnSaveNotifications.setOnClickListener { saveNotificationSettings() }
-
-        btnQ12.setOnClickListener { selectQueue("1.2") }
-        btnQ21.setOnClickListener { selectQueue("2.1") }
-        btnQ41.setOnClickListener { selectQueue("4.1") }
 
         seekTransparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -476,8 +499,10 @@ class SettingsActivity : AppCompatActivity() {
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val classicIds = appWidgetManager.getAppWidgetIds(ComponentName(this, PowerWidgetProvider::class.java))
         val colorIds = appWidgetManager.getAppWidgetIds(ComponentName(this, ColorPowerWidgetProvider::class.java))
+        val stripIds = appWidgetManager.getAppWidgetIds(ComponentName(this, StripPowerWidgetProvider::class.java))
         classicIds.forEach { PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
         colorIds.forEach { ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
+        stripIds.forEach { StripPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
     }
 
     private fun openUrl(url: String) {
@@ -510,9 +535,93 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun updateQueueButtonsUi() {
-        applySegmentedButtonsStyle(
-            listOf(btnQ12 to (selectedQueue == "1.2"), btnQ21 to (selectedQueue == "2.1"), btnQ41 to (selectedQueue == "4.1"))
+        QueuePickerUi.renderQueueGrid(
+            context = this,
+            container = settingsWidgetQueuesGrid,
+            selectedQueues = setOf(selectedQueue),
+            primaryQueue = selectedQueue,
+            multiSelect = false,
+            columns = 4
+        ) { q ->
+            selectQueue(q)
+        }
+    }
+
+    private fun updateQueuesMenuSubtitle() {
+        val favs = QueuePrefs.getFavorites(this)
+        val primary = QueuePrefs.getPrimaryQueue(this)
+        tvQueuesMenuSubtitle.text = getString(
+            R.string.settings_queues_subtitle_fmt,
+            primary,
+            favs.joinToString(", ")
         )
+    }
+
+    private fun renderQueuesEditor() {
+        QueuePickerUi.renderQueueGrid(
+            context = this,
+            container = settingsQueuesGrid,
+            selectedQueues = editFavorites.toSet(),
+            primaryQueue = editPrimaryQueue,
+            multiSelect = true,
+            columns = 3
+        ) { q ->
+            if (q in editFavorites) {
+                if (editFavorites.size <= 1) {
+                    Toast.makeText(this, getString(R.string.onb_pick_at_least_one), Toast.LENGTH_SHORT).show()
+                    return@renderQueueGrid
+                }
+                editFavorites.remove(q)
+                if (editPrimaryQueue == q) {
+                    editPrimaryQueue = editFavorites.first()
+                }
+            } else {
+                if (editFavorites.size >= QueuePrefs.MAX_FAVORITES) {
+                    Toast.makeText(this, getString(R.string.onb_max_favorites_toast), Toast.LENGTH_SHORT).show()
+                    return@renderQueueGrid
+                }
+                editFavorites.add(q)
+            }
+            renderQueuesEditor()
+        }
+
+        tvQueuesCount.text = getString(R.string.onb_selected_count_fmt, editFavorites.size)
+        if (editFavorites.size >= 2) {
+            settingsQueuesPrimaryBlock.visibility = View.VISIBLE
+            QueuePickerUi.renderPrimaryChips(
+                context = this,
+                container = settingsQueuesPrimaryChips,
+                favorites = editFavorites,
+                primaryQueue = editPrimaryQueue
+            ) { newPrimary ->
+                editPrimaryQueue = newPrimary
+                renderQueuesEditor()
+            }
+        } else {
+            settingsQueuesPrimaryBlock.visibility = View.GONE
+        }
+    }
+
+    private fun saveFavoritesSection() {
+        if (editFavorites.isEmpty()) {
+            Toast.makeText(this, getString(R.string.onb_pick_at_least_one), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val prevPrimary = QueuePrefs.getPrimaryQueue(this)
+        QueuePrefs.saveFavorites(this, editFavorites, editPrimaryQueue)
+        selectedQueue = QueuePrefs.getPrimaryQueue(this)
+        initialQueue = selectedQueue
+        updateQueueButtonsUi()
+        updateQueuesMenuSubtitle()
+        if (selectedQueue != prevPrimary) {
+            NotificationScheduler.scheduleReminders(this)
+        }
+        Toast.makeText(this, getString(R.string.toast_queues_saved), Toast.LENGTH_SHORT).show()
+        if (intent.getStringExtra(EXTRA_OPEN_SECTION) == SECTION_QUEUES) {
+            finish()
+        } else {
+            openSection(Section.MENU)
+        }
     }
 
     private fun updateLeadButtonsUi() {
@@ -859,6 +968,7 @@ class SettingsActivity : AppCompatActivity() {
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val classicIds = appWidgetManager.getAppWidgetIds(ComponentName(this, PowerWidgetProvider::class.java))
         val colorIds = appWidgetManager.getAppWidgetIds(ComponentName(this, ColorPowerWidgetProvider::class.java))
+        val stripIds = appWidgetManager.getAppWidgetIds(ComponentName(this, StripPowerWidgetProvider::class.java))
 
         val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE).edit()
         prefs.putString(PowerWidgetProvider.KEY_QUEUE, selectedQueue)
@@ -869,7 +979,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // Применяем настройки и к уже размещённым виджетам, чтобы не перекрывались старыми индивидуальными ключами
         val queueChanged = selectedQueue != initialQueue
-        (classicIds.toList() + colorIds.toList()).forEach { id ->
+        (classicIds.toList() + colorIds.toList() + stripIds.toList()).forEach { id ->
             prefs.putBoolean("widget_show_sensor_$id", switchSensor.isChecked)
             prefs.putBoolean("widget_show_timer_$id", switchTimer.isChecked)
             prefs.putBoolean("widget_show_timeline_$id", switchTimeline.isChecked)
@@ -884,9 +994,10 @@ class SettingsActivity : AppCompatActivity() {
             NotificationScheduler.scheduleReminders(this)
         }
 
-        // Сразу перерисовываем все активные виджеты обоих типов
+        // Сразу перерисовываем все активные виджеты всех типов
         classicIds.forEach { PowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
         colorIds.forEach { ColorPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
+        stripIds.forEach { StripPowerWidgetProvider.updateAppWidgetStatic(this, appWidgetManager, it) }
 
         Toast.makeText(this, getString(R.string.toast_settings_saved), Toast.LENGTH_SHORT).show()
         openSection(Section.MENU)
@@ -896,5 +1007,6 @@ class SettingsActivity : AppCompatActivity() {
         private const val CONTACT_EMAIL = "sergejgardubej49@gmail.com"
         const val EXTRA_OPEN_SECTION = "open_section"
         const val SECTION_REPAIRS = "repairs"
+        const val SECTION_QUEUES = "queues"
     }
 }

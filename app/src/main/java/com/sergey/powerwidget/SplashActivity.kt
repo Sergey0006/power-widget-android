@@ -131,12 +131,26 @@ class SplashActivity : AppCompatActivity() {
             var updateInfo: AppUpdater.UpdateInfo? = null
 
             try {
+                // Первый вход нового пользователя — открываем мастер настройки (язык, очереди, адрес)
+                if (QueuePrefs.needsOnboarding(this)) {
+                    val remain = 450L - (System.currentTimeMillis() - startTime)
+                    if (remain > 0) Thread.sleep(remain)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            startActivity(Intent(this, OnboardingActivity::class.java))
+                            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                            finish()
+                        }
+                    }
+                    return@thread
+                }
+
                 // Этап 1: подготовка локальных сервисов и очереди
                 updateStage(22, getString(R.string.splash_step_init))
                 PowerNotificationManager.createChannels(this)
                 NotificationScheduler.syncAll(this)
-                val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-                val queue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+                val queue = QueuePrefs.getPrimaryQueue(this)
+                QueuePrefs.setSelectedViewQueue(this, queue)
 
                 val hasNet = PowerRepository.isNetworkAvailable(this)
                 val hasCache = PowerRepository.getCachedStatus(this, queue) != null

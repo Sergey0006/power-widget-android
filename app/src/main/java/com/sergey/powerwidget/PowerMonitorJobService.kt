@@ -15,13 +15,22 @@ class PowerMonitorJobService : JobService() {
         thread {
             try {
                 val appCtx = applicationContext
-                val prefs = appCtx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-                val queue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+                val queue = QueuePrefs.getPrimaryQueue(appCtx)
                 val outcome = PowerRepository.fetchStatus(appCtx, queue)
                 val status = outcome.status
                 if (status != null) {
                     PowerNotificationManager.handleStatusUpdate(appCtx, status, allowNotify = true)
                     NotificationScheduler.scheduleReminders(appCtx)
+                    // Обновляем все активные виджеты свежими данными из фоновой синхронизации
+                    listOf(
+                        PowerWidgetProvider::class.java,
+                        ColorPowerWidgetProvider::class.java,
+                        StripPowerWidgetProvider::class.java
+                    ).forEach { cls ->
+                        appCtx.sendBroadcast(android.content.Intent(appCtx, cls).apply {
+                            action = PowerWidgetProvider.ACTION_REFRESH
+                        })
+                    }
                 }
             } finally {
                 jobFinished(params, false)

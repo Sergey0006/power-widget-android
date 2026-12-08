@@ -14,8 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * Провайдер виджета отключений света на рабочем столе Android.
- * Поддерживает адаптивные размеры (Small, Medium, Large), кастомизацию и повторную настройку по клику на заголовок.
+ * Провайдер тёмного виджета отключений света на рабочем столе Android.
+ * Поддерживает адаптивные размеры от полоски 5×1 до полноэкранного табло,
+ * кастомизацию и повторную настройку по клику на заголовок.
  */
 class PowerWidgetProvider : AppWidgetProvider() {
 
@@ -28,8 +29,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
         const val DEFAULT_QUEUE = "2.1"
 
         fun updateAppWidgetStatic(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val provider = PowerWidgetProvider()
-            provider.updateAppWidget(context, appWidgetManager, appWidgetId)
+            PowerWidgetProvider().updateAppWidget(context, appWidgetManager, appWidgetId)
         }
     }
 
@@ -49,7 +49,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        updateAppWidget(context, appWidgetManager, appWidgetId)
+        updateAppWidget(context, appWidgetManager, appWidgetId, overrideOptions = newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -85,7 +85,8 @@ class PowerWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         pendingResult: BroadcastReceiver.PendingResult? = null,
-        remaining: AtomicInteger? = null
+        remaining: AtomicInteger? = null,
+        overrideOptions: Bundle? = null
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -102,65 +103,24 @@ class PowerWidgetProvider : AppWidgetProvider() {
         val transparency = prefs.getInt("widget_transparency_$appWidgetId",
             prefs.getInt(KEY_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)).coerceIn(0, 100)
 
-        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200)
-        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 100)
-
-        // Динамический выбор макета в зависимости от высоты/ширины при изменении размера
-        val layoutId = when {
-            minHeight < 90 || minWidth < 160 -> R.layout.widget_power_small
-            minHeight >= 140 && minWidth >= 220 -> R.layout.widget_power_large
-            else -> R.layout.widget_power
-        }
-
-        val views = RemoteViews(context.packageName, layoutId)
-
+        val options = overrideOptions ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
         val alphaInt = (255 * (100 - transparency)) / 100
-        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-
-        // Клик по телу виджета открывает главное приложение
-        val openAppIntent = Intent(context, MainActivity::class.java)
-        val openAppPendingIntent = PendingIntent.getActivity(
-            context,
-            appWidgetId,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
-
-        // Клик по заголовку очереди открывает настройки этого виджета (повторная кастомизация)
-        val configIntent = Intent(context, WidgetConfigActivity::class.java)
-        configIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        val configPendingIntent = PendingIntent.getActivity(
-            context,
-            appWidgetId + 5000,
-            configIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
-
         val ctx = LocaleHelper.wrap(context)
 
-        // Сразу показываем кэш на текущую минуту, чтобы виджет не был пустым без сети
-        PowerRepository.getCachedStatus(ctx, queue)?.let { cached ->
-            applyStatusToViews(ctx, views, layoutId, cached, showTimer, showSensor, showTimeline, alphaInt)
-        }
-
-        // Клик по кнопке Обновить вызывает принудительный перерасчет
-        if (layoutId != R.layout.widget_power_small) {
-            val refreshIntent = Intent(context, PowerWidgetProvider::class.java)
-            refreshIntent.action = ACTION_REFRESH
-            val refreshPendingIntent = PendingIntent.getBroadcast(
-                context,
-                appWidgetId,
-                refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPendingIntent)
-            views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
-        }
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        val cached = PowerRepository.getCachedStatus(ctx, queue)
+        val initialViews = buildDarkViews(
+            context = context,
+            ctx = ctx,
+            appWidgetId = appWidgetId,
+            options = options,
+            status = cached,
+            showTimer = showTimer,
+            showSensor = showSensor,
+            showTimeline = showTimeline,
+            alphaInt = alphaInt,
+            showUpdatingLabel = true
+        )
+        appWidgetManager.updateAppWidget(appWidgetId, initialViews)
 
         // Фоновый запрос к серверу с удержанием BroadcastReceiver через goAsync()
         thread {
@@ -175,15 +135,20 @@ class PowerWidgetProvider : AppWidgetProvider() {
                     PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
                     NotificationScheduler.scheduleReminders(ctx)
                 }
-                val status = outcome.status ?: PowerRepository.getCachedStatus(ctx, queue)
-                if (status != null) {
-                    applyStatusToViews(ctx, views, layoutId, status, showTimer, showSensor, showTimeline, alphaInt)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                } else if (layoutId != R.layout.widget_power_small) {
-                    views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
-                    views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                }
+                val status = outcome.status ?: cached
+                val updatedViews = buildDarkViews(
+                    context = context,
+                    ctx = ctx,
+                    appWidgetId = appWidgetId,
+                    options = options,
+                    status = status,
+                    showTimer = showTimer,
+                    showSensor = showSensor,
+                    showTimeline = showTimeline,
+                    alphaInt = alphaInt,
+                    showNetworkError = (status == null)
+                )
+                appWidgetManager.updateAppWidget(appWidgetId, updatedViews)
             } finally {
                 if (pendingResult != null && (remaining == null || remaining.decrementAndGet() <= 0)) {
                     try {
@@ -195,25 +160,171 @@ class PowerWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    private fun buildDarkViews(
+        context: Context,
+        ctx: Context,
+        appWidgetId: Int,
+        options: Bundle,
+        status: PowerStatusData?,
+        showTimer: Boolean,
+        showSensor: Boolean,
+        showTimeline: Boolean,
+        alphaInt: Int,
+        showUpdatingLabel: Boolean = false,
+        showNetworkError: Boolean = false
+    ): RemoteViews {
+        val plan = WidgetLayoutHelper.buildPlan(
+            context = context,
+            options = options,
+            status = status,
+            showSensor = showSensor,
+            showTimer = showTimer,
+            showTimeline = showTimeline,
+            isColor = false,
+            preferStripWhenShort = false,
+            defaultW = 260,
+            defaultH = 120
+        )
+
+        val layoutId = when (plan.tier) {
+            WidgetTier.STRIP -> R.layout.widget_power_strip_dark
+            WidgetTier.SMALL -> R.layout.widget_power_small
+            WidgetTier.MEDIUM -> R.layout.widget_power
+            WidgetTier.LARGE, WidgetTier.FULLSCREEN -> R.layout.widget_power_large
+        }
+
+        val views = RemoteViews(context.packageName, layoutId)
+        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+
+        val openAppIntent = Intent(context, MainActivity::class.java)
+        val openAppPendingIntent = PendingIntent.getActivity(
+            context,
+            appWidgetId,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+
+        val configIntent = Intent(context, WidgetConfigActivity::class.java)
+        configIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        val configPendingIntent = PendingIntent.getActivity(
+            context,
+            appWidgetId + 5000,
+            configIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_queue_title, configPendingIntent)
+
+        if (layoutId != R.layout.widget_power_small) {
+            val refreshIntent = Intent(context, PowerWidgetProvider::class.java)
+            refreshIntent.action = ACTION_REFRESH
+            val refreshPendingIntent = PendingIntent.getBroadcast(
+                context,
+                appWidgetId,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPendingIntent)
+            if (showUpdatingLabel) {
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+            } else if (showNetworkError) {
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_network_error))
+            }
+        }
+
+        if (status != null) {
+            applyStatusToViews(ctx, views, layoutId, plan, status, showTimer, showSensor, showTimeline, alphaInt)
+            if (showUpdatingLabel && layoutId != R.layout.widget_power_small) {
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+            }
+        }
+
+        return views
+    }
+
     private fun applyStatusToViews(
         ctx: Context,
         views: RemoteViews,
         layoutId: Int,
+        plan: WidgetLayoutPlan,
         status: PowerStatusData,
         showTimer: Boolean,
         showSensor: Boolean,
         showTimeline: Boolean,
         alphaInt: Int
     ) {
-        views.setTextViewText(R.id.widget_queue_title, "⚡️ ${ctx.getString(R.string.queue_fmt, status.queue)}")
-        if (layoutId != R.layout.widget_power_small) {
-            val timeLabel = if (status.isFromCache) {
-                ctx.getString(R.string.widget_offline_fmt, status.nowTime)
+        val scale = plan.scale
+        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+
+        if (layoutId == R.layout.widget_power_strip_dark) {
+            val hPad = WidgetLayoutHelper.dpToPx(ctx, plan.paddingDp)
+            val vPad = WidgetLayoutHelper.dpToPx(ctx, (4f * scale).coerceIn(2f, 8f))
+            views.setViewPadding(R.id.widget_content, hPad, vPad, hPad, vPad)
+
+            views.setImageViewResource(
+                R.id.widget_badge_bg,
+                if (status.isPowerOn) R.drawable.bg_badge_on else R.drawable.bg_badge_off
+            )
+            views.setTextViewText(R.id.widget_queue_title, status.queue)
+            views.setTextViewText(
+                R.id.widget_status_text,
+                if (status.isPowerOn) "🟢 ${ctx.getString(R.string.power_on)}" else "🔴 ${ctx.getString(R.string.power_off)}"
+            )
+
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 12f, scale, 10f, 15f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 13f, scale, 10.5f, 17f)
+
+            if (showSensor && status.hasSensor) {
+                views.setTextViewText(
+                    R.id.widget_sensor_badge,
+                    if (status.sensorPower == true) "📡🟢" else if (status.sensorPower == false) "📡🔴" else "📡"
+                )
+                views.setViewVisibility(R.id.widget_sensor_badge, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_sensor_badge, 11f, scale, 9f, 14f)
             } else {
-                status.nowTime
+                views.setViewVisibility(R.id.widget_sensor_badge, View.GONE)
             }
-            views.setTextViewText(R.id.widget_updated_at, timeLabel)
+
+            val eventStr = if (status.isEmergency || (showTimer && status.nextEventText.isNotEmpty())) {
+                WidgetLayoutHelper.formatCompactNextEvent(ctx, status, ultraCompact = true)
+            } else {
+                ""
+            }
+            if (eventStr.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_next_event, eventStr)
+                views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_next_event, 11f, scale, 9f, 14.5f)
+            } else {
+                views.setViewVisibility(R.id.widget_next_event, View.GONE)
+            }
+
+            if (plan.widthDp >= 250) {
+                val timeLabel = if (status.isFromCache) {
+                    ctx.getString(R.string.widget_offline_fmt, status.nowTime)
+                } else {
+                    status.nowTime
+                }
+                views.setTextViewText(R.id.widget_updated_at, timeLabel)
+                views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_updated_at, 10.5f, scale, 9f, 13f)
+            } else {
+                views.setViewVisibility(R.id.widget_updated_at, View.GONE)
+            }
+            return
         }
+
+        val isSmall = (layoutId == R.layout.widget_power_small)
+        val isLarge = (layoutId == R.layout.widget_power_large)
+
+        val padPx = WidgetLayoutHelper.dpToPx(ctx, plan.paddingDp)
+        views.setViewPadding(R.id.widget_content, padPx, padPx, padPx, padPx)
+
+        val queueLabel = if (plan.shortQueueTitle) {
+            "⚡️ ${ctx.getString(R.string.queue_short_fmt, status.queue)}"
+        } else {
+            "⚡️ ${ctx.getString(R.string.queue_fmt, status.queue)}"
+        }
+        views.setTextViewText(R.id.widget_queue_title, queueLabel)
 
         if (status.isPowerOn) {
             views.setTextViewText(R.id.widget_status_text, "🟢 ${ctx.getString(R.string.power_on)}")
@@ -223,39 +334,118 @@ class PowerWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_badge_bg, R.drawable.bg_badge_off)
         }
 
-        if (status.isEmergency) {
-            views.setTextViewText(R.id.widget_next_event, ctx.getString(R.string.widget_emergency_text))
+        if (isSmall) {
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 11f, scale, 9f, 14f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 13f, scale, 10.5f, 17f)
+            val compactEvent = if (status.isEmergency || (showTimer && status.nextEventText.isNotEmpty())) {
+                WidgetLayoutHelper.formatCompactNextEvent(ctx, status, ultraCompact = true)
+            } else {
+                ""
+            }
+            if (compactEvent.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_next_event, compactEvent)
+                views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_next_event, 11f, scale, 9f, 13.5f)
+            } else {
+                views.setViewVisibility(R.id.widget_next_event, View.GONE)
+            }
+            return
+        }
+
+        val timeLabel = if (status.isFromCache) {
+            ctx.getString(R.string.widget_offline_fmt, status.nowTime)
+        } else {
+            status.nowTime
+        }
+        views.setTextViewText(R.id.widget_updated_at, timeLabel)
+
+        if (isLarge) {
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 13.5f, scale, 10.5f, 19f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_updated_at, 11f, scale, 9.5f, 16f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 16f, scale, 12.5f, 26f)
+        } else {
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_queue_title, 13.5f, scale, 10.5f, 15.5f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_updated_at, 11f, scale, 9f, 12.5f)
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_status_text, 15.5f, scale, 12f, 18f)
+        }
+
+        val nextEventStr = if (status.isEmergency || (showTimer && status.nextEventText.isNotEmpty())) {
+            WidgetLayoutHelper.formatCompactNextEvent(ctx, status, ultraCompact = plan.ultraCompactTimer)
+        } else {
+            ""
+        }
+        if (nextEventStr.isNotEmpty()) {
+            views.setTextViewText(R.id.widget_next_event, nextEventStr)
             views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
-        } else if (showTimer && status.nextEventText.isNotEmpty()) {
-            views.setTextViewText(R.id.widget_next_event, status.nextEventText)
-            views.setViewVisibility(R.id.widget_next_event, View.VISIBLE)
+            WidgetLayoutHelper.setScaledSp(
+                views,
+                R.id.widget_next_event,
+                12f,
+                scale,
+                9.5f,
+                if (isLarge) 17.5f else 13f
+            )
         } else {
             views.setViewVisibility(R.id.widget_next_event, View.GONE)
         }
 
-        if (layoutId != R.layout.widget_power_small && showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
+        if (showSensor && status.hasSensor && status.widgetSensorText.isNotEmpty()) {
             views.setTextViewText(R.id.widget_sensor_line, status.widgetSensorText)
             views.setViewVisibility(R.id.widget_sensor_line, View.VISIBLE)
-        } else if (layoutId != R.layout.widget_power_small) {
+            WidgetLayoutHelper.setScaledSp(
+                views,
+                R.id.widget_sensor_line,
+                11f,
+                scale,
+                9f,
+                if (isLarge) 16.5f else 12f
+            )
+        } else {
             views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
         }
 
-        if (layoutId == R.layout.widget_power_large || layoutId == R.layout.widget_power) {
-            if (layoutId == R.layout.widget_power_large) {
-                views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
-            }
-            if (showTimeline && status.scheduleToday.isNotEmpty()) {
-                val timelineStr = PowerRepository.formatWidgetTimeline(
-                    status.scheduleToday,
-                    isLarge = (layoutId == R.layout.widget_power_large)
-                )
-                views.setTextViewText(R.id.widget_timeline_text, timelineStr)
-                views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
-            } else {
-                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
-            }
+        if (isLarge) {
+            views.setTextViewText(R.id.widget_timeline_title, ctx.getString(R.string.widget_timeline_title))
+            WidgetLayoutHelper.setScaledSp(views, R.id.widget_timeline_title, 11f, scale, 9.5f, 16.5f)
+        }
+        if (showTimeline && status.scheduleToday.isNotEmpty()) {
+            val timelineStr = WidgetLayoutHelper.formatTimelineForPlan(status.scheduleToday, plan)
+            views.setTextViewText(R.id.widget_timeline_text, timelineStr)
+            views.setViewVisibility(R.id.widget_timeline_layout, View.VISIBLE)
+            WidgetLayoutHelper.setScaledSp(
+                views,
+                R.id.widget_timeline_text,
+                11f,
+                scale,
+                9f,
+                if (isLarge) 16.5f else 12f
+            )
+        } else {
+            views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
         }
 
-        views.setInt(R.id.widget_background, "setImageAlpha", alphaInt)
+        if (isLarge) {
+            val balanceStr = if (plan.showBalance) WidgetLayoutHelper.formatDayBalanceLine(ctx, status) else ""
+            if (balanceStr.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_balance_line, balanceStr)
+                views.setViewVisibility(R.id.widget_balance_line, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_balance_line, 11f, scale, 9.5f, 16.5f)
+            } else {
+                views.setViewVisibility(R.id.widget_balance_line, View.GONE)
+            }
+
+            if (plan.showTomorrow && status.scheduleTomorrow.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_tomorrow_title, ctx.getString(R.string.widget_tomorrow_title))
+                views.setTextViewText(
+                    R.id.widget_tomorrow_text,
+                    WidgetLayoutHelper.formatTimelineForPlan(status.scheduleTomorrow, plan)
+                )
+                views.setViewVisibility(R.id.widget_tomorrow_layout, View.VISIBLE)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_tomorrow_title, 11f, scale, 9.5f, 16.5f)
+                WidgetLayoutHelper.setScaledSp(views, R.id.widget_tomorrow_text, 11f, scale, 9.5f, 16.5f)
+            } else {
+                views.setViewVisibility(R.id.widget_tomorrow_layout, View.GONE)
+            }
+        }
     }
 }

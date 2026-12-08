@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Монитор Света</string>
+    <string name="widget_classic_label">Тёмная карточка 4×2</string>
     <string name="widget_description">Виджет графика отключений и датчика света</string>
-    <string name="widget_color_label">Монитор Света (Цветной)</string>
+    <string name="widget_color_label">Цветная карточка 4×2</string>
     <string name="widget_color_description">Цветная карточка: зелёная когда свет есть, красная когда света нет</string>
+    <string name="widget_strip_label">Полоска 5×1</string>
+    <string name="widget_strip_description">Компактная полоска на всю ширину экрана (можно растянуть вверх)</string>
 
     <string name="queue_default">Очередь 2.1</string>
     <string name="refresh">Обновить</string>
@@ -54,6 +57,7 @@
     <string name="label_sensor">ДАТЧИК</string>
     <string name="label_balance">БАЛАНС СУТОК</string>
     <string name="label_wave">ВОЛНА СУТОК</string>
+    <string name="label_today">СЕГОДНЯ</string>
     <string name="label_tomorrow">ЗАВТРА</string>
     <string name="checking">Проверяется...</string>
     <string name="without_power_fmt">без света: %1$s</string>
@@ -86,6 +90,12 @@
     <string name="widget_offline_fmt">офлайн %1$s</string>
     <string name="widget_network_error">Ошибка сети</string>
     <string name="widget_timeline_title">График на сегодня:</string>
+    <string name="widget_tomorrow_title">График на завтра:</string>
+    <string name="widget_tomorrow_short_prefix">завтра </string>
+    <string name="widget_preview_status_badge">🟢 СВЕТ ЕСТЬ</string>
+    <string name="widget_preview_timer">Отключение в 15:00 (1 ч. 50 м.)</string>
+    <string name="widget_preview_timer_short">⏳ 15:00 (1ч 50м)</string>
+    <string name="widget_preview_sensor">📡 По датчику: 🟢 Свет есть</string>
 
     <string name="toast_offline_fallback">Нет сети — показан офлайн-график</string>
     <string name="toast_connection_error">Ошибка соединения</string>
@@ -284,6 +294,7 @@
     <string name="settings_repairs_list_empty">✅ Плановых и аварийных работ по городу сейчас нет</string>
     <string name="btn_all_repairs_and_addresses">🔧 Все ремонты и мои адреса</string>
     <string name="repairs_banner_matched_one_fmt">%1$s • нажмите для подробностей</string>
+    <string name="sensor_waiting_signal_fmt">Ожидание сигнала датчика (очередь %1$s)...</string>
 
     <string name="splash_subtitle">Графики ЦЕК и датчик света</string>
     <string name="splash_step_init">Подготовка данных...</string>
@@ -292,4 +303,29 @@
     <string name="splash_step_update_found_fmt">Найдено обновление v%1$s!</string>
     <string name="splash_step_ready">Готово</string>
     <string name="splash_version_fmt">Версия %1$s</string>
+
+    <string name="onb_step_fmt">Шаг %1$d из 3</string>
+    <string name="onb_lang_title">Оберіть мову\nВыберите язык\nChoose language</string>
+    <string name="onb_lang_subtitle">Нажмите на язык — приложение сразу откроет настройку очередей</string>
+    <string name="onb_queues_title">Выберите очереди ЦЕК</string>
+    <string name="onb_queues_subtitle">Отметьте до 4 очередей для быстрого переключения на главном экране. Значок 📡 — есть живой датчик.</string>
+    <string name="onb_primary_hint">★ ОСНОВНАЯ (ДЛЯ УВЕДОМЛЕНИЙ)</string>
+    <string name="onb_selected_count_fmt">Выбрано: %1$d из 4</string>
+    <string name="onb_pick_at_least_one">Выберите хотя бы одну очередь</string>
+    <string name="onb_max_favorites_toast">Можно выбрать максимум 4 очереди</string>
+    <string name="onb_btn_back">Назад</string>
+    <string name="onb_btn_next">Далее</string>
+    <string name="onb_btn_skip">Пропустить</string>
+    <string name="onb_btn_done">Готово</string>
+    <string name="onb_addr_title">Адрес для ремонтов</string>
+    <string name="onb_addr_subtitle">Необязательно. Укажите адрес в Жёлтых Водах — предупредим, если плановые или аварийные работы ЦЕК затронут ваш дом.</string>
+
+    <string name="settings_queues_title">Очереди и избранное</string>
+    <string name="settings_queues_subtitle_fmt">Основная: ★ %1$s • В доступе: %2$s</string>
+    <string name="queues_grid_header">ВСЕ ОЧЕРЕДИ ЦЕК (1.1 – 6.2)</string>
+    <string name="queues_primary_header">★ ОСНОВНАЯ ОЧЕРЕДЬ (ДЛЯ УВЕДОМЛЕНИЙ)</string>
+    <string name="queues_save_btn">Сохранить избранное</string>
+    <string name="toast_queues_saved">Избранные очереди сохранены</string>
+    <string name="widget_all_queues_hint">Все остальные очереди ЦЕК</string>
+    <string name="content_edit_favorites">Настроить избранные очереди</string>
 </resources>

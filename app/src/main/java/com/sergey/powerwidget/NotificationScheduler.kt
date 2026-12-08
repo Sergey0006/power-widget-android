@@ -48,8 +48,7 @@ object NotificationScheduler {
 
         if (!PowerNotificationManager.isRemindersEnabled(context)) return
 
-        val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val queue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
+        val queue = QueuePrefs.getPrimaryQueue(context)
         val status = PowerRepository.getCachedStatus(context, queue) ?: return
         val leadMinutes = PowerNotificationManager.getLeadMinutes(context)
 

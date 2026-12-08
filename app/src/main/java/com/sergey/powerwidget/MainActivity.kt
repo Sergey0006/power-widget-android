@@ -67,14 +67,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvRepairsBannerSubtitle: TextView
     private lateinit var ivRepairsBannerChevron: ImageView
 
-    private lateinit var btnQ12: MaterialButton
-    private lateinit var btnQ21: MaterialButton
-    private lateinit var btnQ41: MaterialButton
+    private lateinit var llFavoriteQueues: LinearLayout
+    private lateinit var btnEditFavorites: View
     private lateinit var btnRefresh: View
     private lateinit var ivRefreshIcon: ImageView
     private lateinit var btnOpenSettings: View
 
     private var currentQueue = "2.1"
+    private var favoriteQueues = listOf("1.2", "2.1", "4.1")
     private var appliedLang = LocaleHelper.LANG_RU
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
@@ -291,61 +291,112 @@ class MainActivity : AppCompatActivity() {
         tvRepairsBannerSubtitle = findViewById(R.id.tv_repairs_banner_subtitle)
         ivRepairsBannerChevron = findViewById(R.id.iv_repairs_banner_chevron)
 
-        btnQ12 = findViewById(R.id.btn_q_1_2)
-        btnQ21 = findViewById(R.id.btn_q_2_1)
-        btnQ41 = findViewById(R.id.btn_q_4_1)
+        llFavoriteQueues = findViewById(R.id.ll_favorite_queues)
+        btnEditFavorites = findViewById(R.id.btn_edit_favorites)
         btnRefresh = findViewById(R.id.btn_refresh)
         ivRefreshIcon = findViewById(R.id.iv_refresh_icon)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
-
-        btnQ12.text = getString(R.string.queue_fmt, "1.2")
-        btnQ21.text = getString(R.string.queue_fmt, "2.1")
-        btnQ41.text = getString(R.string.queue_fmt, "4.1")
     }
 
     private fun loadSavedQueue() {
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        currentQueue = prefs.getString(PowerWidgetProvider.KEY_QUEUE, PowerWidgetProvider.DEFAULT_QUEUE) ?: "2.1"
-        updateQueueButtonsUi()
+        favoriteQueues = QueuePrefs.getFavorites(this)
+        currentQueue = QueuePrefs.getSelectedViewQueue(this)
+        renderFavoriteChips()
     }
 
     private fun selectQueue(q: String) {
         if (q == currentQueue) return
         currentQueue = q
-        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(PowerWidgetProvider.KEY_QUEUE, q).apply()
-        updateQueueButtonsUi()
-        NotificationScheduler.scheduleReminders(this)
+        QueuePrefs.setSelectedViewQueue(this, q)
+        renderFavoriteChips()
         val freshFromShared = PowerRepository.getFreshOnlineFromCache(this, q, maxAgeMs = 90_000L)
         if (freshFromShared != null) {
             renderStatus(freshFromShared)
         } else {
             loadStatusData()
         }
-        refreshWidgets()
     }
 
-    /** Подсвечивает выбранную очередь фирменным бирюзовым цветом. */
-    private fun updateQueueButtonsUi() {
+    /** Отрисовывает чипы избранных очередей с живым индикатором статуса (●) и отметкой основной ★. */
+    private fun renderFavoriteChips() {
+        val displayed = if (currentQueue in favoriteQueues) {
+            favoriteQueues
+        } else {
+            (listOf(currentQueue) + favoriteQueues).distinct().take(QueuePrefs.MAX_FAVORITES)
+        }
+        val primaryQueue = QueuePrefs.getPrimaryQueue(this)
+        val density = resources.displayMetrics.density
+        val gapPx = (4 * density).toInt()
+        val chipHeightPx = (38 * density).toInt()
         val activeBg = ColorStateList.valueOf(Color.parseColor("#14B8A6"))
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
-        val inactiveText = Color.parseColor("#B8FFFFFF")
+        val inactiveText = Color.parseColor("#CCF1F5F9")
+        val showWord = displayed.size <= 2
 
-        listOf(btnQ12 to "1.2", btnQ21 to "2.1", btnQ41 to "4.1").forEach { (btn, q) ->
-            if (q == currentQueue) {
-                btn.backgroundTintList = activeBg
-                btn.setTextColor(Color.WHITE)
-            } else {
-                btn.backgroundTintList = transparent
-                btn.setTextColor(inactiveText)
+        llFavoriteQueues.removeAllViews()
+        displayed.forEachIndexed { idx, q ->
+            val cached = PowerRepository.getCachedStatus(this, q)
+            val isSelected = (q == currentQueue)
+            val isPrimary = (q == primaryQueue && displayed.size > 1)
+
+            val label = SpannableStringBuilder().apply {
+                if (isPrimary) {
+                    val starStart = length
+                    append("★ ")
+                    setSpan(
+                        ForegroundColorSpan(if (isSelected) Color.parseColor("#FEF08A") else Color.parseColor("#FBBF24")),
+                        starStart,
+                        length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+                append(if (showWord) getString(R.string.queue_short_fmt, q) else q)
+                if (cached != null) {
+                    append(" ")
+                    val dotStart = length
+                    append("●")
+                    val dotColor = if (cached.isPowerOn) {
+                        if (isSelected) Color.parseColor("#D1FAE5") else Color.parseColor("#2DD4BF")
+                    } else {
+                        if (isSelected) Color.parseColor("#FEE2E2") else Color.parseColor("#F87171")
+                    }
+                    setSpan(ForegroundColorSpan(dotColor), dotStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
             }
+
+            val btn = MaterialButton(
+                this,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, chipHeightPx, 1f).apply {
+                    if (idx > 0) marginStart = gapPx
+                }
+                strokeWidth = 0
+                text = label
+                isAllCaps = false
+                maxLines = 1
+                textSize = if (displayed.size >= 4) 12.5f else 13f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                insetTop = 0
+                insetBottom = 0
+                setPadding((4 * density).toInt(), 0, (4 * density).toInt(), 0)
+                cornerRadius = (12 * density).toInt()
+                backgroundTintList = if (isSelected) activeBg else transparent
+                setTextColor(if (isSelected) Color.WHITE else inactiveText)
+                setOnClickListener { selectQueue(q) }
+            }
+            llFavoriteQueues.addView(btn)
         }
     }
 
     private fun setupListeners() {
-        btnQ12.setOnClickListener { selectQueue("1.2") }
-        btnQ21.setOnClickListener { selectQueue("2.1") }
-        btnQ41.setOnClickListener { selectQueue("4.1") }
+        btnEditFavorites.setOnClickListener {
+            val intent = Intent(this, SettingsActivity::class.java).apply {
+                putExtra(SettingsActivity.EXTRA_OPEN_SECTION, SettingsActivity.SECTION_QUEUES)
+            }
+            startActivity(intent)
+        }
 
         btnRefresh.setOnClickListener {
             loadStatusData(userInitiated = true)
@@ -386,7 +437,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWidgets() {
-        listOf(PowerWidgetProvider::class.java, ColorPowerWidgetProvider::class.java).forEach { cls ->
+        listOf(
+            PowerWidgetProvider::class.java,
+            ColorPowerWidgetProvider::class.java,
+            StripPowerWidgetProvider::class.java
+        ).forEach { cls ->
             val intent = Intent(this, cls).apply {
                 action = PowerWidgetProvider.ACTION_REFRESH
             }
@@ -462,6 +517,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderStatus(status: PowerStatusData) {
         lastStatus = status
+        renderFavoriteChips()
         val isPower = status.isPowerOn
         val nextEventShort = status.nextEventShort
         val nextEventTime = status.nextEventTime
@@ -940,7 +996,7 @@ class MainActivity : AppCompatActivity() {
         if (items.isEmpty()) {
             svHistory.visibility = View.GONE
             tvEmpty.visibility = View.VISIBLE
-            if (lastStatus?.hasSensor == false) {
+            if (lastStatus?.hasSensor == false && lastStatus?.isSensorConfigured == false) {
                 tvEmpty.text = getString(R.string.history_empty_no_sensor_fmt, currentQueue)
                 tvHint.visibility = View.GONE
             } else {

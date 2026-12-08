@@ -58,7 +58,8 @@ data class PowerStatusData(
     val emergencyText: String = "",
     val urgentNote: String = "",
     val scheduleUpdatedAt: String = "",
-    val repairs: List<RepairOutageItem> = emptyList()
+    val repairs: List<RepairOutageItem> = emptyList(),
+    val isSensorConfigured: Boolean = false
 )
 
 /**
@@ -376,6 +377,7 @@ object PowerRepository {
         val activeQ = resolveQueueJson(json, queue) ?: return null
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
+        val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
 
         val sensorPower: Boolean?
         val sensorSince: String
@@ -403,7 +405,10 @@ object PowerRepository {
         } else {
             sensorPower = null
             sensorSince = ""
-            sensorText = ctx.getString(R.string.sensor_not_connected_fmt, queue)
+            sensorText = ctx.getString(
+                if (isSensorConfigured) R.string.sensor_waiting_signal_fmt else R.string.sensor_not_connected_fmt,
+                queue
+            )
             widgetSensorText = ""
         }
 
@@ -494,7 +499,8 @@ object PowerRepository {
             emergencyText = emergencyText,
             urgentNote = urgentNote,
             scheduleUpdatedAt = scheduleUpdatedAt,
-            repairs = repairs
+            repairs = repairs,
+            isSensorConfigured = isSensorConfigured
         )
     }
 
@@ -577,9 +583,12 @@ object PowerRepository {
 
         val sensorObj = activeQ.optJSONObject("sensor")
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
-        val sensorText = ctx.getString(
-            if (hasSensor) R.string.sensor_offline_with_sensor else R.string.sensor_offline_no_sensor
-        )
+        val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
+        val sensorText = when {
+            hasSensor -> ctx.getString(R.string.sensor_offline_with_sensor)
+            isSensorConfigured -> ctx.getString(R.string.sensor_waiting_signal_fmt, queue)
+            else -> ctx.getString(R.string.sensor_offline_no_sensor)
+        }
         val widgetSensorText = if (hasSensor) ctx.getString(R.string.widget_sensor_offline) else ""
         val isEmergency = (cachedDate == todayIso) && json.optBoolean("emergency", false)
         val emergencyText = if (isEmergency) json.optString("emergency_text", "").trim() else ""
@@ -610,7 +619,8 @@ object PowerRepository {
             emergencyText = emergencyText,
             urgentNote = urgentNote,
             scheduleUpdatedAt = scheduleUpdatedAt,
-            repairs = repairs
+            repairs = repairs,
+            isSensorConfigured = isSensorConfigured
         )
     }
 

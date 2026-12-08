@@ -87,57 +87,42 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Стеклянный переключатель очередей -->
+        <!-- Стеклянный переключатель избранных очередей -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:background="@drawable/bg_glass_card"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="5dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_q_1_2"
-                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+            <LinearLayout
+                android:id="@+id/ll_favorite_queues"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="1.2"
-                android:textAllCaps="false"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                app:cornerRadius="13dp" />
+                android:orientation="horizontal" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_q_2_1"
-                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginHorizontal="5dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="2.1"
-                android:textAllCaps="false"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                app:cornerRadius="13dp" />
+            <FrameLayout
+                android:id="@+id/btn_edit_favorites"
+                android:layout_width="36dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_glass_icon_btn"
+                android:clickable="true"
+                android:contentDescription="@string/content_edit_favorites"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_q_4_1"
-                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="4.1"
-                android:textAllCaps="false"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                app:cornerRadius="13dp" />
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_star"
+                    app:tint="#CCFDE68A" />
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Заметный акцентный баннер офлайн-режима -->
@@ -538,7 +523,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Стеклянная карточка волны и графика на сегодня -->
+        <!-- Стеклянная карточка графика на сегодня -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -558,14 +543,14 @@
                     android:layout_height="14dp"
                     android:layout_marginEnd="6dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_wave"
+                    android:src="@drawable/ic_calendar"
                     app:tint="#2DD4BF" />
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/label_wave"
+                    android:text="@string/label_today"
                     android:textColor="#99FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -579,33 +564,18 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_wave_inspect"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/wave_hint"
-                android:textColor="#80FFFFFF"
-                android:textSize="12sp" />
-
-            <com.sergey.powerwidget.AuroraWaveView
-                android:id="@+id/aurora_wave"
-                android:layout_width="match_parent"
-                android:layout_height="102dp"
-                android:layout_marginTop="6dp" />
-
             <LinearLayout
                 android:id="@+id/ll_today_schedule"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:orientation="vertical" />
 
             <TextView
                 android:id="@+id/tv_today_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:text="@string/no_outages_today"
                 android:textColor="#8CFFFFFF"
                 android:textSize="14sp"
@@ -672,6 +642,54 @@
                 android:textColor="#8CFFFFFF"
                 android:textSize="14sp"
                 android:visibility="visible" />
+        </LinearLayout>
+
+        <!-- Стеклянная карточка волны суток -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wave"
+                    app:tint="#2DD4BF" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/label_wave"
+                    android:textColor="#99FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_wave_inspect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/wave_hint"
+                android:textColor="#80FFFFFF"
+                android:textSize="12sp" />
+
+            <com.sergey.powerwidget.AuroraWaveView
+                android:id="@+id/aurora_wave"
+                android:layout_width="match_parent"
+                android:layout_height="102dp"
+                android:layout_marginTop="6dp" />
         </LinearLayout>
 
     </LinearLayout>

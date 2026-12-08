@@ -13,6 +13,7 @@
         android:src="@drawable/bg_hero_on" />
 
     <LinearLayout
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
@@ -44,7 +45,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:gravity="center_horizontal"
+            android:maxLines="2"
             android:text="⏳ Загрузка..."
             android:textColor="#E6FFFFFF"
             android:textSize="11sp" />

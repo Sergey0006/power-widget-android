@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Монітор Світла</string>
+    <string name="widget_classic_label">Темна картка 4×2</string>
     <string name="widget_description">Віджет графіка відключень та датчика світла</string>
-    <string name="widget_color_label">Монітор Світла (Кольоровий)</string>
+    <string name="widget_color_label">Кольорова картка 4×2</string>
     <string name="widget_color_description">Кольорова картка: зелена коли світло є, червона коли світла немає</string>
+    <string name="widget_strip_label">Смужка 5×1</string>
+    <string name="widget_strip_description">Компактна смужка на всю ширину екрана (можна розтягнути вгору)</string>
 
     <string name="queue_default">Черга 2.1</string>
     <string name="refresh">Оновити</string>
@@ -54,6 +57,7 @@
     <string name="label_sensor">ДАТЧИК</string>
     <string name="label_balance">БАЛАНС ДОБИ</string>
     <string name="label_wave">ХВИЛЯ ДОБИ</string>
+    <string name="label_today">СЬОГОДНІ</string>
     <string name="label_tomorrow">ЗАВТРА</string>
     <string name="checking">Перевіряється...</string>
     <string name="without_power_fmt">без світла: %1$s</string>
@@ -86,6 +90,12 @@
     <string name="widget_offline_fmt">офлайн %1$s</string>
     <string name="widget_network_error">Помилка мережі</string>
     <string name="widget_timeline_title">Графік на сьогодні:</string>
+    <string name="widget_tomorrow_title">Графік на завтра:</string>
+    <string name="widget_tomorrow_short_prefix">завтра </string>
+    <string name="widget_preview_status_badge">🟢 СВІТЛО Є</string>
+    <string name="widget_preview_timer">Вимкнення о 15:00 (1 г. 50 хв.)</string>
+    <string name="widget_preview_timer_short">⏳ 15:00 (1г 50хв)</string>
+    <string name="widget_preview_sensor">📡 За датчиком: 🟢 Світло є</string>
 
     <string name="toast_offline_fallback">Немає мережі — показано офлайн-графік</string>
     <string name="toast_connection_error">Помилка з\'єднання</string>
@@ -284,6 +294,7 @@
     <string name="settings_repairs_list_empty">✅ Планових та аварійних робіт у місті зараз немає</string>
     <string name="btn_all_repairs_and_addresses">🔧 Усі ремонти та мої адреси</string>
     <string name="repairs_banner_matched_one_fmt">%1$s • натисніть для деталей</string>
+    <string name="sensor_waiting_signal_fmt">Очікування сигналу датчика (черга %1$s)...</string>
 
     <string name="splash_subtitle">Графіки ЦЕК та датчик світла</string>
     <string name="splash_step_init">Підготовка даних...</string>
@@ -292,4 +303,29 @@
     <string name="splash_step_update_found_fmt">Знайдено оновлення v%1$s!</string>
     <string name="splash_step_ready">Готово</string>
     <string name="splash_version_fmt">Версія %1$s</string>
+
+    <string name="onb_step_fmt">Крок %1$d з 3</string>
+    <string name="onb_lang_title">Оберіть мову\nВыберите язык\nChoose language</string>
+    <string name="onb_lang_subtitle">Натисніть на мову — додаток одразу відкриє вибір черг</string>
+    <string name="onb_queues_title">Оберіть черги ЦЕК</string>
+    <string name="onb_queues_subtitle">Позначте до 4 черг для швидкого перемикання на головному екрані. Значок 📡 — є живий датчик.</string>
+    <string name="onb_primary_hint">★ ОСНОВНА (ДЛЯ СПОВІЩЕНЬ)</string>
+    <string name="onb_selected_count_fmt">Обрано: %1$d з 4</string>
+    <string name="onb_pick_at_least_one">Оберіть хоча б одну чергу</string>
+    <string name="onb_max_favorites_toast">Можна обрати максимум 4 черги</string>
+    <string name="onb_btn_back">Назад</string>
+    <string name="onb_btn_next">Далі</string>
+    <string name="onb_btn_skip">Пропустити</string>
+    <string name="onb_btn_done">Готово</string>
+    <string name="onb_addr_title">Адреса для ремонтів</string>
+    <string name="onb_addr_subtitle">Необов\'язково. Вкажіть адресу у Жовтих Водах — попередимо, якщо планові чи аварійні роботи ЦЕК торкнуться вашого будинку.</string>
+
+    <string name="settings_queues_title">Черги та вибране</string>
+    <string name="settings_queues_subtitle_fmt">Основна: ★ %1$s • У доступі: %2$s</string>
+    <string name="queues_grid_header">УСІ ЧЕРГИ ЦЕК (1.1 – 6.2)</string>
+    <string name="queues_primary_header">★ ОСНОВНА ЧЕРГА (ДЛЯ СПОВІЩЕНЬ)</string>
+    <string name="queues_save_btn">Зберегти вибране</string>
+    <string name="toast_queues_saved">Вибрані черги збережено</string>
+    <string name="widget_all_queues_hint">Усі інші черги ЦЕК</string>
+    <string name="content_edit_favorites">Налаштувати вибрані черги</string>
 </resources>

@@ -66,6 +66,9 @@ class MainActivity : AppCompatActivity() {
     private var ivSensorIcon: ImageView? = null
     private var cardBalance: LinearLayout? = null
     private var ivBalanceIcon: ImageView? = null
+    private var tvBalancePct: TextView? = null
+    private var viewBalanceBarOn: View? = null
+    private var viewBalanceBarOff: View? = null
     private var cardToday: LinearLayout? = null
     private var ivTodayIcon: ImageView? = null
     private var ivTomorrowIcon: ImageView? = null
@@ -91,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private var appliedTheme = AppTheme.THEME_LAMP
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
+    private var lastEffectiveTodayList: List<String> = emptyList()
     private var skipFirstNetworkFetch = false
     private var waveWindowHours = 24
 
@@ -340,6 +344,9 @@ class MainActivity : AppCompatActivity() {
         ivSensorIcon = findViewById(R.id.iv_sensor_icon)
         cardBalance = findViewById(R.id.card_balance)
         ivBalanceIcon = findViewById(R.id.iv_balance_icon)
+        tvBalancePct = findViewById(R.id.tv_balance_pct)
+        viewBalanceBarOn = findViewById(R.id.view_balance_bar_on)
+        viewBalanceBarOff = findViewById(R.id.view_balance_bar_off)
         cardToday = findViewById(R.id.card_today)
         ivTodayIcon = findViewById(R.id.iv_today_icon)
         ivTomorrowIcon = findViewById(R.id.iv_tomorrow_icon)
@@ -419,7 +426,8 @@ class MainActivity : AppCompatActivity() {
         val activeBg = ColorStateList.valueOf(palette.powerOnPrimaryFill)
         val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
         val inactiveText = Color.parseColor("#CCF1F5F9")
-        val showWord = displayed.size <= 2
+        val screenWidthDp = resources.displayMetrics.widthPixels / density
+        val tabFormat = QueuePrefs.chooseQueueTabFormat(displayed.size, screenWidthDp)
 
         llFavoriteQueues.removeAllViews()
         displayed.forEachIndexed { idx, q ->
@@ -438,7 +446,13 @@ class MainActivity : AppCompatActivity() {
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
                     )
                 }
-                append(if (showWord) getString(R.string.queue_short_fmt, q) else q)
+                append(
+                    when (tabFormat) {
+                        QueuePrefs.QueueTabFormat.FULL -> getString(R.string.quick_view_queue_fmt, q)
+                        QueuePrefs.QueueTabFormat.SHORT -> getString(R.string.queue_short_fmt, q)
+                        QueuePrefs.QueueTabFormat.NUMBER -> q
+                    }
+                )
                 if (cached != null) {
                     append(" ")
                     val dotStart = length
@@ -464,7 +478,12 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 isAllCaps = false
                 maxLines = 1
-                textSize = if (displayed.size >= 4) 12.5f else 13f
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                textSize = when {
+                    displayed.size >= 4 -> 12.5f
+                    displayed.size == 2 && tabFormat == QueuePrefs.QueueTabFormat.FULL -> 12.5f
+                    else -> 13f
+                }
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 insetTop = 0
                 insetBottom = 0
@@ -490,6 +509,10 @@ class MainActivity : AppCompatActivity() {
 
         cardSensor.setOnClickListener {
             showSensorHistoryDialog()
+        }
+
+        cardBalance?.setOnClickListener {
+            showDayBalanceDialog()
         }
 
         bannerEmergency.setOnClickListener {
@@ -682,6 +705,7 @@ class MainActivity : AppCompatActivity() {
         val todayList = status.scheduleToday
         val tomorrowList = status.scheduleTomorrow
         val effectiveTodayList = PowerRepository.buildEffectiveScheduleForToday(this, status)
+        lastEffectiveTodayList = effectiveTodayList
 
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
@@ -749,6 +773,11 @@ class MainActivity : AppCompatActivity() {
 
         tvSensor.text = status.sensorText
         tvDayBalance.text = buildBalanceText(effectiveTodayList)
+        val balanceNowMin = PowerRepository.hmToMinutes(nowTime) ?: 0
+        val balanceStats = PowerRepository.computeDayBreakdown(effectiveTodayList, balanceNowMin)
+        tvBalancePct?.text = "${balanceStats.onPercent}%"
+        tvBalancePct?.setTextColor(palette.powerOnAccent)
+        applyBalanceBar(viewBalanceBarOn, viewBalanceBarOff, balanceStats.onMinutes, balanceStats.offMinutes, palette)
 
         val effectiveTotalOff = if (effectiveTodayList == todayList) {
             totalOff
@@ -1031,6 +1060,144 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    /** Настраивает пропорциональную двухцветную полосу баланса суток. */
+    private fun applyBalanceBar(
+        barOn: View?,
+        barOff: View?,
+        onMinutes: Int,
+        offMinutes: Int,
+        palette: ThemePalette
+    ) {
+        barOn?.setBackgroundColor(AppTheme.withAlpha(palette.powerOnAccent, 0xE6))
+        barOff?.setBackgroundColor(AppTheme.withAlpha(palette.powerOffAccent, 0xD9))
+        val onLp = barOn?.layoutParams as? LinearLayout.LayoutParams
+        val offLp = barOff?.layoutParams as? LinearLayout.LayoutParams
+        if (onLp != null && offLp != null) {
+            onLp.weight = onMinutes.coerceAtLeast(0).toFloat()
+            offLp.weight = offMinutes.coerceAtLeast(0).toFloat()
+            barOn.visibility = if (onMinutes > 0) View.VISIBLE else View.GONE
+            barOff.visibility = if (offMinutes > 0) View.VISIBLE else View.GONE
+            barOn.requestLayout()
+            barOff.requestLayout()
+        }
+    }
+
+    /** Открывает окно детального разбора баланса суток (прошло/осталось, эффект датчика, завтра). */
+    private fun showDayBalanceDialog() {
+        val status = lastStatus ?: return
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        val dialog = createAuroraDialog(R.layout.dialog_day_balance)
+
+        val effectiveToday = lastEffectiveTodayList.ifEmpty { status.scheduleToday }
+        val nowMin = PowerRepository.hmToMinutes(status.nowTime) ?: 0
+        val stats = PowerRepository.computeDayBreakdown(effectiveToday, nowMin)
+
+        val ivIcon = dialog.findViewById<ImageView>(R.id.iv_bd_icon)
+        val tvTitle = dialog.findViewById<TextView>(R.id.tv_bd_title)
+        val tvPctBadge = dialog.findViewById<TextView>(R.id.tv_bd_pct_badge)
+        val barOn = dialog.findViewById<View>(R.id.view_bd_bar_on)
+        val barOff = dialog.findViewById<View>(R.id.view_bd_bar_off)
+        val tvTotals = dialog.findViewById<TextView>(R.id.tv_bd_totals)
+        val tvPassed = dialog.findViewById<TextView>(R.id.tv_bd_passed)
+        val tvRemaining = dialog.findViewById<TextView>(R.id.tv_bd_remaining)
+        val tvSensorDiff = dialog.findViewById<TextView>(R.id.tv_bd_sensor_diff)
+        val tvTomorrow = dialog.findViewById<TextView>(R.id.tv_bd_tomorrow)
+        val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_bd_close)
+
+        ivIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
+        val qLabel = getString(R.string.queue_short_fmt, status.queue)
+        tvTitle.text = getString(R.string.balance_dialog_title_fmt, qLabel)
+        tvPctBadge.text = getString(R.string.balance_pct_on_fmt, stats.onPercent)
+        tvPctBadge.setTextColor(palette.powerOnAccent)
+        tvPctBadge.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x26),
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x55),
+            cornerDp = 10f,
+            strokeDp = 1f,
+            density = density
+        )
+
+        applyBalanceBar(barOn, barOff, stats.onMinutes, stats.offMinutes, palette)
+        tvTotals.text = getString(
+            R.string.balance_dialog_totals_fmt,
+            PowerRepository.formatDuration(this, stats.onMinutes),
+            PowerRepository.formatDuration(this, stats.offMinutes)
+        )
+
+        tvPassed.text = getString(
+            R.string.balance_dialog_passed_fmt,
+            PowerRepository.formatDuration(this, stats.passedOnMinutes),
+            PowerRepository.formatDuration(this, stats.passedOffMinutes)
+        )
+        tvRemaining.text = getString(
+            R.string.balance_dialog_remaining_fmt,
+            PowerRepository.formatDuration(this, stats.remainingOnMinutes),
+            PowerRepository.formatDuration(this, stats.remainingOffMinutes)
+        )
+
+        if (status.hasSensor && !status.isFromCache) {
+            val plannedOffMins = PowerRepository.totalOffMinutes(status.scheduleToday)
+            val savedMins = plannedOffMins - stats.offMinutes
+            tvSensorDiff.visibility = View.VISIBLE
+            when {
+                savedMins > 0 -> {
+                    tvSensorDiff.text = getString(
+                        R.string.balance_dialog_sensor_saved_fmt,
+                        PowerRepository.formatDuration(this, plannedOffMins),
+                        PowerRepository.formatDuration(this, stats.offMinutes),
+                        PowerRepository.formatDuration(this, savedMins)
+                    )
+                    tvSensorDiff.setTextColor(palette.powerOnAccent)
+                }
+                savedMins < 0 -> {
+                    tvSensorDiff.text = getString(
+                        R.string.balance_dialog_sensor_longer_fmt,
+                        PowerRepository.formatDuration(this, plannedOffMins),
+                        PowerRepository.formatDuration(this, stats.offMinutes),
+                        PowerRepository.formatDuration(this, -savedMins)
+                    )
+                    tvSensorDiff.setTextColor(palette.powerOffAccent)
+                }
+                else -> {
+                    tvSensorDiff.text = getString(
+                        R.string.balance_dialog_sensor_exact_fmt,
+                        PowerRepository.formatDuration(this, stats.offMinutes)
+                    )
+                    tvSensorDiff.setTextColor(Color.parseColor("#E6FFFFFF"))
+                }
+            }
+        } else {
+            tvSensorDiff.visibility = View.GONE
+        }
+
+        if (status.scheduleTomorrow.isNotEmpty()) {
+            val tomOff = PowerRepository.totalOffMinutes(status.scheduleTomorrow)
+            val tomStr = PowerRepository.formatDuration(this, tomOff)
+            val delta = tomOff - stats.offMinutes
+            tvTomorrow.text = when {
+                delta > 0 -> getString(
+                    R.string.balance_dialog_tomorrow_more_fmt,
+                    tomStr,
+                    PowerRepository.formatDuration(this, delta)
+                )
+                delta < 0 -> getString(
+                    R.string.balance_dialog_tomorrow_less_fmt,
+                    tomStr,
+                    PowerRepository.formatDuration(this, -delta)
+                )
+                else -> getString(R.string.balance_dialog_tomorrow_same_fmt, tomStr)
+            }
+        } else {
+            tvTomorrow.text = getString(R.string.balance_dialog_tomorrow_empty)
+        }
+
+        btnClose.backgroundTintList = ColorStateList.valueOf(palette.powerOnPrimaryFill)
+        btnClose.setTextColor(palette.powerOnPrimaryText)
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.show()
     }
 
     /** Показывает модальное окно с текстом экстренных / аварийных отключений ЦЕК. */

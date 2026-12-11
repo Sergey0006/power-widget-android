@@ -371,4 +371,17 @@
     <string name="drawer_row_off_now">Світла немає</string>
     <string name="drawer_row_badge_live">LIVE</string>
     <string name="quick_view_queue_fmt">Черга %1$s</string>
+    <string name="balance_pct_on_fmt">%1$d%% зі світлом</string>
+    <string name="balance_dialog_title_fmt">Баланс доби • %1$s</string>
+    <string name="balance_dialog_totals_fmt">Зі світлом: %1$s  •  Без світла: %2$s</string>
+    <string name="balance_dialog_timeline_header">ПРОЙДЕНО І ЗАЛИШИЛОСЬ ДО 24:00</string>
+    <string name="balance_dialog_passed_fmt">Вже позаду (з 00:00): %1$s зі світлом, %2$s без світла</string>
+    <string name="balance_dialog_remaining_fmt">До кінця доби: %1$s зі світлом, %2$s без світла</string>
+    <string name="balance_dialog_sensor_saved_fmt">📡 План ЦЕК: %1$s без світла • з датчиком: %2$s (отримали +%3$s світла)</string>
+    <string name="balance_dialog_sensor_longer_fmt">📡 План ЦЕК: %1$s без світла • з датчиком: %2$s (на %3$s довше без світла)</string>
+    <string name="balance_dialog_sensor_exact_fmt">📡 Факт за датчиком збігається з графіком ЦЕК (%1$s без світла)</string>
+    <string name="balance_dialog_tomorrow_more_fmt">📅 Завтра без світла: %1$s (на %2$s більше, ніж сьогодні)</string>
+    <string name="balance_dialog_tomorrow_less_fmt">📅 Завтра без світла: %1$s (на %2$s легше, ніж сьогодні)</string>
+    <string name="balance_dialog_tomorrow_same_fmt">📅 Завтра без світла: %1$s (стільки ж, як сьогодні)</string>
+    <string name="balance_dialog_tomorrow_empty">📅 Графік на завтра ще не опубліковано</string>
 </resources>

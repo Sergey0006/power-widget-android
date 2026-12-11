@@ -68,6 +68,21 @@ object QueuePrefs {
             .apply()
     }
 
+    /** Формат подписи вкладок избранных очередей в зависимости от их количества и ширины экрана. */
+    enum class QueueTabFormat {
+        FULL,
+        SHORT,
+        NUMBER
+    }
+
+    /** Подбирает формат подписи вкладок очередей под их количество и ширину экрана в dp. */
+    fun chooseQueueTabFormat(count: Int, screenWidthDp: Float): QueueTabFormat = when {
+        count <= 1 -> QueueTabFormat.FULL
+        count == 2 -> if (screenWidthDp >= 350f) QueueTabFormat.FULL else QueueTabFormat.SHORT
+        count == 3 -> QueueTabFormat.SHORT
+        else -> QueueTabFormat.NUMBER
+    }
+
     /** Сортирует очереди строго по возрастанию номера (1.1 < 1.2 < ... < 6.2). */
     fun sortQueues(queues: Iterable<String>): List<String> =
         queues.map { it.trim() }

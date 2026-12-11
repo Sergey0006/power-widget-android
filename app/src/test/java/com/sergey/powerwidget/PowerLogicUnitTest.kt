@@ -239,4 +239,32 @@ class PowerLogicUnitTest {
         assertEquals(0, emptySummary.powerOnCount)
         assertEquals(0, emptySummary.avgOffMinutes)
     }
+
+    @Test
+    fun dayBreakdown_computesPassedRemainingAndPercent() {
+        // Интервалы: 00:00-02:30 (150м), 06:00-13:00 (420м), 16:30-23:00 (390м) -> всего 960м без, 480м со светом (33%)
+        val stats = PowerRepository.computeDayBreakdown(
+            listOf("00:00-02:30", "06:00-13:00", "16:30-23:00"),
+            nowMin = 18 * 60 // 18:00 (1080м)
+        )
+        assertEquals(960, stats.offMinutes)
+        assertEquals(480, stats.onMinutes)
+        assertEquals(33, stats.onPercent)
+        // К 18:00 прошло: 150 + 420 + (18:00-16:30=90) = 660м без света, 420м со светом
+        assertEquals(660, stats.passedOffMinutes)
+        assertEquals(420, stats.passedOnMinutes)
+        // Осталось (18:00..24:00 = 360м): 18:00-23:00 (300м) без света, 23:00-24:00 (60м) со светом
+        assertEquals(300, stats.remainingOffMinutes)
+        assertEquals(60, stats.remainingOnMinutes)
+    }
+
+    @Test
+    fun queueTabFormat_adaptsToTabCountAndScreenWidth() {
+        assertEquals(QueuePrefs.QueueTabFormat.FULL, QueuePrefs.chooseQueueTabFormat(1, 320f))
+        assertEquals(QueuePrefs.QueueTabFormat.FULL, QueuePrefs.chooseQueueTabFormat(1, 411f))
+        assertEquals(QueuePrefs.QueueTabFormat.FULL, QueuePrefs.chooseQueueTabFormat(2, 392f))
+        assertEquals(QueuePrefs.QueueTabFormat.SHORT, QueuePrefs.chooseQueueTabFormat(2, 320f))
+        assertEquals(QueuePrefs.QueueTabFormat.SHORT, QueuePrefs.chooseQueueTabFormat(3, 411f))
+        assertEquals(QueuePrefs.QueueTabFormat.NUMBER, QueuePrefs.chooseQueueTabFormat(4, 411f))
+    }
 }

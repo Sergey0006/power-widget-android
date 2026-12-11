@@ -371,4 +371,17 @@
     <string name="drawer_row_off_now">Power off</string>
     <string name="drawer_row_badge_live">LIVE</string>
     <string name="quick_view_queue_fmt">Queue %1$s</string>
+    <string name="balance_pct_on_fmt">%1$d%% on</string>
+    <string name="balance_dialog_title_fmt">Day balance • %1$s</string>
+    <string name="balance_dialog_totals_fmt">Power on: %1$s  •  Power off: %2$s</string>
+    <string name="balance_dialog_timeline_header">ELAPSED &amp; REMAINING UNTIL 24:00</string>
+    <string name="balance_dialog_passed_fmt">Elapsed (since 00:00): %1$s on, %2$s off</string>
+    <string name="balance_dialog_remaining_fmt">Until midnight: %1$s on, %2$s off</string>
+    <string name="balance_dialog_sensor_saved_fmt">📡 Planned: %1$s off • with sensor: %2$s (+%3$s power gained)</string>
+    <string name="balance_dialog_sensor_longer_fmt">📡 Planned: %1$s off • with sensor: %2$s (%3$s more off)</string>
+    <string name="balance_dialog_sensor_exact_fmt">📡 Sensor history matches CEK schedule (%1$s off)</string>
+    <string name="balance_dialog_tomorrow_more_fmt">📅 Tomorrow off: %1$s (%2$s more than today)</string>
+    <string name="balance_dialog_tomorrow_less_fmt">📅 Tomorrow off: %1$s (%2$s less than today)</string>
+    <string name="balance_dialog_tomorrow_same_fmt">📅 Tomorrow off: %1$s (same as today)</string>
+    <string name="balance_dialog_tomorrow_empty">📅 Tomorrow\'s schedule is not published yet</string>
 </resources>

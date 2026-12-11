@@ -10,6 +10,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Запись в мини-истории срабатываний датчика.
@@ -79,6 +80,19 @@ data class CityQueuesSummary(
     val avgOffMinutes: Int,
     val updatedHm: String,
     val isFromCache: Boolean
+)
+
+/**
+ * Детальный разбор суточного баланса: общие итоги, прошедшая и оставшаяся части суток.
+ */
+data class DayBreakdownStats(
+    val onMinutes: Int,
+    val offMinutes: Int,
+    val onPercent: Int,
+    val passedOnMinutes: Int,
+    val passedOffMinutes: Int,
+    val remainingOnMinutes: Int,
+    val remainingOffMinutes: Int
 )
 
 /**
@@ -813,6 +827,43 @@ object PowerRepository {
             total += pair.second - pair.first
         }
         return total.coerceIn(0, 1440)
+    }
+
+    /** Вычисляет общий суточный баланс и разбивку на прошедшую/будущую части дня. */
+    internal fun computeDayBreakdown(intervals: List<String>, nowMin: Int): DayBreakdownStats {
+        val clampedNow = nowMin.coerceIn(0, 1440)
+        var totalOff = 0
+        var passedOff = 0
+        var remainingOff = 0
+
+        for (item in intervals) {
+            val (s, e) = parseInterval(item) ?: continue
+            totalOff += (e - s)
+            if (s < clampedNow) {
+                passedOff += (minOf(e, clampedNow) - s).coerceAtLeast(0)
+            }
+            if (e > clampedNow) {
+                remainingOff += (e - maxOf(s, clampedNow)).coerceAtLeast(0)
+            }
+        }
+
+        val offMinutes = totalOff.coerceIn(0, 1440)
+        val onMinutes = (1440 - offMinutes).coerceIn(0, 1440)
+        val onPercent = ((onMinutes * 100.0) / 1440.0).roundToInt().coerceIn(0, 100)
+        val safePassedOff = passedOff.coerceIn(0, clampedNow)
+        val safePassedOn = (clampedNow - safePassedOff).coerceAtLeast(0)
+        val safeRemOff = remainingOff.coerceIn(0, 1440 - clampedNow)
+        val safeRemOn = ((1440 - clampedNow) - safeRemOff).coerceAtLeast(0)
+
+        return DayBreakdownStats(
+            onMinutes = onMinutes,
+            offMinutes = offMinutes,
+            onPercent = onPercent,
+            passedOnMinutes = safePassedOn,
+            passedOffMinutes = safePassedOff,
+            remainingOnMinutes = safeRemOn,
+            remainingOffMinutes = safeRemOff
+        )
     }
 
     /**

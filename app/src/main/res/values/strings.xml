@@ -356,4 +356,19 @@
     <string name="wave_range_6h">6 ч</string>
     <string name="wave_range_12h">12 ч</string>
     <string name="wave_range_24h">24 ч</string>
+    <string name="content_all_queues">Все очереди ЦЕК</string>
+    <string name="drawer_queues_title">Все очереди ЦЕК</string>
+    <string name="drawer_updated_fmt">Обновлено в %1$s • %2$d очередей</string>
+    <string name="drawer_city_summary_title">СВОДКА ПО ГОРОДУ СЕЙЧАС</string>
+    <string name="drawer_summary_count_fmt">%1$d из %2$d</string>
+    <string name="drawer_queues_with_power">очередей со светом</string>
+    <string name="drawer_avg_off_fmt">В среднем без света сегодня: ~%1$s</string>
+    <string name="drawer_no_data">Данные очередей ещё не загружены</string>
+    <string name="drawer_tap_hint">Нажмите на очередь — быстрый просмотр графика</string>
+    <string name="drawer_row_on_all_day">Есть • весь день</string>
+    <string name="drawer_row_on_until_fmt">Есть • до %1$s</string>
+    <string name="drawer_row_off_until_fmt">Нет • вкл. в %1$s</string>
+    <string name="drawer_row_off_now">Света нет</string>
+    <string name="drawer_row_badge_live">LIVE</string>
+    <string name="quick_view_queue_fmt">Очередь %1$s</string>
 </resources>

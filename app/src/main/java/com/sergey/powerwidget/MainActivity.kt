@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRefresh: View
     private lateinit var ivRefreshIcon: ImageView
     private lateinit var btnOpenSettings: View
+    private lateinit var drawerController: AllQueuesDrawerController
 
     private var currentQueue = "2.1"
     private var favoriteQueues = listOf("1.2", "2.1", "4.1")
@@ -295,6 +296,9 @@ class MainActivity : AppCompatActivity() {
         auroraRoot.setThemePalette(palette)
         auroraWave.setThemeColors(palette.powerOnAccent, palette.waveMidColor, palette.powerOffAccent)
         updateWaveRangeUi()
+        if (::drawerController.isInitialized) {
+            drawerController.applyTheme()
+        }
         if (isAuroraMode()) return
 
         val applyCardBg: (View?) -> Unit = { v ->
@@ -373,12 +377,16 @@ class MainActivity : AppCompatActivity() {
         btnRefresh = findViewById(R.id.btn_refresh)
         ivRefreshIcon = findViewById(R.id.iv_refresh_icon)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
+
+        drawerController = AllQueuesDrawerController(this)
+        drawerController.setup(currentQueue, favoriteQueues)
     }
 
     private fun loadSavedQueue() {
         favoriteQueues = QueuePrefs.getFavorites(this)
         currentQueue = QueuePrefs.getSelectedViewQueue(this)
         renderFavoriteChips()
+        drawerController.updateSelection(currentQueue, favoriteQueues)
     }
 
     private fun selectQueue(q: String) {
@@ -386,6 +394,7 @@ class MainActivity : AppCompatActivity() {
         currentQueue = q
         QueuePrefs.setSelectedViewQueue(this, q)
         renderFavoriteChips()
+        drawerController.updateSelection(currentQueue, favoriteQueues)
         val freshFromShared = PowerRepository.getFreshOnlineFromCache(this, q, maxAgeMs = 90_000L)
         if (freshFromShared != null) {
             renderStatus(freshFromShared)
@@ -637,6 +646,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderStatus(status: PowerStatusData) {
         lastStatus = status
         renderFavoriteChips()
+        drawerController.refreshIfOpen(currentQueue, favoriteQueues)
         val isPower = status.isPowerOn
         val nextEventShort = status.nextEventShort
         val nextEventTime = status.nextEventTime

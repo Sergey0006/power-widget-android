@@ -207,4 +207,36 @@ class PowerLogicUnitTest {
         // 6ч поздно вечером (22:30 = 1350) С завтра: уходит в завтра 19:30..01:30 по центру
         assertEquals(1170 to 1530, AuroraWaveView.computeWindowRange(1350, 6, hasTomorrow = true))
     }
+
+    @Test
+    fun citySummary_countsPowerOnAndAverageOutageMinutes() {
+        fun stub(q: String, on: Boolean, today: List<String>) = PowerStatusData(
+            queue = q,
+            isPowerOn = on,
+            nowTime = "17:30",
+            dayRu = "Пятница",
+            nextEventTime = "20:00",
+            nextEventType = if (on) "off" else "on",
+            nextEventText = "",
+            scheduleToday = today,
+            scheduleTomorrow = emptyList(),
+            totalOffToday = "",
+            hasSensor = false,
+            sensorText = "",
+            isFromCache = false
+        )
+        val list = listOf(
+            stub("1.1", true, listOf("00:00-06:00")), // 360 мин
+            stub("1.2", false, listOf("00:00-06:00", "12:00-18:00")), // 720 мин
+            stub("2.1", true, emptyList()) // 0 мин
+        )
+        val summary = PowerRepository.buildCitySummaryFromStatuses(list, "17:30", isFromCache = false)
+        assertEquals(2, summary.powerOnCount)
+        assertEquals(360, summary.avgOffMinutes)
+        assertEquals("17:30", summary.updatedHm)
+
+        val emptySummary = PowerRepository.buildCitySummaryFromStatuses(emptyList(), "17:30", isFromCache = true)
+        assertEquals(0, emptySummary.powerOnCount)
+        assertEquals(0, emptySummary.avgOffMinutes)
+    }
 }

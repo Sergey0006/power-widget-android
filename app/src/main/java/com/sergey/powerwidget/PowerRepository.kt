@@ -71,6 +71,17 @@ data class FetchOutcome(
 )
 
 /**
+ * Сводка состояния по всем 12 очередям ЦЕК для выдвижной боковой панели.
+ */
+data class CityQueuesSummary(
+    val items: List<PowerStatusData>,
+    val powerOnCount: Int,
+    val avgOffMinutes: Int,
+    val updatedHm: String,
+    val isFromCache: Boolean
+)
+
+/**
  * Единое хранилище данных о графиках отключений:
  * - сетевая загрузка статуса по очереди;
  * - кэширование последнего успешного JSON и даты по каждой очереди;
@@ -200,19 +211,85 @@ object PowerRepository {
         if (age !in 0..maxAgeMs) return null
         val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null) ?: return null
         return try {
-            val parsed = parseOnlineJson(context, queue, JSONObject(allJson), isFromCache = false) ?: return null
-            val liveNow = currentHm()
-            val ctx = LocaleHelper.wrap(context)
-            val refreshedText = if (parsed.nextEventType.isNotEmpty() && parsed.nextEventTime.isNotEmpty()) {
-                val rem = remainingMinutes(liveNow, parsed.nextEventTime, parsed.isNextEventTomorrow) ?: 0
-                buildWidgetEventText(ctx, parsed.nextEventType, parsed.nextEventTime, rem, parsed.isNextEventTomorrow)
-            } else {
-                parsed.nextEventText
-            }
-            parsed.copy(nowTime = liveNow, nextEventText = refreshedText)
+            val jsonObj = JSONObject(allJson)
+            refreshOnlineTimestamp(context, parseOnlineJson(context, queue, jsonObj, isFromCache = false))
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Строит сводку по всем 12 очередям ЦЕК из общего кэша `all_queues` без дополнительных сетевых запросов.
+     */
+    fun getAllQueuesOverview(context: Context, freshMaxAgeMs: Long = 300_000L): CityQueuesSummary {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedMs = prefs.getLong(KEY_CACHED_ALL_TIME_MS, 0L)
+        val age = System.currentTimeMillis() - savedMs
+        val isFreshOnline = age in 0..freshMaxAgeMs
+        val allJson = prefs.getString(KEY_CACHED_ALL_JSON, null)
+        val allDate = prefs.getString(KEY_CACHED_ALL_DATE, null)
+        val liveNow = currentHm()
+
+        val jsonObj = if (!allJson.isNullOrEmpty()) {
+            try {
+                JSONObject(allJson)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+
+        val items = QueuePrefs.ALL_QUEUES.mapNotNull { q ->
+            if (jsonObj != null) {
+                val parsed = if (isFreshOnline) {
+                    refreshOnlineTimestamp(context, parseOnlineJson(context, q, jsonObj, isFromCache = false), liveNow)
+                } else {
+                    recalculateOffline(context, q, jsonObj, allDate)
+                }
+                parsed ?: getCachedStatus(context, q)
+            } else {
+                getCachedStatus(context, q)
+            }
+        }
+        val updatedHm = items.firstOrNull()?.nowTime?.takeIf { it.isNotEmpty() } ?: liveNow
+        return buildCitySummaryFromStatuses(items, updatedHm, isFromCache = !isFreshOnline)
+    }
+
+    internal fun buildCitySummaryFromStatuses(
+        items: List<PowerStatusData>,
+        updatedHm: String,
+        isFromCache: Boolean
+    ): CityQueuesSummary {
+        val powerOnCount = items.count { it.isPowerOn }
+        val avgOffMinutes = if (items.isNotEmpty()) {
+            items.sumOf { totalOffMinutes(it.scheduleToday) } / items.size
+        } else {
+            0
+        }
+        return CityQueuesSummary(
+            items = items,
+            powerOnCount = powerOnCount,
+            avgOffMinutes = avgOffMinutes,
+            updatedHm = updatedHm,
+            isFromCache = isFromCache
+        )
+    }
+
+    private fun refreshOnlineTimestamp(
+        context: Context,
+        parsed: PowerStatusData?,
+        liveNow: String = currentHm()
+    ): PowerStatusData? {
+        if (parsed == null) return null
+        val ctx = LocaleHelper.wrap(context)
+        val refreshedText = if (parsed.nextEventType.isNotEmpty() && parsed.nextEventTime.isNotEmpty()) {
+            val rem = remainingMinutes(liveNow, parsed.nextEventTime, parsed.isNextEventTomorrow) ?: 0
+            buildWidgetEventText(ctx, parsed.nextEventType, parsed.nextEventTime, rem, parsed.isNextEventTomorrow)
+        } else {
+            parsed.nextEventText
+        }
+        return parsed.copy(nowTime = liveNow, nextEventText = refreshedText)
     }
 
     /**

@@ -353,4 +353,7 @@
     <string name="xiaomi_guide_dialog_title">Стабильный фон на Xiaomi / POCO</string>
     <string name="xiaomi_guide_dialog_body">Чтобы MIUI/HyperOS не отключала проверку графиков и напоминания:\n\n1. В настройках приложения включите «Автозапуск в фоне».\n2. Откройте «Контроль активности» и выберите «Без ограничений».\n3. При желании закрепите приложение замком в меню недавних.</string>
     <string name="xiaomi_guide_btn_open">Открыть настройки приложения</string>
+    <string name="wave_range_6h">6 ч</string>
+    <string name="wave_range_12h">12 ч</string>
+    <string name="wave_range_24h">24 ч</string>
 </resources>

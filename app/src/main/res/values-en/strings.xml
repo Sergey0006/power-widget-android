@@ -353,4 +353,7 @@
     <string name="xiaomi_guide_dialog_title">Reliable background sync on Xiaomi</string>
     <string name="xiaomi_guide_dialog_body">To prevent MIUI/HyperOS from killing schedule checks and reminders:\n\n1. Enable \"Background autostart\" in App Info.\n2. Open Battery saver and select \"No restrictions\".\n3. Optionally lock the app in Recents.</string>
     <string name="xiaomi_guide_btn_open">Open App Info settings</string>
+    <string name="wave_range_6h">6h</string>
+    <string name="wave_range_12h">12h</string>
+    <string name="wave_range_24h">24h</string>
 </resources>

@@ -112,4 +112,99 @@ class PowerLogicUnitTest {
         val prog = PowerRepository.segmentProgress(intervals, "05:00")!!
         assertEquals(0.5f, prog, 0.01f)
     }
+
+    @Test
+    fun computeEffectiveSchedule_dynamicallyAdvancesPastWhileKeepingFuturePlan() {
+        val planned = listOf("16:00-19:00")
+        val today = "2026-12-11"
+        val history = listOf(SensorHistoryItem(isPowerOn = true, time = "12:44", date = today))
+
+        // В 16:01 свет ещё есть по датчику: съедена только 16:00-16:01, остаток плана 16:01-19:00 сохраняется
+        val at1601 = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = planned,
+            nowMin = 16 * 60 + 1,
+            history = history,
+            todayIso = today,
+            sensorPower = true,
+            sensorSince = "12:44"
+        )
+        assertEquals(listOf("16:01-19:00"), at1601)
+
+        // В 17:30 свет всё ещё есть: волна перевелась вперёд до 17:30, остаток 17:30-19:00 виден как риск
+        val at1730 = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = planned,
+            nowMin = 17 * 60 + 30,
+            history = history,
+            todayIso = today,
+            sensorPower = true,
+            sensorSince = "12:44"
+        )
+        assertEquals(listOf("17:30-19:00"), at1730)
+
+        // После 19:00 если так и не отключали -> горб полностью съеден
+        val at1905 = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = planned,
+            nowMin = 19 * 60 + 5,
+            history = history,
+            todayIso = today,
+            sensorPower = true,
+            sensorSince = "12:44"
+        )
+        assertEquals(emptyList<String>(), at1905)
+    }
+
+    @Test
+    fun computeEffectiveSchedule_handlesEarlyRestoreAndDelayedRestore() {
+        val planned = listOf("16:00-19:00")
+        val today = "2026-12-11"
+
+        // Отключили в 16:05, включили раньше в 18:20, сейчас 18:35
+        val earlyHistory = listOf(
+            SensorHistoryItem(isPowerOn = true, time = "18:20", date = today),
+            SensorHistoryItem(isPowerOn = false, time = "16:05", date = today),
+            SensorHistoryItem(isPowerOn = true, time = "12:44", date = today)
+        )
+        val resEarly = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = planned,
+            nowMin = 18 * 60 + 35,
+            history = earlyHistory,
+            todayIso = today,
+            sensorPower = true,
+            sensorSince = "18:20"
+        )
+        assertEquals(listOf("16:05-18:20", "18:35-19:00"), resEarly)
+
+        // Отключение затянулось за 19:00 -> в 19:20 света всё ещё нет
+        val delayedHistory = listOf(
+            SensorHistoryItem(isPowerOn = false, time = "16:00", date = today),
+            SensorHistoryItem(isPowerOn = true, time = "12:44", date = today)
+        )
+        val resDelayed = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = planned,
+            nowMin = 19 * 60 + 20,
+            history = delayedHistory,
+            todayIso = today,
+            sensorPower = false,
+            sensorSince = "16:00"
+        )
+        assertEquals(listOf("16:00-19:20"), resDelayed)
+    }
+
+    @Test
+    fun waveWindowRange_centersWhenPossibleAndClampsAtDayEdges() {
+        // 24ч — всегда полные сутки
+        assertEquals(0 to 1440, AuroraWaveView.computeWindowRange(1030, 24, hasTomorrow = true))
+
+        // 6ч днём (17:15 = 1035): 14:15..20:15, текущее время строго по центру
+        assertEquals(855 to 1215, AuroraWaveView.computeWindowRange(1035, 6, hasTomorrow = false))
+
+        // 12ч ночью (02:00 = 120): прижимается к 00:00..12:00
+        assertEquals(0 to 720, AuroraWaveView.computeWindowRange(120, 12, hasTomorrow = true))
+
+        // 6ч поздно вечером (22:30 = 1350) БЕЗ завтра: прижимается к 18:00..24:00
+        assertEquals(1080 to 1440, AuroraWaveView.computeWindowRange(1350, 6, hasTomorrow = false))
+
+        // 6ч поздно вечером (22:30 = 1350) С завтра: уходит в завтра 19:30..01:30 по центру
+        assertEquals(1170 to 1530, AuroraWaveView.computeWindowRange(1350, 6, hasTomorrow = true))
+    }
 }

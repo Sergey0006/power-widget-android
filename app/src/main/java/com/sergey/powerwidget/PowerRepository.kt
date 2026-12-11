@@ -747,28 +747,51 @@ object PowerRepository {
     fun buildEffectiveScheduleForToday(context: Context, status: PowerStatusData): List<String> {
         if (!status.hasSensor || status.isFromCache) return status.scheduleToday
         val nowMin = hmToMinutes(status.nowTime) ?: return status.scheduleToday
+        val todayIso = formatIsoDate(Calendar.getInstance())
+        val historyList = getSensorHistory(context, status.queue)
+        return computeEffectiveScheduleIntervals(
+            plannedIntervals = status.scheduleToday,
+            nowMin = nowMin,
+            history = historyList,
+            todayIso = todayIso,
+            sensorPower = status.sensorPower,
+            sensorSince = status.sensorSince
+        )
+    }
 
+    /**
+     * Чистый расчёт фактического + оставшегося планового графика для «Волны суток» и «Баланса суток»:
+     * - прошедшая часть [0..nowMin) строится по факту срабатываний датчика;
+     * - будущая часть [nowMin..1440) сохраняет плановый график, поэтому затянувшийся свет
+     *   или досрочное включение «съедают» текущее отключение динамически минута за минутой,
+     *   не стирая весь оставшийся плановый интервал авансом.
+     */
+    internal fun computeEffectiveScheduleIntervals(
+        plannedIntervals: List<String>,
+        nowMin: Int,
+        history: List<SensorHistoryItem>,
+        todayIso: String,
+        sensorPower: Boolean?,
+        sensorSince: String
+    ): List<String> {
         val offMap = BooleanArray(1440)
-        val parsedPlanned = mutableListOf<Pair<Int, Int>>()
-        for (raw in status.scheduleToday) {
+        for (raw in plannedIntervals) {
             val pair = parseInterval(raw) ?: continue
-            parsedPlanned.add(pair)
             for (m in pair.first until pair.second) {
                 offMap[m] = true
             }
         }
 
-        val todayIso = formatIsoDate(Calendar.getInstance())
-        val historyList = getSensorHistory(context, status.queue).toMutableList()
-        if (status.sensorPower != null && status.sensorSince.isNotEmpty()) {
+        val historyList = history.toMutableList()
+        if (sensorPower != null && sensorSince.isNotEmpty()) {
             val alreadyPresent = historyList.any {
-                it.time == status.sensorSince && it.isPowerOn == status.sensorPower
+                it.time == sensorSince && it.isPowerOn == sensorPower
             }
             if (!alreadyPresent) {
-                historyList.add(SensorHistoryItem(isPowerOn = status.sensorPower, time = status.sensorSince, date = todayIso))
+                historyList.add(SensorHistoryItem(isPowerOn = sensorPower, time = sensorSince, date = todayIso))
             }
         }
-        if (historyList.isEmpty()) return status.scheduleToday
+        if (historyList.isEmpty()) return plannedIntervals
 
         val sorted = historyList.sortedWith(compareBy({ it.date }, { it.time }))
         val prevBeforeToday = sorted.lastOrNull { it.date < todayIso }
@@ -795,21 +818,10 @@ object PowerRepository {
                     offMap[m] = isOff
                 }
             }
-        } else if (prevBeforeToday != null && status.sensorPower != null) {
-            val isOff = !status.sensorPower
+        } else if (prevBeforeToday != null && sensorPower != null) {
+            val isOff = !sensorPower
             for (m in 0 until nowMin) {
                 offMap[m] = isOff
-            }
-        }
-
-        // Если свет уже включили по датчику, убираем оставшийся хвост текущего планового отключения
-        if (status.sensorPower == true) {
-            for ((s, e) in parsedPlanned) {
-                if (nowMin in s until e) {
-                    for (m in nowMin until e) {
-                        offMap[m] = false
-                    }
-                }
             }
         }
 

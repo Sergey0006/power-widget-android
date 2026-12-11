@@ -51,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDayBalance: TextView
     private lateinit var tvTotalOff: TextView
     private lateinit var tvWaveInspect: TextView
+    private lateinit var btnWave6h: TextView
+    private lateinit var btnWave12h: TextView
+    private lateinit var btnWave24h: TextView
     private lateinit var llTodaySchedule: LinearLayout
     private lateinit var tvTodayEmpty: TextView
     private lateinit var cardTomorrow: LinearLayout
@@ -88,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null
     private var skipFirstNetworkFetch = false
+    private var waveWindowHours = 24
 
     private val minuteTickerHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val minuteTickerRunnable = object : Runnable {
@@ -107,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_FROM_SPLASH = "extra_from_splash"
         const val EXTRA_FRESH_FETCHED = "extra_fresh_fetched"
         private const val FOREGROUND_SYNC_INTERVAL_MS = 3 * 60 * 1000L
+        private const val KEY_WAVE_WINDOW_HOURS = "wave_window_hours"
     }
 
     private val notifPermLauncher = registerForActivityResult(
@@ -125,6 +130,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         appliedLang = LocaleHelper.getLanguage(this)
         appliedTheme = AppTheme.getTheme(this)
+        val rawWindow = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_WAVE_WINDOW_HOURS, 24)
+        waveWindowHours = if (rawWindow == 6 || rawWindow == 12) rawWindow else 24
         setContentView(if (isAuroraMode()) R.layout.activity_main_aurora else R.layout.activity_main_cockpit)
         configureStatusBar()
 
@@ -286,6 +294,7 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = palette.baseBgColor
         auroraRoot.setThemePalette(palette)
         auroraWave.setThemeColors(palette.powerOnAccent, palette.waveMidColor, palette.powerOffAccent)
+        updateWaveRangeUi()
         if (isAuroraMode()) return
 
         val applyCardBg: (View?) -> Unit = { v ->
@@ -341,6 +350,9 @@ class MainActivity : AppCompatActivity() {
         tvDayBalance = findViewById(R.id.tv_day_balance)
         tvTotalOff = findViewById(R.id.tv_total_off)
         tvWaveInspect = findViewById(R.id.tv_wave_inspect)
+        btnWave6h = findViewById(R.id.btn_wave_6h)
+        btnWave12h = findViewById(R.id.btn_wave_12h)
+        btnWave24h = findViewById(R.id.btn_wave_24h)
         llTodaySchedule = findViewById(R.id.ll_today_schedule)
         tvTodayEmpty = findViewById(R.id.tv_today_empty)
         cardTomorrow = findViewById(R.id.card_tomorrow)
@@ -483,6 +495,10 @@ class MainActivity : AppCompatActivity() {
             showRepairsDialog()
         }
 
+        btnWave6h.setOnClickListener { setWaveWindowHours(6) }
+        btnWave12h.setOnClickListener { setWaveWindowHours(12) }
+        btnWave24h.setOnClickListener { setWaveWindowHours(24) }
+
         auroraWave.onScrubListener = { info ->
             if (info != null) {
                 val pal = AppTheme.getPalette(this)
@@ -493,6 +509,48 @@ class MainActivity : AppCompatActivity() {
             } else {
                 tvWaveInspect.text = getString(R.string.wave_hint)
                 tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
+            }
+        }
+    }
+
+    private fun setWaveWindowHours(hours: Int) {
+        if (hours == waveWindowHours) return
+        waveWindowHours = hours
+        getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_WAVE_WINDOW_HOURS, hours)
+            .apply()
+        updateWaveRangeUi()
+        tvWaveInspect.text = getString(R.string.wave_hint)
+        tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
+        lastStatus?.let { status ->
+            val effective = PowerRepository.buildEffectiveScheduleForToday(this, status)
+            auroraWave.setData(effective, status.nowTime, status.isPowerOn, status.scheduleTomorrow, waveWindowHours)
+        }
+    }
+
+    private fun updateWaveRangeUi() {
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        val options = listOf(
+            6 to btnWave6h,
+            12 to btnWave12h,
+            24 to btnWave24h
+        )
+        options.forEach { (hrs, btn) ->
+            val selected = (hrs == waveWindowHours)
+            if (selected) {
+                btn.background = AppTheme.makeRoundedDrawable(
+                    fillColor = palette.powerOnPrimaryFill,
+                    strokeColor = Color.TRANSPARENT,
+                    cornerDp = 10f,
+                    strokeDp = 0f,
+                    density = density
+                )
+                btn.setTextColor(palette.powerOnPrimaryText)
+            } else {
+                btn.background = null
+                btn.setTextColor(Color.parseColor("#B3FFFFFF"))
             }
         }
     }
@@ -662,7 +720,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        auroraWave.setData(effectiveTodayList, nowTime, isPower)
+        auroraWave.setData(effectiveTodayList, nowTime, isPower, tomorrowList, waveWindowHours)
 
         val qShort = getString(R.string.queue_short_fmt, currentQueue)
         if (isOffline) {

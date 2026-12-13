@@ -36,6 +36,9 @@ class AllQueuesDrawerController(
     private lateinit var btnOpenDrawer: View
     private lateinit var btnDrawerClose: View
     private lateinit var tvDrawerUpdated: TextView
+    private lateinit var llDrawerRegionFilter: LinearLayout
+    private lateinit var btnDrawerFilterZv: TextView
+    private lateinit var btnDrawerFilterAll: TextView
     private lateinit var cardDrawerSummary: View
     private lateinit var tvDrawerSummaryCaption: TextView
     private lateinit var tvDrawerSummaryCount: TextView
@@ -69,6 +72,9 @@ class AllQueuesDrawerController(
         btnOpenDrawer = activity.findViewById(R.id.btn_open_drawer)
         btnDrawerClose = activity.findViewById(R.id.btn_drawer_close)
         tvDrawerUpdated = activity.findViewById(R.id.tv_drawer_updated)
+        llDrawerRegionFilter = activity.findViewById(R.id.ll_drawer_region_filter)
+        btnDrawerFilterZv = activity.findViewById(R.id.btn_drawer_filter_zv)
+        btnDrawerFilterAll = activity.findViewById(R.id.btn_drawer_filter_all)
         cardDrawerSummary = activity.findViewById(R.id.card_drawer_summary)
         tvDrawerSummaryCaption = activity.findViewById(R.id.tv_drawer_summary_caption)
         tvDrawerSummaryCount = activity.findViewById(R.id.tv_drawer_summary_count)
@@ -114,6 +120,18 @@ class AllQueuesDrawerController(
         cardDrawerMap.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.START)
             activity.startActivity(Intent(activity, PowerMapActivity::class.java))
+        }
+        btnDrawerFilterZv.setOnClickListener {
+            if (!QueuePrefs.isZhovtiVodyOnly(activity)) {
+                QueuePrefs.setZhovtiVodyOnly(activity, true)
+                render(lastCurrentQueue, lastFavorites)
+            }
+        }
+        btnDrawerFilterAll.setOnClickListener {
+            if (QueuePrefs.isZhovtiVodyOnly(activity)) {
+                QueuePrefs.setZhovtiVodyOnly(activity, false)
+                render(lastCurrentQueue, lastFavorites)
+            }
         }
 
         applyTheme()
@@ -173,6 +191,26 @@ class AllQueuesDrawerController(
         val summary = PowerRepository.getAllQueuesOverview(activity)
         val palette = AppTheme.getPalette(activity)
         val density = activity.resources.displayMetrics.density
+        val isZvOnly = QueuePrefs.isZhovtiVodyOnly(activity)
+
+        llDrawerRegionFilter.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.cardBgColor,
+            strokeColor = Color.parseColor("#26FFFFFF"),
+            cornerDp = 11f,
+            strokeDp = 1f,
+            density = density
+        )
+        val activeTabBg = AppTheme.makeRoundedDrawable(
+            fillColor = palette.powerOnPrimaryFill,
+            strokeColor = Color.TRANSPARENT,
+            cornerDp = 8.5f,
+            strokeDp = 0f,
+            density = density
+        )
+        btnDrawerFilterZv.background = if (isZvOnly) activeTabBg else null
+        btnDrawerFilterZv.setTextColor(if (isZvOnly) palette.powerOnPrimaryText else Color.parseColor("#A6FFFFFF"))
+        btnDrawerFilterAll.background = if (!isZvOnly) activeTabBg else null
+        btnDrawerFilterAll.setTextColor(if (!isZvOnly) palette.powerOnPrimaryText else Color.parseColor("#A6FFFFFF"))
 
         llDrawerQueuesList.removeAllViews()
         if (summary.items.isEmpty()) {

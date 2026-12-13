@@ -396,4 +396,6 @@
     <string name="sensor_21_opt_mudroho">Y. Mudroho, 8</string>
     <string name="sensor_active_addr_12">Sensor: Heroiv Chornobyla St, 15</string>
     <string name="sensor_active_addr_41">Sensor: Avanhardna St, 125</string>
+    <string name="queue_filter_zv">Zhovti Vody (4)</string>
+    <string name="queue_filter_all">All CEK (12)</string>
 </resources>

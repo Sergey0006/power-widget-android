@@ -396,4 +396,6 @@
     <string name="sensor_21_opt_mudroho">Я. Мудрого, 8</string>
     <string name="sensor_active_addr_12">Датчик: вул. Героїв Чорнобиля, 15</string>
     <string name="sensor_active_addr_41">Датчик: вул. Авангардна, 125</string>
+    <string name="queue_filter_zv">Жовті Води (4)</string>
+    <string name="queue_filter_all">Усі ЦЕК (12)</string>
 </resources>

@@ -18,16 +18,42 @@ object QueuePrefs {
         "6.1", "6.2"
     )
 
+    /** Реальные очереди г. Жёлтые Воды (по официальной подомовой базе ЦЕК). */
+    val ZHOVTI_VODY_QUEUES = listOf("1.2", "2.1", "4.1", "6.1")
+
     val DEFAULT_FAVORITES = listOf("1.2", "2.1", "4.1")
-    val SENSOR_QUEUES = setOf("1.2", "2.1")
+    val SENSOR_QUEUES = setOf("1.2", "2.1", "4.1")
     const val MAX_FAVORITES = 4
 
     private const val KEY_FAVORITE_QUEUES = "favorite_queues_csv"
     private const val KEY_PRIMARY_QUEUE = "primary_notif_queue"
     private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_MUTED_NOTIF_QUEUES = "muted_notif_queues_csv"
+    private const val KEY_ZHOVTI_VODY_ONLY = "filter_zhovti_vody_only"
 
     fun hasSensor(queue: String): Boolean = queue in SENSOR_QUEUES
+
+    /** Включён ли фильтр только жёлтоводских очередей (1.2, 2.1, 4.1, 6.1). */
+    fun isZhovtiVodyOnly(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_ZHOVTI_VODY_ONLY)) {
+            return prefs.getBoolean(KEY_ZHOVTI_VODY_ONLY, true)
+        }
+        // Если пользователь ранее уже выбрал очередь вне Жёлтых Вод (например 3.1), не скрываем её по умолчанию
+        val favs = getFavorites(context)
+        return favs.all { it in ZHOVTI_VODY_QUEUES }
+    }
+
+    fun setZhovtiVodyOnly(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ZHOVTI_VODY_ONLY, enabled)
+            .apply()
+    }
+
+    /** Возвращает список очередей с учётом активного фильтра (Жёлтые Воды — 4, или все ЦЕК — 12). */
+    fun getVisibleQueues(context: Context): List<String> =
+        if (isZhovtiVodyOnly(context)) ZHOVTI_VODY_QUEUES else ALL_QUEUES
 
     /**
      * Возвращает true только при абсолютно первом запуске приложения.

@@ -401,7 +401,7 @@ object PowerRepository {
             null
         }
 
-        val items = QueuePrefs.ALL_QUEUES.mapNotNull { q ->
+        val items = QueuePrefs.getVisibleQueues(context).mapNotNull { q ->
             if (jsonObj != null) {
                 val parsed = if (isFreshOnline) {
                     refreshOnlineTimestamp(context, parseOnlineJson(context, q, jsonObj, isFromCache = false), liveNow)
@@ -678,7 +678,14 @@ object PowerRepository {
             } else {
                 sensorObj.optBoolean("power", true)
             }
-            val sSince = sensorObj.optString("since", "").trim()
+            val rawSince = sensorObj.optString("since", "").trim()
+            val historySince = getSensorHistory(context, queue)
+                .firstOrNull()
+                ?.takeIf { it.isPowerOn == sPower && it.time.isNotEmpty() }
+                ?.time
+            // Если после перезапуска Render сервер прислал сброшенное время старта (например 22:43),
+            // а в склеенной локальной истории сохранено истинное начало текущего состояния (21:01), берём его.
+            val sSince = historySince ?: rawSince
             val sinceSuffix = if (sSince.isNotEmpty()) ctx.getString(R.string.sensor_since_fmt, sSince) else ""
             sensorPower = sPower
             sensorSince = sSince

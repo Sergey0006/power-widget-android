@@ -46,7 +46,61 @@ object QueuePickerUi {
         val strokeIdle = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
         val textMuted = Color.parseColor("#CCFFFFFF")
 
-        val rows = QueuePrefs.ALL_QUEUES.chunked(columns)
+        val isZvOnly = QueuePrefs.isZhovtiVodyOnly(context)
+
+        // Компактный переключатель «Жёлтые Воды (4) | Все ЦЕК (12)» прямо над сеткой выбора очередей
+        val filterRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (8 * density).toInt()
+            }
+            setPadding(dp(context, 3f), dp(context, 3f), dp(context, 3f), dp(context, 3f))
+            background = AppTheme.makeRoundedDrawable(
+                fillColor = palette.cardBgColor,
+                strokeColor = Color.parseColor("#26FFFFFF"),
+                cornerDp = 11f,
+                strokeDp = 1f,
+                density = density
+            )
+        }
+        val activeFilterBg = AppTheme.makeRoundedDrawable(
+            fillColor = palette.powerOnPrimaryFill,
+            strokeColor = Color.TRANSPARENT,
+            cornerDp = 8.5f,
+            strokeDp = 0f,
+            density = density
+        )
+        fun makeFilterTab(title: String, active: Boolean, targetZvOnly: Boolean): TextView = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 32f), 1f)
+            gravity = android.view.Gravity.CENTER
+            text = title
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            background = if (active) activeFilterBg else null
+            setTextColor(if (active) palette.powerOnPrimaryText else Color.parseColor("#A6FFFFFF"))
+            setOnClickListener {
+                if (QueuePrefs.isZhovtiVodyOnly(context) != targetZvOnly) {
+                    QueuePrefs.setZhovtiVodyOnly(context, targetZvOnly)
+                    renderQueueGrid(context, container, selectedQueues, primaryQueue, multiSelect, columns, onQueueClick)
+                }
+            }
+        }
+        filterRow.addView(makeFilterTab(context.getString(R.string.queue_filter_zv), isZvOnly, true))
+        filterRow.addView(makeFilterTab(context.getString(R.string.queue_filter_all), !isZvOnly, false))
+        container.addView(filterRow)
+
+        val visibleQueues = if (isZvOnly) {
+            QueuePrefs.sortQueues(QueuePrefs.ZHOVTI_VODY_QUEUES + selectedQueues)
+        } else {
+            QueuePrefs.ALL_QUEUES
+        }
+        val effectiveCols = if (visibleQueues.size <= 4) 2 else columns
+        val rows = visibleQueues.chunked(effectiveCols)
         rows.forEachIndexed { rowIdx, rowQueues ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL

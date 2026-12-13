@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/power_map_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF090D16"
+    android:orientation="vertical">
+
+    <!-- Компактная верхняя панель карты -->
+    <LinearLayout
+        android:id="@+id/power_map_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp">
+
+        <FrameLayout
+            android:id="@+id/btn_map_back"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_glass_icon_btn"
+            android:clickable="true"
+            android:contentDescription="@string/settings_back"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_back"
+                app:tint="#E6FFFFFF" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tv_map_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/map_screen_title"
+            android:textColor="#FFFFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:id="@+id/btn_map_refresh"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_glass_icon_btn"
+            android:clickable="true"
+            android:contentDescription="@string/refresh"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_refresh"
+                app:tint="#E6FFFFFF" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/btn_map_browser"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_glass_icon_btn"
+            android:clickable="true"
+            android:contentDescription="@string/map_btn_open_browser"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_globe"
+                app:tint="#E6FFFFFF" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/progress_map_load"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:indeterminate="false"
+        android:max="100"
+        android:progressTint="#FBBF24"
+        android:progressBackgroundTint="#1FFFFFFF"
+        android:visibility="visible" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/web_power_map"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF090D16" />
+
+        <!-- Экран ошибки при отсутствии интернета или сбое -->
+        <LinearLayout
+            android:id="@+id/layout_map_error"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#F0090D16"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wifi_off"
+                app:tint="#F87171" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="@string/map_error_title"
+                android:textColor="#FFFFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/map_error_hint"
+                android:textColor="#A6FFFFFF"
+                android:textSize="13.5sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_map_retry"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginTop="18dp"
+                android:paddingHorizontal="22dp"
+                android:text="@string/map_retry"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp"
+                app:backgroundTint="#D97706"
+                app:cornerRadius="12dp" />
+        </LinearLayout>
+    </FrameLayout>
+
+</LinearLayout>

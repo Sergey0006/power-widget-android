@@ -384,4 +384,16 @@
     <string name="balance_dialog_tomorrow_less_fmt">📅 Tomorrow off: %1$s (%2$s less than today)</string>
     <string name="balance_dialog_tomorrow_same_fmt">📅 Tomorrow off: %1$s (same as today)</string>
     <string name="balance_dialog_tomorrow_empty">📅 Tomorrow\'s schedule is not published yet</string>
+    <string name="drawer_map_title">Power map</string>
+    <string name="drawer_map_subtitle">Zhovti Vody • buildings &amp; live sensors</string>
+    <string name="map_screen_title">Power map · Zhovti Vody</string>
+    <string name="map_btn_open_browser">Open in browser</string>
+    <string name="map_error_title">Failed to load the map</string>
+    <string name="map_error_hint">Check your connection or open the map in browser</string>
+    <string name="map_retry">Retry</string>
+    <string name="sensor_21_picker_label">Sensor for queue 2.1:</string>
+    <string name="sensor_21_opt_hrush">Hrushevskoho, 70</string>
+    <string name="sensor_21_opt_mudroho">Y. Mudroho, 8</string>
+    <string name="sensor_active_addr_12">Sensor: Heroiv Chornobyla St, 15</string>
+    <string name="sensor_active_addr_41">Sensor: Avanhardna St, 125</string>
 </resources>

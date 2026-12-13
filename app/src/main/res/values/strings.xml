@@ -384,4 +384,16 @@
     <string name="balance_dialog_tomorrow_less_fmt">📅 Завтра без света: %1$s (на %2$s легче, чем сегодня)</string>
     <string name="balance_dialog_tomorrow_same_fmt">📅 Завтра без света: %1$s (столько же, как сегодня)</string>
     <string name="balance_dialog_tomorrow_empty">📅 График на завтра ещё не опубликован</string>
+    <string name="drawer_map_title">Карта света</string>
+    <string name="drawer_map_subtitle">Жёлтые Воды • дома и датчики онлайн</string>
+    <string name="map_screen_title">Карта света · Жёлтые Воды</string>
+    <string name="map_btn_open_browser">Открыть в браузере</string>
+    <string name="map_error_title">Не удалось загрузить карту</string>
+    <string name="map_error_hint">Проверьте интернет или откройте карту в браузере</string>
+    <string name="map_retry">Повторить</string>
+    <string name="sensor_21_picker_label">Датчик для очереди 2.1:</string>
+    <string name="sensor_21_opt_hrush">Грушевского, 70</string>
+    <string name="sensor_21_opt_mudroho">Я. Мудрого, 8</string>
+    <string name="sensor_active_addr_12">Датчик: ул. Героев Чернобыля, 15</string>
+    <string name="sensor_active_addr_41">Датчик: ул. Авангардная, 125</string>
 </resources>

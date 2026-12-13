@@ -50,6 +50,13 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
+        <!-- Встроенная интерактивная карта отключений Жёлтых Вод -->
+        <activity
+            android:name=".PowerMapActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Виджет рабочего стола (классический) -->
         <receiver
             android:name=".PowerWidgetProvider"

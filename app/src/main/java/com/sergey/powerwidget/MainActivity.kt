@@ -1382,40 +1382,91 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    /** Показывает модальное окно с мини-историей включений/отключений по датчику. */
+    /** Показывает модальное окно с мини-историей включений/отключений по датчику и выбором датчика для 2.1. */
     private fun showSensorHistoryDialog() {
         val dialog = createAuroraDialog(R.layout.dialog_sensor_history)
+        val dialogPalette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
 
+        val ivIcon = dialog.findViewById<ImageView>(R.id.iv_dialog_sensor_icon)
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_dialog_title)
+        val tvSubtitle = dialog.findViewById<TextView>(R.id.tv_dialog_subtitle)
+        val llPicker21 = dialog.findViewById<View>(R.id.ll_sensor_picker_21)
+        val llPickerCapsule = dialog.findViewById<View>(R.id.ll_sensor_picker_21_capsule)
+        val btnHrush = dialog.findViewById<TextView>(R.id.btn_sensor_21_hrush)
+        val btnMudroho = dialog.findViewById<TextView>(R.id.btn_sensor_21_mudroho)
         val svHistory = dialog.findViewById<ScrollView>(R.id.sv_history)
         val llContainer = dialog.findViewById<LinearLayout>(R.id.ll_history_container)
         val tvEmpty = dialog.findViewById<TextView>(R.id.tv_history_empty)
         val tvHint = dialog.findViewById<TextView>(R.id.tv_history_hint)
         val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_history)
 
-        tvTitle.text = getString(R.string.history_title_fmt, currentQueue)
-        val items = PowerRepository.getSensorHistory(this, currentQueue)
-        val density = resources.displayMetrics.density
+        ivIcon.imageTintList = ColorStateList.valueOf(dialogPalette.powerOnAccent)
+        btnClose.backgroundTintList = ColorStateList.valueOf(dialogPalette.powerOnPrimaryFill)
+        btnClose.setTextColor(dialogPalette.powerOnPrimaryText)
 
-        if (items.isEmpty()) {
-            svHistory.visibility = View.GONE
-            tvEmpty.visibility = View.VISIBLE
-            if (lastStatus?.hasSensor == false && lastStatus?.isSensorConfigured == false) {
-                tvEmpty.text = getString(R.string.history_empty_no_sensor_fmt, currentQueue)
-                tvHint.visibility = View.GONE
-            } else {
-                tvEmpty.text = getString(R.string.history_empty_pending)
-                tvHint.visibility = View.VISIBLE
+        tvTitle.text = getString(R.string.history_title_fmt, currentQueue)
+        val queueSnapshot = currentQueue
+        when (queueSnapshot) {
+            "1.2" -> tvSubtitle.text = getString(R.string.sensor_active_addr_12) + "\n" + getString(R.string.history_subtitle)
+            "4.1" -> tvSubtitle.text = getString(R.string.sensor_active_addr_41) + "\n" + getString(R.string.history_subtitle)
+            else -> tvSubtitle.text = getString(R.string.history_subtitle)
+        }
+
+        fun renderPickerSelection() {
+            if (queueSnapshot != "2.1") {
+                llPicker21.visibility = View.GONE
+                return
             }
-        } else {
+            llPicker21.visibility = View.VISIBLE
+            llPickerCapsule.background = AppTheme.makeRoundedDrawable(
+                fillColor = dialogPalette.cardBgColor,
+                strokeColor = dialogPalette.cardStrokeColor,
+                cornerDp = 12f,
+                strokeDp = 1f,
+                density = density
+            )
+            val pref = PowerRepository.getPreferredSensor21(this)
+            val isMudroho = (pref == PowerRepository.SENSOR_2_1_MUDROHO)
+            listOf(btnHrush to !isMudroho, btnMudroho to isMudroho).forEach { (btn, selected) ->
+                if (selected) {
+                    btn.background = AppTheme.makeRoundedDrawable(
+                        fillColor = dialogPalette.powerOnPrimaryFill,
+                        strokeColor = Color.TRANSPARENT,
+                        cornerDp = 9f,
+                        strokeDp = 0f,
+                        density = density
+                    )
+                    btn.setTextColor(dialogPalette.powerOnPrimaryText)
+                } else {
+                    btn.background = null
+                    btn.setTextColor(Color.parseColor("#B3FFFFFF"))
+                }
+            }
+        }
+
+        fun populateHistoryRows() {
+            llContainer.removeAllViews()
+            val items = PowerRepository.getSensorHistory(this, queueSnapshot)
+            if (items.isEmpty()) {
+                svHistory.visibility = View.GONE
+                tvEmpty.visibility = View.VISIBLE
+                if (lastStatus?.hasSensor == false && lastStatus?.isSensorConfigured == false) {
+                    tvEmpty.text = getString(R.string.history_empty_no_sensor_fmt, queueSnapshot)
+                    tvHint.visibility = View.GONE
+                } else {
+                    tvEmpty.text = getString(R.string.history_empty_pending)
+                    tvHint.visibility = View.VISIBLE
+                }
+                return
+            }
+
             svHistory.visibility = View.VISIBLE
             tvEmpty.visibility = View.GONE
             tvHint.visibility = View.VISIBLE
 
-            if (items.size > 6) {
-                svHistory.layoutParams = svHistory.layoutParams.apply {
-                    height = (260 * density).toInt()
-                }
+            svHistory.layoutParams = svHistory.layoutParams.apply {
+                height = if (items.size > 6) (260 * density).toInt() else ViewGroup.LayoutParams.WRAP_CONTENT
             }
 
             val vPad = (10 * density).toInt()
@@ -1429,7 +1480,6 @@ class MainActivity : AppCompatActivity() {
                     setPadding(0, vPad, 0, vPad)
                 }
 
-                val dialogPalette = AppTheme.getPalette(this)
                 val tvDot = TextView(this).apply {
                     text = "●"
                     textSize = 12f
@@ -1473,6 +1523,47 @@ class MainActivity : AppCompatActivity() {
                         setBackgroundColor(Color.parseColor("#1AFFFFFF"))
                     }
                     llContainer.addView(divider)
+                }
+            }
+        }
+
+        fun onSelectSensor21(targetSensorId: String) {
+            if (PowerRepository.getPreferredSensor21(this) == targetSensorId) return
+            PowerRepository.setPreferredSensor21(this, targetSensorId)
+            renderPickerSelection()
+            populateHistoryRows()
+
+            val updated = PowerRepository.getFreshOnlineFromCache(this, "2.1", maxAgeMs = 600_000L)
+                ?: PowerRepository.getCachedStatus(this, "2.1")
+            if (updated != null && currentQueue == "2.1") {
+                renderStatus(updated)
+            }
+            refreshWidgets()
+
+            thread {
+                PowerRepository.syncDirectSvitlobotHistoryIfNeeded(this, "2.1", force = true)
+                runOnUiThread {
+                    if (dialog.isShowing) {
+                        populateHistoryRows()
+                    }
+                }
+            }
+        }
+
+        btnHrush.setOnClickListener { onSelectSensor21(PowerRepository.SENSOR_2_1_HRUSHEVSKOHO) }
+        btnMudroho.setOnClickListener { onSelectSensor21(PowerRepository.SENSOR_2_1_MUDROHO) }
+
+        renderPickerSelection()
+        populateHistoryRows()
+
+        // Фоновая подгрузка полной истории для 2.1 (Мудрого, 8) или 4.1 (Авангардна, 125)
+        if (queueSnapshot == "4.1" || (queueSnapshot == "2.1" && PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO)) {
+            thread {
+                PowerRepository.syncDirectSvitlobotHistoryIfNeeded(this, queueSnapshot, force = false)
+                runOnUiThread {
+                    if (dialog.isShowing) {
+                        populateHistoryRows()
+                    }
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.sergey.powerwidget
 
 import android.app.Dialog
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -42,6 +44,9 @@ class AllQueuesDrawerController(
     private lateinit var tvDrawerSummaryAvg: TextView
     private lateinit var llDrawerQueuesList: LinearLayout
     private lateinit var tvDrawerEmpty: TextView
+    private lateinit var cardDrawerMap: View
+    private lateinit var ivDrawerMapIcon: ImageView
+    private lateinit var ivDrawerMapChevron: ImageView
 
     private var lastCurrentQueue: String = "2.1"
     private var lastFavorites: List<String> = QueuePrefs.DEFAULT_FAVORITES
@@ -72,6 +77,9 @@ class AllQueuesDrawerController(
         tvDrawerSummaryAvg = activity.findViewById(R.id.tv_drawer_summary_avg)
         llDrawerQueuesList = activity.findViewById(R.id.ll_drawer_queues_list)
         tvDrawerEmpty = activity.findViewById(R.id.tv_drawer_empty)
+        cardDrawerMap = activity.findViewById(R.id.card_drawer_map)
+        ivDrawerMapIcon = activity.findViewById(R.id.iv_drawer_map_icon)
+        ivDrawerMapChevron = activity.findViewById(R.id.iv_drawer_map_chevron)
 
         val dm = activity.resources.displayMetrics
         val targetWidth = minOf((dm.widthPixels * 0.84f).toInt(), (328 * dm.density).toInt())
@@ -103,6 +111,10 @@ class AllQueuesDrawerController(
         btnDrawerClose.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.START)
         }
+        cardDrawerMap.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.START)
+            activity.startActivity(Intent(activity, PowerMapActivity::class.java))
+        }
 
         applyTheme()
     }
@@ -126,6 +138,16 @@ class AllQueuesDrawerController(
         tvDrawerSummaryCaption.setTextColor(palette.powerOnAccent)
         viewDrawerBarOn.setBackgroundColor(palette.powerOnAccent)
         viewDrawerBarOff.setBackgroundColor(palette.powerOffAccent)
+
+        cardDrawerMap.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.cardBgColor,
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x55),
+            cornerDp = 14f,
+            strokeDp = 1f,
+            density = density
+        )
+        ivDrawerMapIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
+        ivDrawerMapChevron.imageTintList = ColorStateList.valueOf(AppTheme.withAlpha(palette.powerOnAccent, 0xCC))
 
         if (isOpen()) {
             render(lastCurrentQueue, lastFavorites)

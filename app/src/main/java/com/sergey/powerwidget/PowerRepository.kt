@@ -8,6 +8,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -111,7 +113,151 @@ object PowerRepository {
     private const val KEY_CACHED_ALL_DATE = "cached_all_date"
     private const val KEY_CACHED_ALL_TIME_MS = "cached_all_time_ms"
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
+    private const val KEY_PREFERRED_SENSOR_2_1 = "preferred_sensor_2_1"
+    private const val KEY_CHANNEL_SYNC_MS_PREFIX = "channel_hist_sync_ms_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 30
+
+    const val SENSOR_2_1_HRUSHEVSKOHO = "svitlobot_7037"
+    const val SENSOR_2_1_MUDROHO = "svitlobot_ZhovtoVody"
+    const val SENSOR_4_1_AVANGARDNA = "svitlobot_Avangardna125"
+
+    fun getPreferredSensor21(context: Context): String {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_PREFERRED_SENSOR_2_1, SENSOR_2_1_HRUSHEVSKOHO)
+        return if (raw == SENSOR_2_1_MUDROHO) SENSOR_2_1_MUDROHO else SENSOR_2_1_HRUSHEVSKOHO
+    }
+
+    fun setPreferredSensor21(context: Context, sensorId: String) {
+        val safe = if (sensorId == SENSOR_2_1_MUDROHO) SENSOR_2_1_MUDROHO else SENSOR_2_1_HRUSHEVSKOHO
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PREFERRED_SENSOR_2_1, safe)
+            .apply()
+    }
+
+    private fun historyStorageKey(context: Context, queue: String): String {
+        return if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) {
+            "2.1_mudroho"
+        } else {
+            queue
+        }
+    }
+
+    private fun buildSensorObjFromMapPoint(mapSensors: JSONArray?, targetId: String): JSONObject? {
+        if (mapSensors == null) return null
+        for (i in 0 until mapSensors.length()) {
+            val item = mapSensors.optJSONObject(i) ?: continue
+            if (item.optString("id", "") == targetId) {
+                val hasPower = !item.isNull("power")
+                return JSONObject().apply {
+                    put("has_sensor", hasPower)
+                    put("configured", true)
+                    if (hasPower) {
+                        put("power", item.optBoolean("power", true))
+                    }
+                    put("since", item.optString("since", ""))
+                    put("event_date", item.optString("event_date", ""))
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resolveEffectiveSensorObj(
+        context: Context,
+        queue: String,
+        queueObj: JSONObject,
+        rootJson: JSONObject
+    ): JSONObject? {
+        val defaultSensor = queueObj.optJSONObject("sensor")
+        val mapSensors = rootJson.optJSONArray("map_sensors")
+        if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) {
+            return buildSensorObjFromMapPoint(mapSensors, SENSOR_2_1_MUDROHO)
+                ?: JSONObject().put("has_sensor", false).put("configured", true)
+        }
+        if (queue == "4.1") {
+            if (defaultSensor?.optBoolean("has_sensor", false) == true) {
+                return defaultSensor
+            }
+            buildSensorObjFromMapPoint(mapSensors, SENSOR_4_1_AVANGARDNA)?.let { return it }
+        }
+        return defaultSensor
+    }
+
+    /**
+     * Тихо подгружает последние события истории напрямую из публичной веб-страницы канала Світлобота
+     * для альтернативного датчика 2.1 (Ярослава Мудрого, 8) и датчика 4.1 (Авангардна, 125).
+     */
+    fun syncDirectSvitlobotHistoryIfNeeded(context: Context, queue: String, force: Boolean = false) {
+        val (channel, storageKey) = when {
+            queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO ->
+                SENSOR_2_1_MUDROHO to "2.1_mudroho"
+            queue == "4.1" ->
+                SENSOR_4_1_AVANGARDNA to "4.1"
+            else -> return
+        }
+        if (!isNetworkAvailable(context)) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastSync = prefs.getLong(KEY_CHANNEL_SYNC_MS_PREFIX + storageKey, 0L)
+        val existing = readSensorHistory(prefs, storageKey)
+        if (!force && existing.size >= 3 && (System.currentTimeMillis() - lastSync) in 0..180_000L) {
+            return
+        }
+
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL("https://t.me/s/$channel").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 5000
+                useCaches = false
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            if (conn.responseCode != 200) return
+            val html = conn.inputStream.bufferedReader().use { it.readText() }
+            val kyivZone = ZoneId.of("Europe/Kyiv")
+            val todayIso = formatIsoDate(Calendar.getInstance())
+            val msgRegex = Regex("""<div class="tgme_widget_message_text[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL))
+            val dtRegex = Regex("""<time datetime="([^"]+)"""")
+            val eventRegex = Regex("""(🟢|🔴)\s*(\d{1,2}:\d{2})\s+Світло\s+(з['’ʼ]?явилося|зникло)""", RegexOption.IGNORE_CASE)
+            val tagStrip = Regex("""<[^>]+>""")
+
+            val historyArr = JSONArray()
+            val chunks = html.split("tgme_widget_message_wrap")
+            for (chunk in chunks.drop(1)) {
+                val txtRaw = msgRegex.find(chunk)?.groupValues?.get(1) ?: continue
+                val cleanTxt = tagStrip.replace(txtRaw.replace("<br/>", "\n").replace("<br>", "\n"), " ")
+                val evMatch = eventRegex.find(cleanTxt) ?: continue
+                val icon = evMatch.groupValues[1]
+                var hm = evMatch.groupValues[2].trim()
+                if (hm.length == 4) hm = "0$hm"
+                val isOn = icon == "🟢" || evMatch.groupValues[3].lowercase().contains("явилося")
+                val dtIso = dtRegex.find(chunk)?.groupValues?.get(1).orEmpty()
+                val evDate = try {
+                    if (dtIso.isNotEmpty()) {
+                        OffsetDateTime.parse(dtIso).atZoneSameInstant(kyivZone).toLocalDate().toString()
+                    } else todayIso
+                } catch (_: Exception) {
+                    todayIso
+                }
+                historyArr.put(JSONObject().apply {
+                    put("power", isOn)
+                    put("time", hm)
+                    put("date", evDate)
+                })
+            }
+            if (historyArr.length() > 0) {
+                val syntheticQ = JSONObject().put(
+                    "sensor",
+                    JSONObject().put("has_sensor", true).put("history", historyArr)
+                )
+                appendSensorHistoryForQueue(prefs, storageKey, syntheticQ, todayIso)
+                prefs.edit().putLong(KEY_CHANNEL_SYNC_MS_PREFIX + storageKey, System.currentTimeMillis()).apply()
+            }
+        } catch (_: Exception) {
+        } finally {
+            conn?.disconnect()
+        }
+    }
 
     /** Свежий статус, предварительно загруженный на экране SplashActivity. */
     @Volatile
@@ -164,6 +310,7 @@ object PowerRepository {
                     val json = JSONObject(body)
                     saveCache(context, queue, body, json)
                     recordSensorHistoryFromJson(context, queue, json)
+                    syncDirectSvitlobotHistoryIfNeeded(context, queue)
                     return FetchOutcome(status = parseOnlineJson(context, queue, json, isFromCache = false))
                 } else {
                     lastError = ctx.getString(R.string.server_error_code_fmt, code)
@@ -311,15 +458,18 @@ object PowerRepository {
      */
     fun getSensorHistory(context: Context, queue: String): List<SensorHistoryItem> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = readSensorHistory(prefs, queue)
+        val storageKey = historyStorageKey(context, queue)
+        val saved = readSensorHistory(prefs, storageKey)
         if (saved.isNotEmpty()) return saved
 
         // Если история ещё не успела сохраниться отдельно, пробуем извлечь текущее событие из кэша
-        val rawJson = prefs.getString(KEY_CACHED_JSON_PREFIX + queue, null) ?: return emptyList()
+        val rawJson = prefs.getString(KEY_CACHED_ALL_JSON, null)
+            ?: prefs.getString(KEY_CACHED_JSON_PREFIX + queue, null)
+            ?: return emptyList()
         return try {
             val json = JSONObject(rawJson)
             recordSensorHistoryFromJson(context, queue, json)
-            readSensorHistory(prefs, queue)
+            readSensorHistory(prefs, storageKey)
         } catch (_: Exception) {
             emptyList()
         }
@@ -377,6 +527,15 @@ object PowerRepository {
             val activeQ = json.optJSONObject("active_queue") ?: return
             appendSensorHistoryForQueue(prefs, fallbackQueue, activeQ, fallbackDate)
         }
+
+        // Отдельно фиксируем события из map_sensors для альтернативного датчика 2.1 и датчика 4.1
+        val mapSensors = json.optJSONArray("map_sensors")
+        buildSensorObjFromMapPoint(mapSensors, SENSOR_2_1_MUDROHO)?.let { sObj ->
+            appendSensorHistoryForQueue(prefs, "2.1_mudroho", JSONObject().put("sensor", sObj), fallbackDate)
+        }
+        buildSensorObjFromMapPoint(mapSensors, SENSOR_4_1_AVANGARDNA)?.let { sObj ->
+            appendSensorHistoryForQueue(prefs, "4.1", JSONObject().put("sensor", sObj), fallbackDate)
+        }
     }
 
     private fun appendSensorHistoryForQueue(
@@ -388,9 +547,10 @@ object PowerRepository {
         val sensorObj = queueObj.optJSONObject("sensor") ?: return
         if (!sensorObj.optBoolean("has_sensor", false)) return
 
-        val merged = readSensorHistory(prefs, queue).toMutableList()
+        val merged = mutableListOf<SensorHistoryItem>()
 
         // Подхватываем историю с сервера, если он её передаёт в массиве sensor.history
+        val serverItems = mutableListOf<SensorHistoryItem>()
         val serverHistory = sensorObj.optJSONArray("history")
         if (serverHistory != null) {
             for (i in 0 until serverHistory.length()) {
@@ -400,8 +560,20 @@ object PowerRepository {
                 val date = normalizeIsoDate(item.optString("date", item.optString("event_date", "")))
                     ?: fallbackDate
                 val power = item.optBoolean("power", true)
-                merged.add(SensorHistoryItem(isPowerOn = power, time = time, date = date))
+                serverItems.add(SensorHistoryItem(isPowerOn = power, time = time, date = date))
             }
+        }
+
+        // Если сервер прислал полную историю (>= 3 записей, как Світлобот), считаем её авторитетной
+        // за покрытый ею период и оставляем из локального кэша только более старые записи.
+        val savedLocal = readSensorHistory(prefs, queue)
+        if (serverItems.size >= 3) {
+            val oldestServerKey = serverItems.minOf { "${it.date} ${it.time}" }
+            merged.addAll(savedLocal.filter { "${it.date} ${it.time}" < oldestServerKey })
+            merged.addAll(serverItems)
+        } else {
+            merged.addAll(savedLocal)
+            merged.addAll(serverItems)
         }
 
         // Добавляем текущее состояние датчика
@@ -412,9 +584,34 @@ object PowerRepository {
             merged.add(SensorHistoryItem(isPowerOn = power, time = since, date = eventDate))
         }
 
-        val cleaned = merged
+        // Отсекаем фантомные записи «из будущего» (при рассинхроне дат / переходе через полночь)
+        val nowCal = Calendar.getInstance()
+        val todayIso = formatIsoDate(nowCal)
+        val nowPlusGraceMin = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE) + 5
+
+        val chronological = merged
+            .filter { item ->
+                val itemMin = hmToMinutes(item.time) ?: return@filter false
+                when {
+                    item.date > todayIso -> false
+                    item.date == todayIso && itemMin > nowPlusGraceMin -> false
+                    else -> true
+                }
+            }
             .distinctBy { "${it.date}|${it.time}|${it.isPowerOn}" }
-            .sortedByDescending { "${it.date} ${it.time}" }
+            .sortedBy { "${it.date} ${it.time}" }
+
+        // Схлопываем подряд идущие одинаковые статусы (например, ложную метку рестарта Render
+        // для Xiaomi-датчика, когда свет и так уже был включён) — сохраняем более раннее начало.
+        val dedupedChrono = mutableListOf<SensorHistoryItem>()
+        for (item in chronological) {
+            if (dedupedChrono.isEmpty() || dedupedChrono.last().isPowerOn != item.isPowerOn) {
+                dedupedChrono.add(item)
+            }
+        }
+
+        val cleaned = dedupedChrono
+            .asReversed()
             .take(MAX_SENSOR_HISTORY_ITEMS)
 
         val arr = JSONArray()
@@ -466,7 +663,7 @@ object PowerRepository {
     private fun parseOnlineJson(context: Context, queue: String, json: JSONObject, isFromCache: Boolean): PowerStatusData? {
         val ctx = LocaleHelper.wrap(context)
         val activeQ = resolveQueueJson(json, queue) ?: return null
-        val sensorObj = activeQ.optJSONObject("sensor")
+        val sensorObj = resolveEffectiveSensorObj(context, queue, activeQ, json)
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
         val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
 
@@ -506,7 +703,7 @@ object PowerRepository {
         val nowTime = json.optString("now", currentHm())
         val todayList = jsonArrayToList(activeQ.optJSONArray("schedule_today"))
         val tomorrowList = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow"))
-        val actualPowerOn = activeQ.optBoolean("power", true)
+        val actualPowerOn = if (hasSensor && sensorPower != null) sensorPower else activeQ.optBoolean("power", true)
         var nextEventType = activeQ.optString("next_event_type", "")
         val rawNextTime = activeQ.optString("next_event_time", "")
         var nextEventTime = Regex("\\d{1,2}:\\d{2}").find(rawNextTime)?.value?.let {
@@ -517,8 +714,7 @@ object PowerRepository {
             rawNextTime.contains("завтра", ignoreCase = true) ||
             rawNextText.contains("завтра", ignoreCase = true)
 
-        // Клиентская защита: если датчик показал досрочное включение, а сервер ещё отдал старый next_event_type == "on",
-        // пересчитываем ближайшее реальное отключение по графику
+        // Клиентская защита: синхронизируем ближайшее событие с фактическим состоянием выбранного датчика
         if (actualPowerOn && nextEventType == "on") {
             val nowMin = hmToMinutes(nowTime) ?: 0
             val nextToday = todayList.mapNotNull { parseInterval(it) }
@@ -540,6 +736,20 @@ object PowerRepository {
                     nextEventTime = ""
                     isTomorrowEvent = false
                 }
+            }
+        } else if (!actualPowerOn && nextEventType == "off") {
+            val nowMin = hmToMinutes(nowTime) ?: 0
+            val activeWindow = todayList.mapNotNull { parseInterval(it) }
+                .firstOrNull { nowMin in it.first until it.second }
+            if (activeWindow != null) {
+                val endMin = activeWindow.second % 1440
+                nextEventType = "on"
+                nextEventTime = String.format(Locale.US, "%02d:%02d", endMin / 60, endMin % 60)
+                isTomorrowEvent = false
+            } else {
+                nextEventType = ""
+                nextEventTime = ""
+                isTomorrowEvent = false
             }
         }
 
@@ -567,7 +777,7 @@ object PowerRepository {
 
         return PowerStatusData(
             queue = queue,
-            isPowerOn = activeQ.optBoolean("power", true),
+            isPowerOn = actualPowerOn,
             nowTime = nowTime,
             dayRu = dayLocalized,
             nextEventTime = nextEventTime,
@@ -670,7 +880,7 @@ object PowerRepository {
         val offMinutes = totalOffMinutes(todayList)
         val totalOffStr = formatDuration(ctx, offMinutes)
 
-        val sensorObj = activeQ.optJSONObject("sensor")
+        val sensorObj = resolveEffectiveSensorObj(context, queue, activeQ, json)
         val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
         val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
         val sensorText = when {

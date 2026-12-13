@@ -384,4 +384,16 @@
     <string name="balance_dialog_tomorrow_less_fmt">📅 Завтра без світла: %1$s (на %2$s легше, ніж сьогодні)</string>
     <string name="balance_dialog_tomorrow_same_fmt">📅 Завтра без світла: %1$s (стільки ж, як сьогодні)</string>
     <string name="balance_dialog_tomorrow_empty">📅 Графік на завтра ще не опубліковано</string>
+    <string name="drawer_map_title">Карта світла</string>
+    <string name="drawer_map_subtitle">Жовті Води • будинки та датчики онлайн</string>
+    <string name="map_screen_title">Карта світла · Жовті Води</string>
+    <string name="map_btn_open_browser">Відкрити в браузері</string>
+    <string name="map_error_title">Не вдалося завантажити карту</string>
+    <string name="map_error_hint">Перевірте інтернет або відкрийте карту в браузері</string>
+    <string name="map_retry">Повторити</string>
+    <string name="sensor_21_picker_label">Датчик для черги 2.1:</string>
+    <string name="sensor_21_opt_hrush">Грушевського, 70</string>
+    <string name="sensor_21_opt_mudroho">Я. Мудрого, 8</string>
+    <string name="sensor_active_addr_12">Датчик: вул. Героїв Чорнобиля, 15</string>
+    <string name="sensor_active_addr_41">Датчик: вул. Авангардна, 125</string>
 </resources>

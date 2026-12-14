@@ -12,6 +12,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 /**
@@ -117,9 +118,14 @@ object PowerRepository {
     private const val KEY_CHANNEL_SYNC_MS_PREFIX = "channel_hist_sync_ms_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 30
 
+    /** Часовой пояс графиков ЦЕК; 'Europe/Kiev' есть во всех версиях tzdata, включая старые Android. */
+    const val KYIV_TZ_ID = "Europe/Kiev"
+
     const val SENSOR_2_1_HRUSHEVSKOHO = "svitlobot_7037"
     const val SENSOR_2_1_MUDROHO = "svitlobot_ZhovtoVody"
     const val SENSOR_4_1_AVANGARDNA = "svitlobot_Avangardna125"
+    /** Отдельный ключ истории для датчика Авангардна, 125 (не смешивается с датчиком очереди 4.1). */
+    const val STORAGE_KEY_4_1_AVANGARDNA = "4.1_avangardna"
 
     fun getPreferredSensor21(context: Context): String {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -136,10 +142,20 @@ object PowerRepository {
     }
 
     private fun historyStorageKey(context: Context, queue: String): String {
-        return if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) {
-            "2.1_mudroho"
-        } else {
-            queue
+        if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) return "2.1_mudroho"
+        if (queue == "4.1" && !isDefault41SensorActive(context)) return STORAGE_KEY_4_1_AVANGARDNA
+        return queue
+    }
+
+    /** Совпадает с логикой resolveEffectiveSensorObj: для 4.1 штатный датчик очереди имеет приоритет. */
+    private fun isDefault41SensorActive(context: Context): Boolean {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CACHED_ALL_JSON, null) ?: return false
+        return try {
+            JSONObject(raw).optJSONObject("all_queues")?.optJSONObject("4.1")
+                ?.optJSONObject("sensor")?.optBoolean("has_sensor", false) == true
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -193,7 +209,7 @@ object PowerRepository {
             queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO ->
                 SENSOR_2_1_MUDROHO to "2.1_mudroho"
             queue == "4.1" ->
-                SENSOR_4_1_AVANGARDNA to "4.1"
+                SENSOR_4_1_AVANGARDNA to STORAGE_KEY_4_1_AVANGARDNA
             else -> return
         }
         if (!isNetworkAvailable(context)) return
@@ -534,7 +550,7 @@ object PowerRepository {
             appendSensorHistoryForQueue(prefs, "2.1_mudroho", JSONObject().put("sensor", sObj), fallbackDate)
         }
         buildSensorObjFromMapPoint(mapSensors, SENSOR_4_1_AVANGARDNA)?.let { sObj ->
-            appendSensorHistoryForQueue(prefs, "4.1", JSONObject().put("sensor", sObj), fallbackDate)
+            appendSensorHistoryForQueue(prefs, STORAGE_KEY_4_1_AVANGARDNA, JSONObject().put("sensor", sObj), fallbackDate)
         }
     }
 
@@ -555,8 +571,7 @@ object PowerRepository {
         if (serverHistory != null) {
             for (i in 0 until serverHistory.length()) {
                 val item = serverHistory.optJSONObject(i) ?: continue
-                val time = item.optString("time", item.optString("since", "")).trim()
-                if (time.isEmpty()) continue
+                val time = normalizeHm(item.optString("time", item.optString("since", "")).trim()) ?: continue
                 val date = normalizeIsoDate(item.optString("date", item.optString("event_date", "")))
                     ?: fallbackDate
                 val power = item.optBoolean("power", true)
@@ -577,7 +592,7 @@ object PowerRepository {
         }
 
         // Добавляем текущее состояние датчика
-        val since = sensorObj.optString("since", "").trim()
+        val since = normalizeHm(sensorObj.optString("since", "").trim()).orEmpty()
         if (since.isNotEmpty() && !sensorObj.isNull("power")) {
             val eventDate = normalizeIsoDate(sensorObj.optString("event_date", "")) ?: fallbackDate
             val power = sensorObj.optBoolean("power", true)
@@ -632,7 +647,7 @@ object PowerRepository {
             val result = mutableListOf<SensorHistoryItem>()
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val time = obj.optString("time", "").trim()
+                val time = normalizeHm(obj.optString("time", "").trim()).orEmpty()
                 val date = obj.optString("date", "").trim()
                 if (time.isNotEmpty() && date.isNotEmpty()) {
                     result.add(
@@ -963,7 +978,9 @@ object PowerRepository {
 
     private fun filterActiveRepairs(items: List<RepairOutageItem>, nowCal: Calendar): List<RepairOutageItem> {
         if (items.isEmpty()) return emptyList()
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone(KYIV_TZ_ID)
+        }
         val nowMs = nowCal.timeInMillis
         return items.filter { item ->
             if (item.end.length >= 16) {
@@ -1207,6 +1224,13 @@ object PowerRepository {
         return ((nowMin - prev).toFloat() / (next - prev)).coerceIn(0f, 1f)
     }
 
+    /** Приводит время к виду HH:MM с ведущим нулём ("9:05" -> "09:05"); null, если время некорректно. */
+    internal fun normalizeHm(raw: String): String? {
+        val mins = hmToMinutes(raw) ?: return null
+        if (mins == 1440) return "24:00"
+        return String.format(Locale.US, "%02d:%02d", mins / 60, mins % 60)
+    }
+
     fun hmToMinutes(hm: String): Int? {
         val parts = hm.trim().split(":")
         if (parts.size != 2) return null
@@ -1322,13 +1346,34 @@ object PowerRepository {
         }
     }
 
-    private fun parseInterval(interval: String): Pair<Int, Int>? {
+    /**
+     * Разбирает интервал "HH:MM-HH:MM" внутри суток: результат всегда в диапазоне 0..1440.
+     * Интервалы через полночь (22:00-02:00) здесь намеренно отбрасываются: массивы по минутам суток
+     * и суточный баланс не должны получать значения больше 1440.
+     */
+    internal fun parseInterval(interval: String): Pair<Int, Int>? {
         val parts = interval.split("-")
         if (parts.size != 2) return null
         val start = hmToMinutes(parts[0]) ?: return null
         var end = hmToMinutes(parts[1]) ?: return null
         if (end == 0) end = 1440
         if (end <= start) return null
+        return start to end
+    }
+
+    /**
+     * То же, что parseInterval, но интервал через полночь (22:00-02:00) возвращается с концом
+     * больше 1440 (1320 to 1560). Использовать ТОЛЬКО для абсолютных меток времени (уведомления),
+     * но не для массивов по минутам суток и подсчёта баланса.
+     */
+    internal fun parseIntervalAcrossMidnight(interval: String): Pair<Int, Int>? {
+        val parts = interval.split("-")
+        if (parts.size != 2) return null
+        val start = hmToMinutes(parts[0]) ?: return null
+        var end = hmToMinutes(parts[1]) ?: return null
+        if (end == 0) end = 1440
+        if (end == start) return null
+        if (end < start) end += 1440
         return start to end
     }
 

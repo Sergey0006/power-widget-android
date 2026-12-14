@@ -96,8 +96,16 @@ object AppUpdater {
     }
 
     private fun queryLatestUpdate(context: Context, timeoutMs: Int): UpdateInfo? {
-        val ctx = LocaleHelper.wrap(context)
         val conn = URL(API_URL).openConnection() as HttpURLConnection
+        return try {
+            readLatestUpdate(context, conn, timeoutMs)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun readLatestUpdate(context: Context, conn: HttpURLConnection, timeoutMs: Int): UpdateInfo? {
+        val ctx = LocaleHelper.wrap(context)
         conn.setRequestProperty("User-Agent", "PowerWidget-App")
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
@@ -136,8 +144,9 @@ object AppUpdater {
 
     private fun isNewerVersion(remote: String, current: String): Boolean {
         if (remote.isEmpty() || current.isEmpty()) return false
-        val rParts = remote.split(".").mapNotNull { it.toIntOrNull() }
-        val cParts = current.split(".").mapNotNull { it.toIntOrNull() }
+        // Суффиксы вроде «-beta» или «+build» отбрасываем, иначе «2.4.5-beta» превращается в «2.4».
+        val rParts = remote.substringBefore('-').substringBefore('+').split(".").mapNotNull { it.toIntOrNull() }
+        val cParts = current.substringBefore('-').substringBefore('+').split(".").mapNotNull { it.toIntOrNull() }
         val maxLen = maxOf(rParts.size, cParts.size)
         for (i in 0 until maxLen) {
             val r = rParts.getOrElse(i) { 0 }

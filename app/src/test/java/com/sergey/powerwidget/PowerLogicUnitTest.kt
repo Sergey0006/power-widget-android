@@ -267,4 +267,35 @@ class PowerLogicUnitTest {
         assertEquals(QueuePrefs.QueueTabFormat.SHORT, QueuePrefs.chooseQueueTabFormat(3, 411f))
         assertEquals(QueuePrefs.QueueTabFormat.NUMBER, QueuePrefs.chooseQueueTabFormat(4, 411f))
     }
+
+    @Test
+    fun normalizeHm_padsHourAndRejectsGarbage() {
+        assertEquals("09:05", PowerRepository.normalizeHm("9:05"))
+        assertEquals("23:30", PowerRepository.normalizeHm("23:30"))
+        assertEquals("24:00", PowerRepository.normalizeHm("24:00"))
+        assertNull(PowerRepository.normalizeHm("25:00"))
+        assertNull(PowerRepository.normalizeHm("soon"))
+    }
+
+    @Test
+    fun parseInterval_staysWithinDay() {
+        assertEquals(1080 to 1440, PowerRepository.parseInterval("18:00-00:00"))
+        assertEquals(60 to 120, PowerRepository.parseInterval("01:00-02:00"))
+        assertNull(PowerRepository.parseInterval("22:00-02:00"))
+        assertNull(PowerRepository.parseInterval("10:00-10:00"))
+        assertNull(PowerRepository.parseInterval("bad"))
+    }
+
+    @Test
+    fun parseIntervalAcrossMidnight_givesAbsoluteEndForNotifications() {
+        assertEquals(1320 to 1560, PowerRepository.parseIntervalAcrossMidnight("22:00-02:00"))
+        assertEquals(1080 to 1440, PowerRepository.parseIntervalAcrossMidnight("18:00-00:00"))
+    }
+
+    @Test
+    fun wordPrefixMatches_allowsEndingsButNotLongerStreetNames() {
+        assertTrue(AddressMatcher.wordPrefixMatches("ленина", "ленин"))
+        assertFalse(AddressMatcher.wordPrefixMatches("ленинградская", "ленин"))
+        assertTrue(AddressMatcher.wordPrefixMatches("шевченко", "шевченк"))
+    }
 }

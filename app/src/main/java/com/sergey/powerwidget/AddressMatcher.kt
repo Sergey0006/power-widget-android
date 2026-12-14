@@ -264,8 +264,6 @@ object AddressMatcher {
     ): List<StreetSuggestion> {
         val qWords = significantWords(rawQuery)
         if (qWords.isEmpty()) return emptyList()
-        val firstLen = qWords.maxOf { it.length }
-        if (firstLen < 2 && qWords.size == 1) return emptyList()
 
         val qStems = qWords.map { stemToken(it) }
         val catalog = buildCatalogWithRepairs(context, repairs)
@@ -403,13 +401,20 @@ object AddressMatcher {
         return false
     }
 
+    /**
+     * Слово блока совпадает с токеном, если равно ему или является его продолжением на 1–2 буквы
+     * (падежные окончания). «ленин» не должно совпадать с «ленинградская».
+     */
+    internal fun wordPrefixMatches(word: String, prefix: String): Boolean =
+        word.startsWith(prefix) && word.length - prefix.length <= 2
+
     private fun blockMatchesTokens(tokens: List<String>, stems: List<String>, blockWords: List<String>, blockStems: List<String>): Boolean {
         if (tokens.isEmpty()) return false
         return tokens.indices.all { idx ->
             val rawTok = tokens[idx]
             val tokStem = stems[idx]
-            blockWords.any { w -> w == rawTok || w.startsWith(tokStem) } ||
-                blockStems.any { bs -> bs == tokStem || (tokStem.length >= 4 && bs.startsWith(tokStem)) }
+            blockWords.any { w -> w == rawTok || wordPrefixMatches(w, tokStem) } ||
+                blockStems.any { bs -> bs == tokStem || (tokStem.length >= 4 && wordPrefixMatches(bs, tokStem)) }
         }
     }
 

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Планировщик локальных предупреждений (AlarmManager, работает без интернета)
@@ -63,7 +64,7 @@ object NotificationScheduler {
         if (targetQueues.isEmpty()) return
 
         val leadMinutes = PowerNotificationManager.getLeadMinutes(context)
-        val todayStartCal = Calendar.getInstance().apply {
+        val todayStartCal = Calendar.getInstance(TimeZone.getTimeZone(PowerRepository.KYIV_TZ_ID)).apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
@@ -210,12 +211,7 @@ object NotificationScheduler {
     }
 
     private fun parseIntervalMinutes(raw: String, dayOffsetMinutes: Int): Pair<Int, Int>? {
-        val parts = raw.split("-")
-        if (parts.size != 2) return null
-        val s = PowerRepository.hmToMinutes(parts[0]) ?: return null
-        var e = PowerRepository.hmToMinutes(parts[1]) ?: return null
-        if (e == 0) e = 1440
-        if (e <= s) return null
+        val (s, e) = PowerRepository.parseIntervalAcrossMidnight(raw) ?: return null
         return (dayOffsetMinutes + s) to (dayOffsetMinutes + e)
     }
 

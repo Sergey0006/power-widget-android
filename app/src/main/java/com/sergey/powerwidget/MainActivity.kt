@@ -351,6 +351,8 @@ class MainActivity : AppCompatActivity() {
         ivTodayIcon = findViewById(R.id.iv_today_icon)
         ivTomorrowIcon = findViewById(R.id.iv_tomorrow_icon)
         tvDate = findViewById(R.id.tv_date)
+        findViewById<TextView>(R.id.tv_app_title)?.isSelected = true
+        tvDate.isSelected = true
         tvStatusBadge = findViewById(R.id.tv_status_badge)
         tvTimerCaption = findViewById(R.id.tv_timer_caption)
         tvBigTimer = findViewById(R.id.tv_big_timer)
@@ -694,12 +696,18 @@ class MainActivity : AppCompatActivity() {
 
         updateRepairsBanner(status.repairs)
 
-        tvDate.text = if (isOffline) {
+        val newDateText = if (isOffline) {
             if (dayRu.isNotEmpty()) getString(R.string.offline_at_fmt, dayRu, nowTime)
             else getString(R.string.offline_at_short_fmt, nowTime)
         } else {
             if (dayRu.isNotEmpty()) getString(R.string.updated_at_fmt, dayRu, nowTime)
             else getString(R.string.updated_at_short_fmt, nowTime)
+        }
+        if (tvDate.text?.toString() != newDateText) {
+            tvDate.text = newDateText
+        }
+        if (!tvDate.isSelected) {
+            tvDate.isSelected = true
         }
 
         val todayList = status.scheduleToday

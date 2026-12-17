@@ -398,7 +398,7 @@
     <string name="sensor_12_opt_repeater">Repeater</string>
     <string name="sensor_12_opt_phone">Phone</string>
     <string name="sensor_active_addr_12">Sensor: Heroiv Chornobyla St, 15</string>
-    <string name="sensor_active_addr_12_phone">Sensor: phone (queue 1.2)</string>
+    <string name="sensor_active_addr_12_phone">Sensor: Hrushevskoho St, 72</string>
     <string name="sensor_active_addr_41">Sensor: Avanhardna St, 125</string>
     <string name="queue_filter_zv">Zhovti Vody (4)</string>
     <string name="queue_filter_all">All CEK (12)</string>

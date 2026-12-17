@@ -398,7 +398,7 @@
     <string name="sensor_12_opt_repeater">Усилитель</string>
     <string name="sensor_12_opt_phone">Телефон</string>
     <string name="sensor_active_addr_12">Датчик: ул. Героев Чернобыля, 15</string>
-    <string name="sensor_active_addr_12_phone">Датчик: телефон (очередь 1.2)</string>
+    <string name="sensor_active_addr_12_phone">Датчик: ул. Грушевского, 72</string>
     <string name="sensor_active_addr_41">Датчик: ул. Авангардная, 125</string>
     <string name="queue_filter_zv">Жёлтые Воды (4)</string>
     <string name="queue_filter_all">Все ЦЕК (12)</string>

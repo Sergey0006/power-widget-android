@@ -1400,6 +1400,7 @@ class MainActivity : AppCompatActivity() {
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_dialog_title)
         val tvSubtitle = dialog.findViewById<TextView>(R.id.tv_dialog_subtitle)
         val llPicker21 = dialog.findViewById<View>(R.id.ll_sensor_picker_21)
+        val tvPickerLabel = dialog.findViewById<TextView>(R.id.tv_sensor_picker_label)
         val llPickerCapsule = dialog.findViewById<View>(R.id.ll_sensor_picker_21_capsule)
         val btnHrush = dialog.findViewById<TextView>(R.id.btn_sensor_21_hrush)
         val btnMudroho = dialog.findViewById<TextView>(R.id.btn_sensor_21_mudroho)
@@ -1415,14 +1416,22 @@ class MainActivity : AppCompatActivity() {
 
         tvTitle.text = getString(R.string.history_title_fmt, currentQueue)
         val queueSnapshot = currentQueue
-        when (queueSnapshot) {
-            "1.2" -> tvSubtitle.text = getString(R.string.sensor_active_addr_12) + "\n" + getString(R.string.history_subtitle)
-            "4.1" -> tvSubtitle.text = getString(R.string.sensor_active_addr_41) + "\n" + getString(R.string.history_subtitle)
-            else -> tvSubtitle.text = getString(R.string.history_subtitle)
+
+        fun updateSubtitleForQueue() {
+            when (queueSnapshot) {
+                "1.2" -> {
+                    val isPhone = PowerRepository.getPreferredSensor12(this) == PowerRepository.SENSOR_1_2_PHONE
+                    val addrRes = if (isPhone) R.string.sensor_active_addr_12_phone else R.string.sensor_active_addr_12
+                    tvSubtitle.text = getString(addrRes) + "\n" + getString(R.string.history_subtitle)
+                }
+                "4.1" -> tvSubtitle.text = getString(R.string.sensor_active_addr_41) + "\n" + getString(R.string.history_subtitle)
+                else -> tvSubtitle.text = getString(R.string.history_subtitle)
+            }
         }
+        updateSubtitleForQueue()
 
         fun renderPickerSelection() {
-            if (queueSnapshot != "2.1") {
+            if (queueSnapshot != "2.1" && queueSnapshot != "1.2") {
                 llPicker21.visibility = View.GONE
                 return
             }
@@ -1434,9 +1443,18 @@ class MainActivity : AppCompatActivity() {
                 strokeDp = 1f,
                 density = density
             )
-            val pref = PowerRepository.getPreferredSensor21(this)
-            val isMudroho = (pref == PowerRepository.SENSOR_2_1_MUDROHO)
-            listOf(btnHrush to !isMudroho, btnMudroho to isMudroho).forEach { (btn, selected) ->
+            val isSecondSelected = if (queueSnapshot == "1.2") {
+                tvPickerLabel.text = getString(R.string.sensor_12_picker_label)
+                btnHrush.text = getString(R.string.sensor_12_opt_repeater)
+                btnMudroho.text = getString(R.string.sensor_12_opt_phone)
+                PowerRepository.getPreferredSensor12(this) == PowerRepository.SENSOR_1_2_PHONE
+            } else {
+                tvPickerLabel.text = getString(R.string.sensor_21_picker_label)
+                btnHrush.text = getString(R.string.sensor_21_opt_hrush)
+                btnMudroho.text = getString(R.string.sensor_21_opt_mudroho)
+                PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO
+            }
+            listOf(btnHrush to !isSecondSelected, btnMudroho to isSecondSelected).forEach { (btn, selected) ->
                 if (selected) {
                     btn.background = AppTheme.makeRoundedDrawable(
                         fillColor = dialogPalette.powerOnPrimaryFill,
@@ -1558,8 +1576,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnHrush.setOnClickListener { onSelectSensor21(PowerRepository.SENSOR_2_1_HRUSHEVSKOHO) }
-        btnMudroho.setOnClickListener { onSelectSensor21(PowerRepository.SENSOR_2_1_MUDROHO) }
+        fun onSelectSensor12(targetSensorId: String) {
+            if (PowerRepository.getPreferredSensor12(this) == targetSensorId) return
+            PowerRepository.setPreferredSensor12(this, targetSensorId)
+            updateSubtitleForQueue()
+            renderPickerSelection()
+            populateHistoryRows()
+
+            val updated = PowerRepository.getFreshOnlineFromCache(this, "1.2", maxAgeMs = 600_000L)
+                ?: PowerRepository.getCachedStatus(this, "1.2")
+            if (updated != null && currentQueue == "1.2") {
+                renderStatus(updated)
+            }
+            refreshWidgets()
+        }
+
+        btnHrush.setOnClickListener {
+            if (queueSnapshot == "1.2") {
+                onSelectSensor12(PowerRepository.SENSOR_1_2_REPEATER)
+            } else {
+                onSelectSensor21(PowerRepository.SENSOR_2_1_HRUSHEVSKOHO)
+            }
+        }
+        btnMudroho.setOnClickListener {
+            if (queueSnapshot == "1.2") {
+                onSelectSensor12(PowerRepository.SENSOR_1_2_PHONE)
+            } else {
+                onSelectSensor21(PowerRepository.SENSOR_2_1_MUDROHO)
+            }
+        }
 
         renderPickerSelection()
         populateHistoryRows()

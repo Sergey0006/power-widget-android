@@ -24,8 +24,8 @@ android {
         applicationId = "com.sergey.powerwidget"
         minSdk = 26
         targetSdk = 34
-        versionCode = 27
-        versionName = "2.4.6"
+        versionCode = 28
+        versionName = "2.4.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

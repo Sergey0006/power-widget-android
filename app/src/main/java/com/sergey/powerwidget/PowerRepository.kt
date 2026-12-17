@@ -115,17 +115,37 @@ object PowerRepository {
     private const val KEY_CACHED_ALL_TIME_MS = "cached_all_time_ms"
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
     private const val KEY_PREFERRED_SENSOR_2_1 = "preferred_sensor_2_1"
+    private const val KEY_PREFERRED_SENSOR_1_2 = "preferred_sensor_1_2"
     private const val KEY_CHANNEL_SYNC_MS_PREFIX = "channel_hist_sync_ms_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 30
 
     /** Часовой пояс графиков ЦЕК; 'Europe/Kiev' есть во всех версиях tzdata, включая старые Android. */
     const val KYIV_TZ_ID = "Europe/Kiev"
 
+    const val SENSOR_1_2_REPEATER = "xiaomi_1_2"
+    const val SENSOR_1_2_PHONE = "phone_1_2"
+    /** Отдельный ключ истории для телефонного датчика очереди 1.2 (не смешивается с усилителем). */
+    const val STORAGE_KEY_1_2_PHONE = "1.2_phone"
+
     const val SENSOR_2_1_HRUSHEVSKOHO = "svitlobot_7037"
     const val SENSOR_2_1_MUDROHO = "svitlobot_ZhovtoVody"
     const val SENSOR_4_1_AVANGARDNA = "svitlobot_Avangardna125"
     /** Отдельный ключ истории для датчика Авангардна, 125 (не смешивается с датчиком очереди 4.1). */
     const val STORAGE_KEY_4_1_AVANGARDNA = "4.1_avangardna"
+
+    fun getPreferredSensor12(context: Context): String {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_PREFERRED_SENSOR_1_2, SENSOR_1_2_REPEATER)
+        return if (raw == SENSOR_1_2_PHONE) SENSOR_1_2_PHONE else SENSOR_1_2_REPEATER
+    }
+
+    fun setPreferredSensor12(context: Context, sensorId: String) {
+        val safe = if (sensorId == SENSOR_1_2_PHONE) SENSOR_1_2_PHONE else SENSOR_1_2_REPEATER
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PREFERRED_SENSOR_1_2, safe)
+            .apply()
+    }
 
     fun getPreferredSensor21(context: Context): String {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -141,7 +161,8 @@ object PowerRepository {
             .apply()
     }
 
-    private fun historyStorageKey(context: Context, queue: String): String {
+    fun historyStorageKey(context: Context, queue: String): String {
+        if (queue == "1.2" && getPreferredSensor12(context) == SENSOR_1_2_PHONE) return STORAGE_KEY_1_2_PHONE
         if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) return "2.1_mudroho"
         if (queue == "4.1" && !isDefault41SensorActive(context)) return STORAGE_KEY_4_1_AVANGARDNA
         return queue
@@ -187,6 +208,10 @@ object PowerRepository {
     ): JSONObject? {
         val defaultSensor = queueObj.optJSONObject("sensor")
         val mapSensors = rootJson.optJSONArray("map_sensors")
+        if (queue == "1.2" && getPreferredSensor12(context) == SENSOR_1_2_PHONE) {
+            return queueObj.optJSONObject("custom_sensor")
+                ?: JSONObject().put("has_sensor", false).put("configured", true)
+        }
         if (queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO) {
             return buildSensorObjFromMapPoint(mapSensors, SENSOR_2_1_MUDROHO)
                 ?: JSONObject().put("has_sensor", false).put("configured", true)
@@ -538,10 +563,21 @@ object PowerRepository {
                 val q = keys.next()
                 val qObj = allQueuesObj.optJSONObject(q) ?: continue
                 appendSensorHistoryForQueue(prefs, q, qObj, fallbackDate)
+                // Отдельно сохраняем историю телефонного датчика (custom_sensor), чтобы не смешивалась с усилителем
+                qObj.optJSONObject("custom_sensor")?.let { cObj ->
+                    if (q == "1.2") {
+                        appendSensorHistoryForQueue(prefs, STORAGE_KEY_1_2_PHONE, JSONObject().put("sensor", cObj), fallbackDate)
+                    }
+                }
             }
         } else {
             val activeQ = json.optJSONObject("active_queue") ?: return
             appendSensorHistoryForQueue(prefs, fallbackQueue, activeQ, fallbackDate)
+            activeQ.optJSONObject("custom_sensor")?.let { cObj ->
+                if (fallbackQueue == "1.2") {
+                    appendSensorHistoryForQueue(prefs, STORAGE_KEY_1_2_PHONE, JSONObject().put("sensor", cObj), fallbackDate)
+                }
+            }
         }
 
         // Отдельно фиксируем события из map_sensors для альтернативного датчика 2.1 и датчика 4.1

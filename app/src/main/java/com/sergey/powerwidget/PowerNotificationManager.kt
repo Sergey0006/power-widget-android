@@ -383,13 +383,14 @@ object PowerNotificationManager {
                 .putString(KEY_LAST_TOMORROW_PREFIX + q, tomorrowStr)
 
             if (status.hasSensor && status.sensorPower != null) {
+                val sensorKey = PowerRepository.historyStorageKey(ctx, q)
                 val newState = if (status.sensorPower) "on" else "off"
-                val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + q, null)
+                val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, null)
                 if (savedPower != null && savedPower != newState && notifyForQ && isSensorNotifEnabled(ctx)) {
                     showSensorNotification(ctx, q, status.sensorPower, status.sensorSince)
                 }
-                editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + q, newState)
-                    .putString(KEY_LAST_SENSOR_SINCE_PREFIX + q, status.sensorSince)
+                editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, newState)
+                    .putString(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey, status.sensorSince)
             }
 
             val newEm = if (status.isEmergency) "on" else "off"

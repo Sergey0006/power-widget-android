@@ -98,6 +98,10 @@ class MainActivity : AppCompatActivity() {
     private var skipFirstNetworkFetch = false
     private var waveWindowHours = 24
 
+    /** Нужно ли сыграть каскад карточек при ближайшей отрисовке (вход на экран или смена очереди). */
+    private var pendingCascade = true
+    private var lastCascadeStartMs = 0L
+
     private val minuteTickerHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val minuteTickerRunnable = object : Runnable {
         override fun run() {
@@ -400,6 +404,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectQueue(q: String) {
         if (q == currentQueue) return
+        pendingCascade = true
         currentQueue = q
         QueuePrefs.setSelectedViewQueue(this, q)
         renderFavoriteChips()
@@ -649,6 +654,10 @@ class MainActivity : AppCompatActivity() {
                     PowerNotificationManager.handleAllFavoritesUpdate(this, allowNotify = false)
                     NotificationScheduler.scheduleReminders(this)
                     renderStatus(online)
+                    // Ручное обновление: по карточкам проходит волна (если прямо сейчас не играет каскад входа)
+                    if (userInitiated && android.os.SystemClock.uptimeMillis() - lastCascadeStartMs > 700L) {
+                        CardAnimator.refreshWave(collectAnimatedCards())
+                    }
                 } else {
                     val fallback = PowerRepository.getCachedStatus(this, queue)
                     if (fallback != null) {
@@ -808,6 +817,31 @@ class MainActivity : AppCompatActivity() {
             tvTomorrowTotalOff.text = ""
         }
         renderScheduleGrid(llTomorrowSchedule, tvTomorrowEmpty, tomorrowList, getString(R.string.tomorrow_not_published))
+
+        if (pendingCascade) {
+            pendingCascade = false
+            lastCascadeStartMs = android.os.SystemClock.uptimeMillis()
+            CardAnimator.cascadeIn(collectAnimatedCards())
+        }
+    }
+
+    /**
+     * Карточки главного экрана для анимации: прямые потомки содержимого скролла, кроме шапки
+     * (с кнопкой обновления) и панели избранных очередей (чтобы нажатая вкладка не мигала).
+     */
+    private fun collectAnimatedCards(): List<View> {
+        val content = auroraRoot.getChildAt(0) as? ViewGroup ?: return emptyList()
+        var favoritesTop: View? = llFavoriteQueues
+        while (favoritesTop != null && favoritesTop.parent !== content) {
+            favoritesTop = favoritesTop.parent as? View
+        }
+        val result = ArrayList<View>()
+        for (i in 1 until content.childCount) {
+            val child = content.getChildAt(i)
+            if (child.visibility != View.VISIBLE || child === favoritesTop) continue
+            result.add(child)
+        }
+        return result
     }
 
     /** Форматирует крупный таймер в стиле «3ч 11м» с уменьшенными буквами единиц измерения. */

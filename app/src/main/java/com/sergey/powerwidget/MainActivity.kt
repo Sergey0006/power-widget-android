@@ -102,6 +102,18 @@ class MainActivity : AppCompatActivity() {
     private var pendingCascade = true
     private var lastCascadeStartMs = 0L
 
+    /** Предыдущие интервалы текущей очереди — чтобы подсвечивать только изменившиеся окна графика. */
+    private var lastRenderedQueueForDiff: String? = null
+    private var lastRenderedTodayIntervals: Set<String> = emptySet()
+    private var lastRenderedTomorrowIntervals: Set<String> = emptySet()
+
+    private val resetRefreshIconRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) {
+            ivRefreshIcon.setImageResource(R.drawable.ic_refresh_white)
+            ivRefreshIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#E6FFFFFF"))
+        }
+    }
+
     private val minuteTickerHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val minuteTickerRunnable = object : Runnable {
         override fun run() {
@@ -216,6 +228,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         minuteTickerHandler.removeCallbacks(minuteTickerRunnable)
         minuteTickerHandler.removeCallbacks(foregroundSyncRunnable)
+        minuteTickerHandler.removeCallbacks(resetRefreshIconRunnable)
         refreshAnimator?.cancel()
         refreshAnimator = null
         super.onDestroy()
@@ -608,6 +621,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLoadingState() {
+        minuteTickerHandler.removeCallbacks(resetRefreshIconRunnable)
+        ivRefreshIcon.setImageResource(R.drawable.ic_refresh_white)
+        ivRefreshIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#E6FFFFFF"))
         btnRefresh.isEnabled = false
         if (refreshAnimator == null) {
             refreshAnimator = ObjectAnimator.ofFloat(ivRefreshIcon, View.ROTATION, 0f, 360f).apply {
@@ -654,9 +670,13 @@ class MainActivity : AppCompatActivity() {
                     PowerNotificationManager.handleAllFavoritesUpdate(this, allowNotify = false)
                     NotificationScheduler.scheduleReminders(this)
                     renderStatus(online)
-                    // Ручное обновление: по карточкам проходит волна (если прямо сейчас не играет каскад входа)
-                    if (userInitiated && android.os.SystemClock.uptimeMillis() - lastCascadeStartMs > 700L) {
-                        CardAnimator.refreshWave(collectAnimatedCards())
+                    // Ручное обновление: волна по карточкам, галочка ✓ на кнопке и лёгкий тактильный отклик
+                    if (userInitiated) {
+                        btnRefresh.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        showRefreshConfirmedIcon()
+                        if (android.os.SystemClock.uptimeMillis() - lastCascadeStartMs > 700L) {
+                            CardAnimator.refreshWave(collectAnimatedCards())
+                        }
                     }
                 } else {
                     val fallback = PowerRepository.getCachedStatus(this, queue)
@@ -756,7 +776,10 @@ class MainActivity : AppCompatActivity() {
             tvTimerCaption.text = getString(
                 if (status.nextEventType == "on") R.string.timer_caption_on else R.string.timer_caption_off
             )
-            tvBigTimer.text = buildBigTimerText(nowTime, nextEventTime, status.isNextEventTomorrow)
+            CardAnimator.animateTextChange(
+                tvBigTimer,
+                buildBigTimerText(nowTime, nextEventTime, status.isNextEventTomorrow)
+            )
             tvNextEvent.text = getString(
                 if (status.isNextEventTomorrow) R.string.at_time_tomorrow_fmt else R.string.at_time_fmt,
                 nextEventTime
@@ -807,7 +830,29 @@ class MainActivity : AppCompatActivity() {
             ""
         }
         val nowMinutes = PowerRepository.hmToMinutes(nowTime)
-        renderScheduleGrid(llTodaySchedule, tvTodayEmpty, todayList, getString(R.string.no_outages_today), nowMinutes)
+        val sameQueueForDiff = (lastRenderedQueueForDiff == currentQueue)
+        val changedToday = if (sameQueueForDiff && lastRenderedTodayIntervals.isNotEmpty()) {
+            todayList.filter { it !in lastRenderedTodayIntervals }.toSet()
+        } else {
+            emptySet()
+        }
+        val changedTomorrow = if (sameQueueForDiff && lastRenderedTomorrowIntervals.isNotEmpty()) {
+            tomorrowList.filter { it !in lastRenderedTomorrowIntervals }.toSet()
+        } else {
+            emptySet()
+        }
+        lastRenderedQueueForDiff = currentQueue
+        lastRenderedTodayIntervals = todayList.toSet()
+        lastRenderedTomorrowIntervals = tomorrowList.toSet()
+
+        renderScheduleGrid(
+            llTodaySchedule,
+            tvTodayEmpty,
+            todayList,
+            getString(R.string.no_outages_today),
+            nowMinutes,
+            changedToday
+        )
 
         cardTomorrow.visibility = View.VISIBLE
         if (tomorrowList.isNotEmpty()) {
@@ -816,13 +861,30 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvTomorrowTotalOff.text = ""
         }
-        renderScheduleGrid(llTomorrowSchedule, tvTomorrowEmpty, tomorrowList, getString(R.string.tomorrow_not_published))
+        renderScheduleGrid(
+            llTomorrowSchedule,
+            tvTomorrowEmpty,
+            tomorrowList,
+            getString(R.string.tomorrow_not_published),
+            null,
+            changedTomorrow
+        )
 
         if (pendingCascade) {
             pendingCascade = false
             lastCascadeStartMs = android.os.SystemClock.uptimeMillis()
             CardAnimator.cascadeIn(collectAnimatedCards())
         }
+    }
+
+    /** Показывает короткую зелёную галочку ✓ на кнопке обновления после успешного ручного обновления. */
+    private fun showRefreshConfirmedIcon() {
+        minuteTickerHandler.removeCallbacks(resetRefreshIconRunnable)
+        val pal = AppTheme.getPalette(this)
+        ivRefreshIcon.setImageResource(R.drawable.ic_check)
+        ivRefreshIcon.imageTintList = ColorStateList.valueOf(pal.powerOnAccent)
+        CardAnimator.popConfirm(ivRefreshIcon)
+        minuteTickerHandler.postDelayed(resetRefreshIconRunnable, 1100L)
     }
 
     /**
@@ -904,7 +966,8 @@ class MainActivity : AppCompatActivity() {
         emptyView: TextView,
         intervals: List<String>,
         emptyText: String,
-        nowMinutes: Int? = null
+        nowMinutes: Int? = null,
+        highlightedIntervals: Set<String> = emptySet()
     ) {
         container.removeAllViews()
         if (intervals.isEmpty()) {
@@ -918,7 +981,7 @@ class MainActivity : AppCompatActivity() {
         emptyView.visibility = View.GONE
 
         if (isAuroraMode()) {
-            renderClassicScheduleColumns(container, intervals, nowMinutes)
+            renderClassicScheduleColumns(container, intervals, nowMinutes, highlightedIntervals)
             return
         }
 
@@ -987,6 +1050,7 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
 
+                    val isChanged = interval in highlightedIntervals
                     val chipView = TextView(this).apply {
                         layoutParams = slotParams
                         maxLines = 1
@@ -994,16 +1058,19 @@ class MainActivity : AppCompatActivity() {
                         fontFeatureSettings = "tnum"
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
                         setTextColor(textColor as Int)
-                        typeface = if (isBold as Boolean) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                        typeface = if ((isBold as Boolean) || isChanged) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                         setPadding(padH, padV, padH, padV)
                         background = AppTheme.makeRoundedDrawable(
-                            fillColor = fillColor as Int,
-                            strokeColor = strokeColor as Int,
+                            fillColor = if (isChanged) Color.parseColor("#33FBBF24") else (fillColor as Int),
+                            strokeColor = if (isChanged) Color.parseColor("#D9FBBF24") else (strokeColor as Int),
                             cornerDp = 10f,
-                            strokeDp = 1f,
+                            strokeDp = if (isChanged) 1.4f else 1f,
                             density = density
                         )
                         text = chipText
+                    }
+                    if (isChanged) {
+                        CardAnimator.pulseHighlight(chipView)
                     }
                     rowLayout.addView(chipView)
                 } else {
@@ -1023,7 +1090,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderClassicScheduleColumns(
         container: LinearLayout,
         intervals: List<String>,
-        nowMinutes: Int?
+        nowMinutes: Int?,
+        highlightedIntervals: Set<String> = emptySet()
     ) {
         val density = resources.displayMetrics.density
         val colGapPx = (14 * density).toInt()
@@ -1059,11 +1127,27 @@ class MainActivity : AppCompatActivity() {
                         setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         append(interval.replace("-", " – "))
                     }
+                    val isChanged = interval in highlightedIntervals
                     val tv = TextView(this).apply {
                         text = rowText
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                        setTextColor(Color.WHITE)
-                        setPadding(0, (3 * density).toInt(), 0, (3 * density).toInt())
+                        setTextColor(if (isChanged) Color.parseColor("#FDE68A") else Color.WHITE)
+                        if (isChanged) {
+                            typeface = Typeface.DEFAULT_BOLD
+                            setPadding((6 * density).toInt(), (3 * density).toInt(), (6 * density).toInt(), (3 * density).toInt())
+                            background = AppTheme.makeRoundedDrawable(
+                                fillColor = Color.parseColor("#2EFBBF24"),
+                                strokeColor = Color.parseColor("#B3FBBF24"),
+                                cornerDp = 8f,
+                                strokeDp = 1f,
+                                density = density
+                            )
+                        } else {
+                            setPadding(0, (3 * density).toInt(), 0, (3 * density).toInt())
+                        }
+                    }
+                    if (isChanged) {
+                        CardAnimator.pulseHighlight(tv)
                     }
                     colLayout.addView(tv)
                 }

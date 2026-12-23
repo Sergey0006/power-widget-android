@@ -32,6 +32,12 @@ class PowerMonitorJobService : JobService() {
                         })
                     }
                 }
+                // Резервная проверка обновлений в фоне (раз в 12 ч) на случай устройств без Google Services
+                if (AppUpdater.shouldRunAutoCheck(appCtx)) {
+                    AppUpdater.fetchLatestUpdateInfo(appCtx, timeoutMs = 4000)?.let { upd ->
+                        PowerNotificationManager.handleAppUpdateAvailable(appCtx, upd.version)
+                    }
+                }
             } finally {
                 jobFinished(params, false)
             }

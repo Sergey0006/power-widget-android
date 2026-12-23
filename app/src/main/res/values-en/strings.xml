@@ -392,6 +392,8 @@
     <string name="sensor_short_chornobyla15">Heroiv Chornobyla, 15</string>
     <string name="sensor_short_hrush72">Hrushevskoho, 72</string>
     <string name="notif_broadcast_title">📢 Announcement • Power Monitor</string>
+    <string name="notif_app_update_title_fmt">✨ Update available: v%1$s</string>
+    <string name="notif_app_update_body">Tap to view what\'s new and update the app</string>
     <string name="broadcast_dialog_title">Announcement</string>
     <string name="broadcast_btn_ok">Got it</string>
     <string name="settings_exp_title">Experimental features</string>

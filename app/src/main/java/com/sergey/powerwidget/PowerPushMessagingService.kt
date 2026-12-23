@@ -38,6 +38,15 @@ class PowerPushMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // 1.5. Уведомление о выходе новой версии приложения (GitHub Releases)
+        if (event == "app_update") {
+            val newVer = data["version"]?.trim().orEmpty()
+            if (newVer.isNotEmpty()) {
+                PowerNotificationManager.handleAppUpdateAvailable(appCtx, newVer)
+            }
+            return
+        }
+
         // 2. События графика ЦЕК, датчика и ГАВ/СГАВ:
         // сервер только что сам отправил пуш, поэтому Render уже бодр — делаем быстрый fetchStatus
         val primaryQueue = QueuePrefs.getPrimaryQueue(appCtx)

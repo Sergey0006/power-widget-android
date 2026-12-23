@@ -392,6 +392,8 @@
     <string name="sensor_short_chornobyla15">Героев Чернобыля, 15</string>
     <string name="sensor_short_hrush72">Грушевского, 72</string>
     <string name="notif_broadcast_title">📢 Объявление • Монитор света</string>
+    <string name="notif_app_update_title_fmt">✨ Доступно обновление v%1$s</string>
+    <string name="notif_app_update_body">Нажмите, чтобы посмотреть изменения и обновить приложение</string>
     <string name="broadcast_dialog_title">Объявление</string>
     <string name="broadcast_btn_ok">Понятно</string>
     <string name="settings_exp_title">Экспериментальные функции</string>

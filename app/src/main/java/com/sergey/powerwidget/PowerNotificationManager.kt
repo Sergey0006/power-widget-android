@@ -44,7 +44,9 @@ object PowerNotificationManager {
     private const val KEY_LAST_EMERGENCY_PREFIX = "last_notif_emergency_"
     private const val KEY_LAST_EMERGENCY_LEGACY = "last_notif_emergency_active"
     private const val KEY_LAST_BROADCAST_ID = "last_notif_broadcast_id"
+    private const val KEY_LAST_UPDATE_NOTIF_VERSION = "last_notif_app_update_ver"
     private const val NOTIF_ID_BROADCAST = 2505
+    private const val NOTIF_ID_APP_UPDATE = 2506
 
     // Раздельные ID для индивидуальных событий и сводных карточек по графикам/авариям
     private const val NOTIF_ID_REMINDER_BASE = 1001
@@ -346,6 +348,50 @@ object PowerNotificationManager {
     }
 
     /**
+     * Показывает однократное системное уведомление о доступном обновлении приложения.
+     * Сравнивает версию с установленной и гарантирует показ не более 1 раза на версию.
+     */
+    fun handleAppUpdateAvailable(context: Context, version: String) {
+        val cleanVer = version.trim().removePrefix("v")
+        if (cleanVer.isEmpty()) return
+        val currentVer = AppUpdater.getInstalledVersionName(context)
+        if (!AppUpdater.isNewerVersion(cleanVer, currentVer)) return
+
+        val shouldShow = synchronized(stateLock) {
+            val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val lastNotified = prefs.getString(KEY_LAST_UPDATE_NOTIF_VERSION, null)
+            if (lastNotified == cleanVer) {
+                false
+            } else {
+                prefs.edit().putString(KEY_LAST_UPDATE_NOTIF_VERSION, cleanVer).commit()
+                true
+            }
+        }
+        if (!shouldShow) return
+
+        val ctx = LocaleHelper.wrap(context)
+        val title = ctx.getString(R.string.notif_app_update_title_fmt, cleanVer)
+        val body = ctx.getString(R.string.notif_app_update_body)
+        val openIntent = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AppUpdater.EXTRA_OPEN_UPDATE, true)
+        }
+        postNotification(
+            ctx,
+            CHANNEL_SCHEDULE,
+            NOTIF_ID_APP_UPDATE,
+            title,
+            body,
+            NotificationCompat.PRIORITY_DEFAULT,
+            customIntent = openIntent
+        )
+    }
+
+    fun cancelAppUpdateNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIF_ID_APP_UPDATE)
+    }
+
+    /**
      * Резервный показ пуша от датчика напрямую из FCM payload, если fetchStatus не успел ответить.
      * Проверяет все пользовательские фильтры и обновляет baseline, чтобы избежать дубля.
      */
@@ -588,7 +634,8 @@ object PowerNotificationManager {
         notificationId: Int,
         title: String,
         body: String,
-        priority: Int
+        priority: Int,
+        customIntent: Intent? = null
     ) {
         createChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -600,7 +647,7 @@ object PowerNotificationManager {
             return
         }
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
+        val openIntent = customIntent ?: Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(

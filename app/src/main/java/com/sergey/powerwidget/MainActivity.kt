@@ -166,13 +166,30 @@ class MainActivity : AppCompatActivity() {
         requestNotificationPermissionIfNeeded()
         NotificationScheduler.syncAll(this)
 
+        val openFromUpdateNotif = intent.getBooleanExtra(AppUpdater.EXTRA_OPEN_UPDATE, false)
         val fromSplash = (savedInstanceState == null) && intent.getBooleanExtra(EXTRA_FROM_SPLASH, false)
         skipFirstNetworkFetch = fromSplash && intent.getBooleanExtra(EXTRA_FRESH_FETCHED, false)
-        if (fromSplash) {
+        if (openFromUpdateNotif) {
+            intent.removeExtra(AppUpdater.EXTRA_OPEN_UPDATE)
+            PowerNotificationManager.cancelAppUpdateNotification(this)
+            AppUpdater.checkForUpdate(this, showToastIfLatest = false, forceCheck = true)
+        } else if (fromSplash) {
             AppUpdater.showPendingUpdateIfAny(this)
         } else {
             // Проверяем наличие обновлений в фоне при прямом запуске MainActivity
             AppUpdater.checkForUpdate(this, showToastIfLatest = false)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            if (intent.getBooleanExtra(AppUpdater.EXTRA_OPEN_UPDATE, false)) {
+                intent.removeExtra(AppUpdater.EXTRA_OPEN_UPDATE)
+                PowerNotificationManager.cancelAppUpdateNotification(this)
+                AppUpdater.checkForUpdate(this, showToastIfLatest = false, forceCheck = true)
+            }
         }
     }
 

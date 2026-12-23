@@ -85,6 +85,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var ivRepairsMenuIcon: ImageView
     private lateinit var tvRepairsMenuSubtitle: TextView
     private lateinit var menuItemOther: View
+    private lateinit var menuItemExperiments: View
+    private lateinit var tvExpMenuBadge: TextView
+    private lateinit var tvExpMenuSubtitle: TextView
 
     // Раздел ремонтов и личных адресов
     private lateinit var etStreetInput: EditText
@@ -221,6 +224,9 @@ class SettingsActivity : AppCompatActivity() {
         ivRepairsMenuIcon = findViewById(R.id.iv_repairs_menu_icon)
         tvRepairsMenuSubtitle = findViewById(R.id.tv_repairs_menu_subtitle)
         menuItemOther = findViewById(R.id.menu_item_other)
+        menuItemExperiments = findViewById(R.id.menu_item_experiments)
+        tvExpMenuBadge = findViewById(R.id.tv_exp_menu_badge)
+        tvExpMenuSubtitle = findViewById(R.id.tv_exp_menu_subtitle)
 
         etStreetInput = findViewById(R.id.et_street_input)
         llStreetSuggestions = findViewById(R.id.ll_street_suggestions)
@@ -288,6 +294,7 @@ class SettingsActivity : AppCompatActivity() {
         updateNotifMenuSubtitle()
         updateRepairsMenuSubtitle()
         updateDeliveryDiagnostics()
+        updateExpMenuCardStyle()
         if (currentSection == Section.REPAIRS) {
             renderSavedAddresses()
             renderCityRepairs()
@@ -395,6 +402,9 @@ class SettingsActivity : AppCompatActivity() {
         menuItemLanguage.setOnClickListener { showLanguagePickerDialog() }
         menuItemRepairs.setOnClickListener { openSection(Section.REPAIRS) }
         menuItemOther.setOnClickListener { openSection(Section.OTHER) }
+        menuItemExperiments.setOnClickListener {
+            startActivity(Intent(this, ExperimentsActivity::class.java))
+        }
         btnSaveQueues.setOnClickListener { saveFavoritesSection() }
 
         etStreetInput.addTextChangedListener(object : TextWatcher {
@@ -696,11 +706,39 @@ class SettingsActivity : AppCompatActivity() {
         }
         updateNotifMenuSubtitle()
         updateRepairsMenuSubtitle()
+        updateExpMenuCardStyle()
 
         updateQueueButtonsUi()
         if (currentSection == Section.QUEUES) {
             renderQueuesEditor()
         }
+    }
+
+    private fun updateExpMenuCardStyle() {
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        // Спокойная карточка в стиле остальных разделов; янтарный акцент только на бейдже БЕТА
+        menuItemExperiments.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.cardBgColor,
+            strokeColor = palette.cardStrokeColor,
+            cornerDp = 16f,
+            strokeDp = 1f,
+            density = density
+        )
+        tvExpMenuBadge.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x26),
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x66),
+            cornerDp = 7f,
+            strokeDp = 1f,
+            density = density
+        )
+        tvExpMenuSubtitle.text = getString(
+            if (ForecastEngine.isForecasterEnabled(this)) {
+                R.string.settings_exp_subtitle_on
+            } else {
+                R.string.settings_exp_subtitle_off
+            }
+        )
     }
 
     private fun applySegmentedButtonsStyle(buttons: List<Pair<MaterialButton, Boolean>>) {

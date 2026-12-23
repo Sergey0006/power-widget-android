@@ -57,6 +57,11 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Экран экспериментальных функций (Лаборатория / Прогнозист БЕТА) -->
+        <activity
+            android:name=".ExperimentsActivity"
+            android:exported="false" />
+
         <!-- Виджет рабочего стола (классический) -->
         <receiver
             android:name=".PowerWidgetProvider"

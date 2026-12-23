@@ -36,9 +36,6 @@ data class ThemePalette(
 object AppTheme {
 
     const val THEME_LAMP = "lamp"
-    const val THEME_AURORA = "aurora"
-
-    private const val KEY_APP_THEME = "app_visual_theme"
 
     private val lampPalette = ThemePalette(
         id = THEME_LAMP,
@@ -62,46 +59,11 @@ object AppTheme {
         waveMidColor = Color.parseColor("#F97316")
     )
 
-    private val auroraPalette = ThemePalette(
-        id = THEME_AURORA,
-        baseBgColor = Color.parseColor("#090D16"),
-        glowOnColor = Color.parseColor("#6614B8A6"),
-        midOnColor = Color.parseColor("#28064E3B"),
-        glowOffColor = Color.parseColor("#70EF4444"),
-        midOffColor = Color.parseColor("#2A7F1D1D"),
-        glowLoadColor = Color.parseColor("#4D0EA5E9"),
-        midLoadColor = Color.parseColor("#1F1E3A8A"),
-        hasRadialGlow = true,
-        cardBgColor = Color.parseColor("#14FFFFFF"),
-        cardStrokeColor = Color.parseColor("#24FFFFFF"),
-        heroCardBgColor = Color.parseColor("#18FFFFFF"),
-        heroStrokeOnColor = Color.parseColor("#552DD4BF"),
-        heroStrokeOffColor = Color.parseColor("#55F87171"),
-        powerOnAccent = Color.parseColor("#2DD4BF"),
-        powerOnPrimaryFill = Color.parseColor("#14B8A6"),
-        powerOnPrimaryText = Color.WHITE,
-        powerOffAccent = Color.parseColor("#F87171"),
-        waveMidColor = Color.parseColor("#F59E0B")
-    )
+    fun getTheme(context: Context): String = THEME_LAMP
 
-    fun getTheme(context: Context): String {
-        val raw = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_APP_THEME, THEME_LAMP)
-        return if (raw == THEME_AURORA) THEME_AURORA else THEME_LAMP
-    }
+    fun paletteFor(themeId: String): ThemePalette = lampPalette
 
-    fun setTheme(context: Context, themeId: String) {
-        val safe = if (themeId == THEME_AURORA) THEME_AURORA else THEME_LAMP
-        context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_APP_THEME, safe)
-            .apply()
-    }
-
-    fun paletteFor(themeId: String): ThemePalette =
-        if (themeId == THEME_AURORA) auroraPalette else lampPalette
-
-    fun getPalette(context: Context): ThemePalette = paletteFor(getTheme(context))
+    fun getPalette(context: Context): ThemePalette = lampPalette
 
     /** Создаёт скруглённую подложку с заданной заливкой и контуром под текущую тему. */
     fun makeRoundedDrawable(

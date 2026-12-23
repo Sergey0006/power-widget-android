@@ -69,60 +69,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginBottom="8dp"
-                android:text="@string/theme_section_header"
-                android:textColor="#99FFFFFF"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <!-- Переключатель визуальной темы приложения -->
-            <LinearLayout
-                android:id="@+id/card_theme_picker"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/bg_glass_card"
-                android:orientation="horizontal"
-                android:padding="6dp">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_theme_lamp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
-                    android:text="@string/theme_lamp_btn"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="10dp"
-                    app:strokeColor="#33FFFFFF" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_theme_aurora"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="38dp"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingHorizontal="4dp"
-                    android:text="@string/theme_aurora_btn"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="10dp"
-                    app:strokeColor="#33FFFFFF" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
                 android:layout_marginBottom="10dp"
                 android:text="@string/settings_sections_header"
                 android:textColor="#99FFFFFF"
@@ -201,7 +147,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widgets"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -254,7 +200,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_bell"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -277,7 +223,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/settings_notif_subtitle_active"
-                        android:textColor="#2DD4BF"
+                        android:textColor="#FBBF24"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -308,7 +254,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_globe"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -331,7 +277,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Русский"
-                        android:textColor="#2DD4BF"
+                        android:textColor="#FBBF24"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -417,7 +363,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_info"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -459,7 +405,7 @@
                 android:layout_height="48dp"
                 android:text="@string/settings_check_updates"
                 android:textAllCaps="false"
-                android:textColor="#2DD4BF"
+                android:textColor="#FBBF24"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 app:backgroundTint="#14FFFFFF"
@@ -468,8 +414,8 @@
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
                 app:iconSize="18dp"
-                app:iconTint="#2DD4BF"
-                app:strokeColor="#332DD4BF" />
+                app:iconTint="#FBBF24"
+                app:strokeColor="#33FBBF24" />
 
             <!-- Футер с версией и дисклеймером -->
             <TextView
@@ -597,7 +543,7 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                app:backgroundTint="#14B8A6"
+                app:backgroundTint="#D97706"
                 app:cornerRadius="14dp"
                 app:icon="@drawable/ic_check"
                 app:iconGravity="textStart"
@@ -772,7 +718,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_sensor"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <com.google.android.material.switchmaterial.SwitchMaterial
                         android:id="@+id/settings_switch_sensor"
@@ -804,7 +750,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_clock"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <com.google.android.material.switchmaterial.SwitchMaterial
                         android:id="@+id/settings_switch_timer"
@@ -836,7 +782,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_wave"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <com.google.android.material.switchmaterial.SwitchMaterial
                         android:id="@+id/settings_switch_timeline"
@@ -873,8 +819,8 @@
                     android:layout_marginBottom="8dp"
                     android:max="100"
                     android:progress="0"
-                    android:progressTint="#2DD4BF"
-                    android:thumbTint="#2DD4BF" />
+                    android:progressTint="#FBBF24"
+                    android:thumbTint="#FBBF24" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -886,7 +832,7 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                app:backgroundTint="#14B8A6"
+                app:backgroundTint="#D97706"
                 app:cornerRadius="14dp"
                 app:icon="@drawable/ic_check"
                 app:iconGravity="textStart"
@@ -1005,7 +951,7 @@
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
                         android:textStyle="bold"
-                        app:backgroundTint="#14B8A6"
+                        app:backgroundTint="#D97706"
                         app:cornerRadius="12dp" />
                 </LinearLayout>
 
@@ -1126,7 +1072,7 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_shield"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1168,7 +1114,7 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_bolt_thin"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1184,7 +1130,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/sources_cek_role"
-                    android:textColor="#2DD4BF"
+                    android:textColor="#FBBF24"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -1213,7 +1159,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1232,7 +1178,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
 
@@ -1257,7 +1203,7 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_sensor"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1273,7 +1219,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/sources_svitlo_role"
-                    android:textColor="#2DD4BF"
+                    android:textColor="#FBBF24"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -1302,7 +1248,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1321,7 +1267,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
             <!-- Карточка: Проект на GitHub -->
@@ -1345,7 +1291,7 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_github"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1361,7 +1307,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="github.com/Sergey0006/power-widget-android"
-                    android:textColor="#2DD4BF"
+                    android:textColor="#FBBF24"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -1390,7 +1336,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1409,7 +1355,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1422,7 +1368,7 @@
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold"
-                    app:backgroundTint="#14B8A6"
+                    app:backgroundTint="#D97706"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_update"
                     app:iconGravity="textStart"
@@ -1450,7 +1396,7 @@
                         android:layout_marginEnd="8dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_mail"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1488,7 +1434,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
@@ -1509,7 +1455,7 @@
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
                     app:iconSize="16dp"
-                    app:iconTint="#2DD4BF"
+                    app:iconTint="#FBBF24"
                     app:strokeColor="#2EFFFFFF" />
             </LinearLayout>
         </LinearLayout>
@@ -1601,7 +1547,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text=""
-                    android:textColor="#2DD4BF"
+                    android:textColor="#FBBF24"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -1629,7 +1575,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_clock"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -1765,7 +1711,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_calendar"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -1818,7 +1764,7 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_sensor"
-                        app:tint="#2DD4BF" />
+                        app:tint="#FBBF24" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -1988,7 +1934,7 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                app:backgroundTint="#14B8A6"
+                app:backgroundTint="#D97706"
                 app:cornerRadius="14dp"
                 app:icon="@drawable/ic_check"
                 app:iconGravity="textStart"

@@ -114,12 +114,6 @@
     <string name="settings_language_title">Мова додатку</string>
     <string name="dialog_language_title">Мова додатку</string>
     <string name="dialog_language_subtitle">Оберіть мову інтерфейсу та сповіщень</string>
-    <string name="settings_sources_title">Джерела даних</string>
-    <string name="settings_sources_subtitle">ПрАТ «ПЕЕМ «ЦЕК» та проєкт «СвітлоБот»</string>
-    <string name="settings_github_title">Проєкт на GitHub</string>
-    <string name="settings_github_subtitle">Вихідний код, релізи та оновлення</string>
-    <string name="settings_contact_title">Зв\'язок</string>
-    <string name="settings_contact_subtitle">GitHub Issues та електронна пошта</string>
     <string name="settings_check_updates">Перевірити оновлення додатку</string>
     <string name="version_fmt">Версія: %1$s</string>
     <string name="disclaimer">Неофіційний некомерційний довідковий додаток. Не пов\'язаний з ПрАТ «ПЕЕМ «ЦЕК» та проєктом «СвітлоБот». Офіційні графіки — cek.dp.ua, дані датчиків — svitlobot.in.ua.</string>
@@ -162,7 +156,7 @@
     <string name="sources_cek_tg">Офіційний Telegram @cek_info</string>
     <string name="sources_svitlo_title">Дані датчиків — СвітлоБот</string>
     <string name="sources_svitlo_role">Волонтерський моніторинг наявності світла</string>
-    <string name="sources_svitlo_desc">Фактичний статус живлення на точках спостереження відображається за відкритими публічними каналами системи «СвітлоБот». Додаток не проводить жодних зборів коштів від імені проєкту.</string>
+    <string name="sources_svitlo_desc">Фактичний статус живлення на частині точок спостереження відображається за відкритими публічними каналами системи «СвітлоБот»:\n• Черга 2.1 — вул. Грушевського, 70 (@svitlobot_7037)\n• Черга 2.1 — вул. Ярослава Мудрого, 8 (@svitlobot_ZhovtoVody)\n• Черга 4.1 — вул. Авангардна, 125 (@svitlobot_Avangardna125)\n\nДатчики черги 1.2 (вул. Героїв Чорнобиля, 15 та вул. Грушевського, 72) — власні точки моніторингу. Додаток не проводить жодних зборів коштів від імені проєкту.</string>
     <string name="sources_svitlo_site">Сайт проєкту svitlobot.in.ua</string>
     <string name="sources_svitlo_map">Мапа світла svitlobot.in.ua/map</string>
 
@@ -211,7 +205,6 @@
     <string name="notif_diff_delta_minus_fmt">📊 Без світла: %1$s → %2$s (-%3$s)</string>
     <string name="notif_diff_delta_same_fmt">📊 Без світла: без змін (%1$s)</string>
     <string name="notif_sched_reason_fmt">📢 %1$s</string>
-    <string name="notif_sched_hours_fmt">🔌 %1$s</string>
 
     <string name="notif_sensor_on_title">Світло ввімкнули!</string>
     <string name="notif_sensor_off_title">Світло вимкнули</string>
@@ -221,7 +214,6 @@
     <string name="update_latest_fmt">У вас встановлена остання версія (%1$s)</string>
     <string name="update_check_failed_fmt">Не вдалося перевірити оновлення: %1$s</string>
     <string name="update_available_title_fmt">Доступне оновлення v%1$s</string>
-    <string name="update_available_message_fmt">Що нового:\n%1$s\n\nЗавантажити та оновити зараз?</string>
     <string name="update_btn_now">Оновити</string>
     <string name="update_btn_later">Пізніше</string>
     <string name="update_install_error_fmt">Не вдалося запустити встановлення: %1$s</string>
@@ -246,7 +238,6 @@
     <string name="schedule_note_banner_subtitle_time_fmt">Оновлено о %1$s • натисніть, щоб дізнатися причину</string>
     <string name="schedule_note_dialog_title">Зміна графіка ЦЕК</string>
 
-    <string name="repairs_banner_title_fmt">Роботи у Жовтих Водах (%1$d)</string>
     <string name="repairs_banner_subtitle">Планові та аварійні відключення ЦЕК • натисніть</string>
     <string name="repairs_dialog_title">Ремонти ЦЕК • Жовті Води</string>
     <string name="repairs_dialog_subtitle">Актуальні дані з сайту cek.dp.ua (окремо від ГПВ)</string>
@@ -255,18 +246,8 @@
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
     <string name="repairs_banner_match_title_fmt">⚠️ Ремонт за вашою адресою!</string>
-    <string name="repairs_banner_match_subtitle_fmt">Збігів: %1$d • усього робіт по місту: %2$d</string>
-    <string name="repairs_banner_no_match_subtitle">Вашої адреси немає • натисніть для всього списку</string>
     <string name="repair_match_badge_fmt">📍 ВАША АДРЕСА: %1$s</string>
     <string name="btn_my_addresses">📍 Мої адреси</string>
-    <string name="btn_my_addresses_count_fmt">📍 Мої адреси (%1$d)</string>
-    <string name="settings_addresses_title">Мої адреси (ремонти)</string>
-    <string name="settings_addresses_subtitle_empty">Підсвічування ремонтів ЦЕК за вашими вулицями</string>
-    <string name="settings_addresses_subtitle_fmt">Відстежується: %1$s</string>
-    <string name="user_addresses_dialog_title">Мої адреси для ремонтів</string>
-    <string name="user_addresses_dialog_hint">Вкажіть вулицю та будинок (по одному на рядок). Дані зберігаються лише на телефоні.\nНаприклад:\nГрушевського 72\nБульвар Свободи 53</string>
-    <string name="user_addresses_input_hint">Вулиця та номер будинку...</string>
-    <string name="btn_clear">Очистити</string>
     <string name="toast_addresses_saved">Адреси збережено</string>
 
     <string name="settings_other_title">Інше</string>
@@ -322,12 +303,7 @@
     <string name="queues_primary_header">★ ОСНОВНА ЧЕРГА (ДЛЯ СПОВІЩЕНЬ)</string>
     <string name="queues_save_btn">Зберегти вибране</string>
     <string name="toast_queues_saved">Вибрані черги збережено</string>
-    <string name="widget_all_queues_hint">Усі інші черги ЦЕК</string>
-    <string name="content_edit_favorites">Налаштувати вибрані черги</string>
 
-    <string name="theme_section_header">ОФОРМЛЕННЯ ДОДАТКУ</string>
-    <string name="theme_lamp_btn">💡 Лампа</string>
-    <string name="theme_aurora_btn">🌌 Аврора</string>
 
     <string name="queues_notif_header">🔔 СПОВІЩЕННЯ ЗА ЧЕРГАМИ</string>
     <string name="queues_notif_desc">Натисніть, щоб увімкнути або приглушити графіки, зміни та аварії для потрібної черги</string>
@@ -373,7 +349,7 @@
     <string name="quick_view_queue_fmt">Черга %1$s</string>
     <string name="balance_pct_on_fmt">%1$d%% зі світлом</string>
     <string name="balance_dialog_title_fmt">Баланс доби • %1$s</string>
-    <string name="balance_dialog_totals_fmt">Зі світлом: %1$s  •  Без світла: %2$s</string>
+    <string name="balance_dialog_totals_fmt">Зі світлом: %1$s • Без світла: %2$s</string>
     <string name="balance_dialog_timeline_header">ПРОЙДЕНО І ЗАЛИШИЛОСЬ ДО 24:00</string>
     <string name="balance_dialog_passed_fmt">Вже позаду (з 00:00): %1$s зі світлом, %2$s без світла</string>
     <string name="balance_dialog_remaining_fmt">До кінця доби: %1$s зі світлом, %2$s без світла</string>
@@ -395,11 +371,27 @@
     <string name="sensor_21_opt_hrush">Грушевського, 70</string>
     <string name="sensor_21_opt_mudroho">Я. Мудрого, 8</string>
     <string name="sensor_12_picker_label">Датчик для черги 1.2:</string>
-    <string name="sensor_12_opt_repeater">Підсилювач</string>
-    <string name="sensor_12_opt_phone">Телефон</string>
-    <string name="sensor_active_addr_12">Датчик: вул. Героїв Чорнобиля, 15</string>
-    <string name="sensor_active_addr_12_phone">Датчик: вул. Грушевського, 72</string>
-    <string name="sensor_active_addr_41">Датчик: вул. Авангардна, 125</string>
+    <string name="sensor_12_opt_repeater">Г. Чорнобиля, 15</string>
+    <string name="sensor_12_opt_phone">Грушевського, 72</string>
+    <string name="sensor_active_addr_12">вул. Героїв Чорнобиля, 15 • Черга 1.2</string>
+    <string name="sensor_active_addr_12_phone">вул. Грушевського, 72 • Черга 1.2</string>
+    <string name="sensor_active_addr_21_hrush">вул. Грушевського, 70 • Черга 2.1</string>
+    <string name="sensor_active_addr_21_mudroho">вул. Ярослава Мудрого, 8 • Черга 2.1</string>
+    <string name="sensor_active_addr_41">вул. Авангардна, 125 • Черга 4.1</string>
+    <string name="sensor_tracking_switch_title">Враховувати датчик</string>
+    <string name="sensor_tracking_switch_desc">Якщо вимкнути — статус, віджет і сповіщення перейдуть на графік ЦЕК</string>
+    <string name="sensor_tracking_disabled">Датчик вимкнено • Лише за графіком</string>
     <string name="queue_filter_zv">Жовті Води (4)</string>
     <string name="queue_filter_all">Усі ЦЕК (12)</string>
+    <string name="sensor_home_match">📍 Датчик у вашому будинку</string>
+    <string name="sensor_district_shift_note">В інших районах черги можливий зсув 10–30 хв</string>
+    <string name="sensor_secondary_on_fmt">• %1$s вже зі світлом</string>
+    <string name="sensor_secondary_off_fmt">• %1$s вже без світла</string>
+    <string name="sensor_short_hrush70">Грушевського, 70</string>
+    <string name="sensor_short_mudroho8">Я. Мудрого, 8</string>
+    <string name="sensor_short_chornobyla15">Героїв Чорнобиля, 15</string>
+    <string name="sensor_short_hrush72">Грушевського, 72</string>
+    <string name="notif_broadcast_title">📢 Оголошення • Монітор світла</string>
+    <string name="broadcast_dialog_title">Оголошення</string>
+    <string name="broadcast_btn_ok">Зрозуміло</string>
 </resources>

@@ -154,7 +154,7 @@ class MainActivity : AppCompatActivity() {
         val rawWindow = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_WAVE_WINDOW_HOURS, 24)
         waveWindowHours = if (rawWindow == 6 || rawWindow == 12) rawWindow else 24
-        setContentView(if (isAuroraMode()) R.layout.activity_main_aurora else R.layout.activity_main_cockpit)
+        setContentView(R.layout.activity_main_cockpit)
         configureStatusBar()
 
         initViews()
@@ -273,28 +273,42 @@ class MainActivity : AppCompatActivity() {
     private fun tickLocalClock() {
         if (isFinishing || isDestroyed) return
         val current = lastStatus ?: return
-        val cal = Calendar.getInstance()
+        val cal = PowerRepository.kyivCalendar()
         val nowHm = String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         if (nowHm == current.nowTime) return
 
         val recalculated = PowerRepository.getCachedStatus(this, currentQueue)
         if (recalculated != null) {
+            val effectivePowerOn = if (current.hasSensor && current.sensorPower != null && !current.isFromCache) {
+                current.sensorPower
+            } else {
+                recalculated.isPowerOn
+            }
+            val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+            val synced = PowerRepository.syncNextEventWithPowerState(
+                actualPowerOn = effectivePowerOn,
+                nowMin = nowMin,
+                todayList = recalculated.scheduleToday,
+                tomorrowList = recalculated.scheduleTomorrow,
+                nextEventType = recalculated.nextEventType,
+                nextEventTime = recalculated.nextEventTime,
+                isTomorrowEvent = recalculated.isNextEventTomorrow
+            )
+            val sameEvent = synced.nextEventType == recalculated.nextEventType &&
+                synced.nextEventTime == recalculated.nextEventTime &&
+                synced.isTomorrow == recalculated.isNextEventTomorrow
             val updated = current.copy(
-                isPowerOn = if (current.hasSensor && current.sensorPower != null && !current.isFromCache) {
-                    current.sensorPower
-                } else {
-                    recalculated.isPowerOn
-                },
+                isPowerOn = effectivePowerOn,
                 nowTime = nowHm,
                 dayRu = recalculated.dayRu,
                 scheduleToday = recalculated.scheduleToday,
                 scheduleTomorrow = recalculated.scheduleTomorrow,
                 totalOffToday = recalculated.totalOffToday,
-                nextEventTime = recalculated.nextEventTime,
-                nextEventType = recalculated.nextEventType,
-                nextEventText = recalculated.nextEventText,
-                nextEventShort = recalculated.nextEventShort,
-                isNextEventTomorrow = recalculated.isNextEventTomorrow
+                nextEventTime = synced.nextEventTime,
+                nextEventType = synced.nextEventType,
+                nextEventText = if (sameEvent) recalculated.nextEventText else "",
+                nextEventShort = if (sameEvent) recalculated.nextEventShort else "",
+                isNextEventTomorrow = synced.isTomorrow
             )
             renderStatus(updated)
         } else {
@@ -302,14 +316,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isAuroraMode(): Boolean = appliedTheme == AppTheme.THEME_AURORA
-
     private fun configureStatusBar() {
         window.statusBarColor = AppTheme.getPalette(this).baseBgColor
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
     }
 
-    /** Применяет активную палитру к элементам экрана («Лампа» — Cockpit, «Аврора» — классический стеклянный вид). */
+    /** Применяет единую палитру «Лампа» (Cockpit) к элементам экрана. */
     private fun applyThemeToViews() {
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
@@ -320,7 +332,6 @@ class MainActivity : AppCompatActivity() {
         if (::drawerController.isInitialized) {
             drawerController.applyTheme()
         }
-        if (isAuroraMode()) return
 
         val applyCardBg: (View?) -> Unit = { v ->
             v?.background = AppTheme.makeRoundedDrawable(
@@ -747,29 +758,23 @@ class MainActivity : AppCompatActivity() {
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
         auroraRoot.setPowerState(isPower)
-        if (isAuroraMode()) {
-            tvStatusBadge.text = getString(if (isPower) R.string.power_on else R.string.power_off)
-            tvStatusBadge.setTextColor(Color.parseColor(if (isPower) "#2DD4BF" else "#F87171"))
-            tvStatusBadge.background = null
-        } else {
-            cardHeroCockpit?.background = AppTheme.makeRoundedDrawable(
-                fillColor = palette.heroCardBgColor,
-                strokeColor = if (isPower) palette.heroStrokeOnColor else palette.heroStrokeOffColor,
-                cornerDp = 22f,
-                strokeDp = 1.3f,
-                density = density
-            )
-            val statusAccent = if (isPower) palette.powerOnAccent else palette.powerOffAccent
-            tvStatusBadge.text = "●  ${getString(if (isPower) R.string.power_on else R.string.power_off)}"
-            tvStatusBadge.setTextColor(statusAccent)
-            tvStatusBadge.background = AppTheme.makeRoundedDrawable(
-                fillColor = AppTheme.withAlpha(statusAccent, 0x26),
-                strokeColor = AppTheme.withAlpha(statusAccent, 0x55),
-                cornerDp = 10f,
-                strokeDp = 1f,
-                density = density
-            )
-        }
+        cardHeroCockpit?.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.heroCardBgColor,
+            strokeColor = if (isPower) palette.heroStrokeOnColor else palette.heroStrokeOffColor,
+            cornerDp = 22f,
+            strokeDp = 1.3f,
+            density = density
+        )
+        val statusAccent = if (isPower) palette.powerOnAccent else palette.powerOffAccent
+        tvStatusBadge.text = "●  ${getString(if (isPower) R.string.power_on else R.string.power_off)}"
+        tvStatusBadge.setTextColor(statusAccent)
+        tvStatusBadge.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(statusAccent, 0x26),
+            strokeColor = AppTheme.withAlpha(statusAccent, 0x55),
+            cornerDp = 10f,
+            strokeDp = 1f,
+            density = density
+        )
 
         if (status.nextEventType.isNotEmpty() && nextEventTime.isNotEmpty()) {
             tvTimerCaption.visibility = View.VISIBLE
@@ -811,7 +816,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        tvSensor.text = status.sensorText
+        if (status.secondarySensorHint.isNotEmpty()) {
+            val pal2 = AppTheme.getPalette(this)
+            val sb = SpannableStringBuilder(status.sensorText)
+            sb.append("\n")
+            val hStart = sb.length
+            sb.append(status.secondarySensorHint)
+            sb.setSpan(ForegroundColorSpan(pal2.powerOnAccent), hStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(RelativeSizeSpan(0.88f), hStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            tvSensor.text = sb
+        } else {
+            tvSensor.text = status.sensorText
+        }
+        if (!isOffline) {
+            status.broadcast?.let { showBroadcastIfUnseen(it) }
+        }
         tvDayBalance.text = buildBalanceText(effectiveTodayList)
         val balanceNowMin = PowerRepository.hmToMinutes(nowTime) ?: 0
         val balanceStats = PowerRepository.computeDayBreakdown(effectiveTodayList, balanceNowMin)
@@ -980,11 +999,6 @@ class MainActivity : AppCompatActivity() {
         container.visibility = View.VISIBLE
         emptyView.visibility = View.GONE
 
-        if (isAuroraMode()) {
-            renderClassicScheduleColumns(container, intervals, nowMinutes, highlightedIntervals)
-            return
-        }
-
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
         val gapPx = (6 * density).toInt()
@@ -1081,77 +1095,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     rowLayout.addView(spacer)
                 }
-            }
-            container.addView(rowLayout)
-        }
-    }
-
-    /** Классическое 3-строчное отображение интервалов столбиками для темы «Аврора». */
-    private fun renderClassicScheduleColumns(
-        container: LinearLayout,
-        intervals: List<String>,
-        nowMinutes: Int?,
-        highlightedIntervals: Set<String> = emptySet()
-    ) {
-        val density = resources.displayMetrics.density
-        val colGapPx = (14 * density).toInt()
-        val passedColor = Color.parseColor("#2DD4BF")
-        val pendingColor = Color.parseColor("#F87171")
-
-        intervals.chunked(9).forEachIndexed { rowBlockIdx, rowIntervals ->
-            val columns = rowIntervals.chunked(3)
-            val rowLayout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    if (rowBlockIdx > 0) topMargin = (8 * density).toInt()
-                }
-            }
-            columns.forEachIndexed { colIdx, colItems ->
-                val colLayout = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        if (colIdx > 0) marginStart = colGapPx
-                    }
-                }
-                colItems.forEach { interval ->
-                    val state = classifyIntervalState(interval, nowMinutes)
-                    val dotColor = if (state == IntervalUiState.PASSED) passedColor else pendingColor
-                    val rowText = SpannableStringBuilder().apply {
-                        append("● ")
-                        setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        append(interval.replace("-", " – "))
-                    }
-                    val isChanged = interval in highlightedIntervals
-                    val tv = TextView(this).apply {
-                        text = rowText
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                        setTextColor(if (isChanged) Color.parseColor("#FDE68A") else Color.WHITE)
-                        if (isChanged) {
-                            typeface = Typeface.DEFAULT_BOLD
-                            setPadding((6 * density).toInt(), (3 * density).toInt(), (6 * density).toInt(), (3 * density).toInt())
-                            background = AppTheme.makeRoundedDrawable(
-                                fillColor = Color.parseColor("#2EFBBF24"),
-                                strokeColor = Color.parseColor("#B3FBBF24"),
-                                cornerDp = 8f,
-                                strokeDp = 1f,
-                                density = density
-                            )
-                        } else {
-                            setPadding(0, (3 * density).toInt(), 0, (3 * density).toInt())
-                        }
-                    }
-                    if (isChanged) {
-                        CardAnimator.pulseHighlight(tv)
-                    }
-                    colLayout.addView(tv)
-                }
-                rowLayout.addView(colLayout)
             }
             container.addView(rowLayout)
         }
@@ -1509,6 +1452,65 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Показывает модальное окно с мини-историей включений/отключений по датчику и выбором датчика для 2.1. */
+    /** Показывает информационное объявление (/broadcast) один раз в красивом диалоге при открытии приложения. */
+    private fun showBroadcastIfUnseen(notice: BroadcastNotice) {
+        if (isFinishing || isDestroyed) return
+        val prefs = getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getString("seen_broadcast_ui_id", null) == notice.id) return
+        prefs.edit().putString("seen_broadcast_ui_id", notice.id).apply()
+
+        val palette = AppTheme.getPalette(this)
+        val density = resources.displayMetrics.density
+        val dialog = createAuroraDialog(R.layout.dialog_app_update)
+        val flIconBg = dialog.findViewById<android.widget.FrameLayout>(R.id.fl_update_icon_bg)
+        val ivIcon = dialog.findViewById<ImageView>(R.id.iv_update_icon)
+        val tvTitle = dialog.findViewById<TextView>(R.id.tv_update_title)
+        val tvBadge = dialog.findViewById<TextView>(R.id.tv_update_version_badge)
+        val tvNotes = dialog.findViewById<TextView>(R.id.tv_update_notes)
+        val btnLater = dialog.findViewById<MaterialButton>(R.id.btn_update_later)
+        val btnNow = dialog.findViewById<MaterialButton>(R.id.btn_update_now)
+
+        flIconBg.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x24),
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x55),
+            cornerDp = 12f,
+            strokeDp = 1f,
+            density = density
+        )
+        ivIcon.setImageResource(R.drawable.ic_bell)
+        ivIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
+
+        tvTitle.text = getString(R.string.broadcast_dialog_title)
+        if (notice.createdAt.isNotEmpty()) {
+            tvBadge.text = notice.createdAt
+            tvBadge.setTextColor(palette.powerOnAccent)
+            tvBadge.background = AppTheme.makeRoundedDrawable(
+                fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x22),
+                strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x4D),
+                cornerDp = 8f,
+                strokeDp = 1f,
+                density = density
+            )
+        } else {
+            tvBadge.visibility = View.GONE
+        }
+
+        tvNotes.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.cardBgColor,
+            strokeColor = palette.cardStrokeColor,
+            cornerDp = 14f,
+            strokeDp = 1f,
+            density = density
+        )
+        tvNotes.text = notice.text
+        btnLater.visibility = View.GONE
+        btnNow.text = getString(R.string.broadcast_btn_ok)
+        btnNow.backgroundTintList = ColorStateList.valueOf(palette.powerOnPrimaryFill)
+        btnNow.setTextColor(palette.powerOnPrimaryText)
+        btnNow.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
     private fun showSensorHistoryDialog() {
         val dialog = createAuroraDialog(R.layout.dialog_sensor_history)
         val dialogPalette = AppTheme.getPalette(this)
@@ -1517,6 +1519,8 @@ class MainActivity : AppCompatActivity() {
         val ivIcon = dialog.findViewById<ImageView>(R.id.iv_dialog_sensor_icon)
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_dialog_title)
         val tvSubtitle = dialog.findViewById<TextView>(R.id.tv_dialog_subtitle)
+        val llTrackingRow = dialog.findViewById<View>(R.id.ll_sensor_tracking_row)
+        val switchTracking = dialog.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.switch_sensor_tracking)
         val llPicker21 = dialog.findViewById<View>(R.id.ll_sensor_picker_21)
         val tvPickerLabel = dialog.findViewById<TextView>(R.id.tv_sensor_picker_label)
         val llPickerCapsule = dialog.findViewById<View>(R.id.ll_sensor_picker_21_capsule)
@@ -1536,17 +1540,71 @@ class MainActivity : AppCompatActivity() {
         val queueSnapshot = currentQueue
 
         fun updateSubtitleForQueue() {
-            when (queueSnapshot) {
+            val (addrRes, sensorMatchStrings) = when (queueSnapshot) {
                 "1.2" -> {
                     val isPhone = PowerRepository.getPreferredSensor12(this) == PowerRepository.SENSOR_1_2_PHONE
-                    val addrRes = if (isPhone) R.string.sensor_active_addr_12_phone else R.string.sensor_active_addr_12
-                    tvSubtitle.text = getString(addrRes) + "\n" + getString(R.string.history_subtitle)
+                    if (isPhone) {
+                        R.string.sensor_active_addr_12_phone to listOf("вул. Грушевського, 72", "ул. Грушевского, 72")
+                    } else {
+                        R.string.sensor_active_addr_12 to listOf("вул. Героїв Чорнобиля, 15", "ул. Героев Чернобыля, 15")
+                    }
                 }
-                "4.1" -> tvSubtitle.text = getString(R.string.sensor_active_addr_41) + "\n" + getString(R.string.history_subtitle)
-                else -> tvSubtitle.text = getString(R.string.history_subtitle)
+                "2.1" -> {
+                    val isMudroho = PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO
+                    if (isMudroho) {
+                        R.string.sensor_active_addr_21_mudroho to listOf("вул. Ярослава Мудрого, 8", "ул. Ярослава Мудрого, 8")
+                    } else {
+                        R.string.sensor_active_addr_21_hrush to listOf("вул. Грушевського, 70", "ул. Грушевского, 70")
+                    }
+                }
+                "4.1" -> R.string.sensor_active_addr_41 to listOf("вул. Авангардна, 125", "ул. Авангардная, 125")
+                else -> null to emptyList()
+            }
+            val trackingOn = PowerRepository.isSensorTrackingEnabled(this, queueSnapshot)
+            if (addrRes != null) {
+                val addrLine = getString(addrRes)
+                if (!trackingOn) {
+                    tvSubtitle.text = addrLine + "\n" + getString(R.string.sensor_tracking_disabled)
+                } else {
+                    val isSameBuilding = AddressMatcher.findMatchingUserAddresses(this, sensorMatchStrings.joinToString("; ")).isNotEmpty()
+                    val note = if (isSameBuilding) {
+                        addrLine + "\n" + getString(R.string.sensor_home_match)
+                    } else {
+                        addrLine + "\n" + getString(R.string.sensor_district_shift_note)
+                    }
+                    tvSubtitle.text = note + "\n" + getString(R.string.history_subtitle)
+                }
+            } else {
+                tvSubtitle.text = getString(R.string.history_subtitle)
             }
         }
         updateSubtitleForQueue()
+
+        val hasConfigurableSensor = queueSnapshot in QueuePrefs.SENSOR_QUEUES || lastStatus?.isSensorConfigured == true
+        if (hasConfigurableSensor) {
+            llTrackingRow.visibility = View.VISIBLE
+            llTrackingRow.background = AppTheme.makeRoundedDrawable(
+                fillColor = dialogPalette.cardBgColor,
+                strokeColor = dialogPalette.cardStrokeColor,
+                cornerDp = 12f,
+                strokeDp = 1f,
+                density = density
+            )
+            switchTracking.isChecked = PowerRepository.isSensorTrackingEnabled(this, queueSnapshot)
+            switchTracking.setOnCheckedChangeListener { _, isChecked ->
+                PowerRepository.setSensorTrackingEnabled(this, queueSnapshot, isChecked)
+                updateSubtitleForQueue()
+                llPicker21.alpha = if (isChecked) 1.0f else 0.45f
+                val updated = PowerRepository.getFreshOnlineFromCache(this, queueSnapshot, maxAgeMs = 600_000L)
+                    ?: PowerRepository.getCachedStatus(this, queueSnapshot)
+                if (updated != null && currentQueue == queueSnapshot) {
+                    renderStatus(updated)
+                }
+                refreshWidgets()
+            }
+        } else {
+            llTrackingRow.visibility = View.GONE
+        }
 
         fun renderPickerSelection() {
             if (queueSnapshot != "2.1" && queueSnapshot != "1.2") {
@@ -1554,6 +1612,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             llPicker21.visibility = View.VISIBLE
+            llPicker21.alpha = if (PowerRepository.isSensorTrackingEnabled(this, queueSnapshot)) 1.0f else 0.45f
             llPickerCapsule.background = AppTheme.makeRoundedDrawable(
                 fillColor = dialogPalette.cardBgColor,
                 strokeColor = dialogPalette.cardStrokeColor,
@@ -1674,6 +1733,7 @@ class MainActivity : AppCompatActivity() {
         fun onSelectSensor21(targetSensorId: String) {
             if (PowerRepository.getPreferredSensor21(this) == targetSensorId) return
             PowerRepository.setPreferredSensor21(this, targetSensorId)
+            updateSubtitleForQueue()
             renderPickerSelection()
             populateHistoryRows()
 
@@ -1744,8 +1804,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun formatHistoryDate(isoDate: String): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val cal = Calendar.getInstance()
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = PowerRepository.kyivTimeZone()
+        }
+        val cal = PowerRepository.kyivCalendar()
         val todayIso = sdf.format(cal.time)
         if (isoDate == todayIso) return getString(R.string.date_today)
 

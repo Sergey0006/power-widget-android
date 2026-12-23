@@ -19,7 +19,7 @@
             android:layout_marginEnd="8dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_globe"
-            app:tint="#2DD4BF" />
+            app:tint="#FBBF24" />
 
         <TextView
             android:layout_width="0dp"
@@ -76,7 +76,7 @@
             android:contentDescription="@null"
             android:src="@drawable/ic_check"
             android:visibility="gone"
-            app:tint="#2DD4BF" />
+            app:tint="#FBBF24" />
     </LinearLayout>
 
     <!-- Українська -->
@@ -109,7 +109,7 @@
             android:contentDescription="@null"
             android:src="@drawable/ic_check"
             android:visibility="gone"
-            app:tint="#2DD4BF" />
+            app:tint="#FBBF24" />
     </LinearLayout>
 
     <!-- English -->
@@ -141,7 +141,7 @@
             android:contentDescription="@null"
             android:src="@drawable/ic_check"
             android:visibility="gone"
-            app:tint="#2DD4BF" />
+            app:tint="#FBBF24" />
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton

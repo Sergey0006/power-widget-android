@@ -298,4 +298,86 @@ class PowerLogicUnitTest {
         assertFalse(AddressMatcher.wordPrefixMatches("ленинградская", "ленин"))
         assertTrue(AddressMatcher.wordPrefixMatches("шевченко", "шевченк"))
     }
+
+    @Test
+    fun computeScheduleEvent_handlesActiveOffMidnightMergeAndNextDay() {
+        // 17:17 внутри окна 15:00-22:00 -> света нет, включение в 22:00
+        val inOff = PowerRepository.computeScheduleEvent(
+            nowMin = 17 * 60 + 17,
+            todayList = listOf("00:00-01:00", "04:30-11:30", "15:00-22:00"),
+            tomorrowList = emptyList()
+        )
+        assertFalse(inOff.isPowerOn)
+        assertEquals("on", inOff.nextEventType)
+        assertEquals("22:00", inOff.nextEventTime)
+        assertFalse(inOff.isTomorrow)
+
+        // Стык через полночь: сегодня 22:00-24:00, завтра 00:00-02:30 -> в 23:00 включение в 02:30
+        val acrossMidnight = PowerRepository.computeScheduleEvent(
+            nowMin = 23 * 60,
+            todayList = listOf("22:00-24:00"),
+            tomorrowList = listOf("00:00-02:30")
+        )
+        assertFalse(acrossMidnight.isPowerOn)
+        assertEquals("on", acrossMidnight.nextEventType)
+        assertEquals("02:30", acrossMidnight.nextEventTime)
+
+        // После всех окон сегодня, но завтра есть 01:00-04:00 -> свет есть, отключение завтра в 01:00
+        val nextDayOff = PowerRepository.computeScheduleEvent(
+            nowMin = 23 * 60,
+            todayList = listOf("15:00-22:00"),
+            tomorrowList = listOf("01:00-04:00")
+        )
+        assertTrue(nextDayOff.isPowerOn)
+        assertEquals("off", nextDayOff.nextEventType)
+        assertEquals("01:00", nextDayOff.nextEventTime)
+        assertTrue(nextDayOff.isTomorrow)
+    }
+
+    @Test
+    fun syncNextEventWithPowerState_preventsContradictoryTimerWhenSensorDiffers() {
+        // Датчик говорит «свет есть», а график внутри 15:00-22:00 говорил «включение в 22:00» -> сбрасываем в «изменений не ожидается»
+        val synced = PowerRepository.syncNextEventWithPowerState(
+            actualPowerOn = true,
+            nowMin = 17 * 60 + 17,
+            todayList = listOf("15:00-22:00"),
+            tomorrowList = emptyList(),
+            nextEventType = "on",
+            nextEventTime = "22:00",
+            isTomorrowEvent = false
+        )
+        assertEquals("", synced.nextEventType)
+        assertEquals("", synced.nextEventTime)
+
+        // А если завтра есть 02:00-06:00 -> переключается на ближайшее отключение завтра в 02:00
+        val syncedTom = PowerRepository.syncNextEventWithPowerState(
+            actualPowerOn = true,
+            nowMin = 17 * 60 + 17,
+            todayList = listOf("15:00-22:00"),
+            tomorrowList = listOf("02:00-06:00"),
+            nextEventType = "on",
+            nextEventTime = "22:00",
+            isTomorrowEvent = false
+        )
+        assertEquals("off", syncedTom.nextEventType)
+        assertEquals("02:00", syncedTom.nextEventTime)
+        assertTrue(syncedTom.isTomorrow)
+    }
+
+    @Test
+    fun extractLocalizedNotes_picksRequestedLanguageBlock() {
+        val raw = """
+            <!-- lang:ru -->
+            Русский текст
+            <!-- lang:uk -->
+            Український текст
+            <!-- lang:en -->
+            English text
+        """.trimIndent()
+        assertEquals("Русский текст", AppUpdater.extractLocalizedNotes(raw, "ru"))
+        assertEquals("Український текст", AppUpdater.extractLocalizedNotes(raw, "uk"))
+        assertEquals("English text", AppUpdater.extractLocalizedNotes(raw, "en"))
+        // Если маркеров нет — отдаёт текст целиком
+        assertEquals("Plain release notes", AppUpdater.extractLocalizedNotes("Plain release notes", "uk"))
+    }
 }

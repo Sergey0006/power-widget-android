@@ -84,7 +84,7 @@
                     android:layout_marginEnd="10dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_sensor"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/cfg_switch_sensor"
@@ -116,7 +116,7 @@
                     android:layout_marginEnd="10dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_clock"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/cfg_switch_timer"
@@ -148,7 +148,7 @@
                     android:layout_marginEnd="10dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_wave"
-                    app:tint="#2DD4BF" />
+                    app:tint="#FBBF24" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/cfg_switch_timeline"
@@ -185,8 +185,8 @@
                 android:layout_marginBottom="8dp"
                 android:max="100"
                 android:progress="0"
-                android:progressTint="#2DD4BF"
-                android:thumbTint="#2DD4BF" />
+                android:progressTint="#FBBF24"
+                android:thumbTint="#FBBF24" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -198,7 +198,7 @@
             android:textColor="#FFFFFFFF"
             android:textSize="15sp"
             android:textStyle="bold"
-            app:backgroundTint="#14B8A6"
+            app:backgroundTint="#D97706"
             app:cornerRadius="14dp"
             app:icon="@drawable/ic_check"
             app:iconGravity="textStart"

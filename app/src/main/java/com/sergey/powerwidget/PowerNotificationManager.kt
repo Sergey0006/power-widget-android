@@ -43,6 +43,8 @@ object PowerNotificationManager {
     private const val KEY_LAST_SENSOR_SINCE_PREFIX = "last_notif_sensor_since_"
     private const val KEY_LAST_EMERGENCY_PREFIX = "last_notif_emergency_"
     private const val KEY_LAST_EMERGENCY_LEGACY = "last_notif_emergency_active"
+    private const val KEY_LAST_BROADCAST_ID = "last_notif_broadcast_id"
+    private const val NOTIF_ID_BROADCAST = 2505
 
     // Раздельные ID для индивидуальных событий и сводных карточек по графикам/авариям
     private const val NOTIF_ID_REMINDER_BASE = 1001
@@ -222,6 +224,16 @@ object PowerNotificationManager {
         postNotification(ctx, CHANNEL_EMERGENCY, NOTIF_ID_EMERGENCY, title, body, NotificationCompat.PRIORITY_HIGH)
     }
 
+    /** Показывает обычное информационное объявление от разработчика (/broadcast). */
+    fun showBroadcastNotification(context: Context, text: String) {
+        val ctx = LocaleHelper.wrap(context)
+        val title = ctx.getString(R.string.notif_broadcast_title)
+        val clean = text.replace(Regex("<[^>]*>"), "").trim()
+        if (clean.isEmpty()) return
+        val body = if (clean.length > 260) clean.take(257) + "…" else clean
+        postNotification(ctx, CHANNEL_SCHEDULE, NOTIF_ID_BROADCAST, title, body, NotificationCompat.PRIORITY_DEFAULT)
+    }
+
     /** Убирает активные рабочие уведомления из шторки (например, когда пользователь уже открыл приложение). */
     fun clearActiveNotifications(context: Context) {
         val nm = NotificationManagerCompat.from(context)
@@ -280,21 +292,56 @@ object PowerNotificationManager {
         return true
     }
 
+    private val stateLock = Any()
+
+    /**
+     * Синхронизирует сохранённое состояние датчика после переключения тумблера «Учитывать датчик»
+     * или смены выбранного датчика, чтобы повторное включение не вызвало ложный старый push.
+     */
+    fun syncSensorNotifBaseline(context: Context, queue: String) {
+        synchronized(stateLock) {
+            val ctx = LocaleHelper.wrap(context)
+            val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val sensorKey = PowerRepository.historyStorageKey(ctx, queue)
+            val editor = prefs.edit()
+            if (!PowerRepository.isSensorTrackingEnabled(ctx, queue)) {
+                editor.remove(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey)
+                    .remove(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey)
+            } else {
+                val fresh = PowerRepository.getFreshOnlineFromCache(ctx, queue, maxAgeMs = 30 * 60_000L)
+                if (fresh != null && fresh.hasSensor && fresh.sensorPower != null) {
+                    editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, if (fresh.sensorPower) "on" else "off")
+                        .putString(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey, fresh.sensorSince)
+                } else {
+                    editor.remove(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey)
+                        .remove(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey)
+                }
+            }
+            editor.apply()
+        }
+    }
+
     private fun processStatusesList(context: Context, statuses: List<PowerStatusData>, allowNotify: Boolean) {
         val ctx = LocaleHelper.wrap(context)
-        val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val primaryQueue = QueuePrefs.getPrimaryQueue(ctx)
-        val cal = Calendar.getInstance()
-        val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
-        val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
-        val yesterdayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(yesterdayCal.time)
-
         val todayBlocks = mutableListOf<TodayChangeBlock>()
         val tomorrowBlocks = mutableListOf<TomorrowChangeBlock>()
         val emergencyBlocks = mutableListOf<EmergencyChangeBlock>()
-        val editor = prefs.edit()
+        val sensorAlerts = mutableListOf<Triple<String, Boolean, String>>()
+        var broadcastToShow: BroadcastNotice? = null
 
-        for (status in statuses) {
+        synchronized(stateLock) {
+            val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val primaryQueue = QueuePrefs.getPrimaryQueue(ctx)
+            val cal = PowerRepository.kyivCalendar()
+            val sdfIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = PowerRepository.kyivTimeZone()
+            }
+            val todayIso = sdfIso.format(cal.time)
+            val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+            val yesterdayIso = sdfIso.format(yesterdayCal.time)
+            val editor = prefs.edit()
+
+            for (status in statuses) {
             if (status.isFromCache) continue
             val q = status.queue
             val notifyForQ = allowNotify && QueuePrefs.isQueueNotifEnabled(ctx, q)
@@ -387,7 +434,7 @@ object PowerNotificationManager {
                 val newState = if (status.sensorPower) "on" else "off"
                 val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, null)
                 if (savedPower != null && savedPower != newState && notifyForQ && isSensorNotifEnabled(ctx)) {
-                    showSensorNotification(ctx, q, status.sensorPower, status.sensorSince)
+                    sensorAlerts.add(Triple(q, status.sensorPower, status.sensorSince))
                 }
                 editor.putString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, newState)
                     .putString(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey, status.sensorSince)
@@ -400,9 +447,29 @@ object PowerNotificationManager {
                 emergencyBlocks.add(EmergencyChangeBlock(q, status.isEmergency, status.emergencyText))
             }
             editor.putString(KEY_LAST_EMERGENCY_PREFIX + q, newEm)
+            }
+
+            // Проверяем информационное объявление (/broadcast) один раз на новый id
+            val anyBroadcast = statuses.firstNotNullOfOrNull { it.broadcast }
+            if (anyBroadcast != null) {
+                val lastBcId = prefs.getString(KEY_LAST_BROADCAST_ID, null)
+                if (lastBcId != anyBroadcast.id) {
+                    editor.putString(KEY_LAST_BROADCAST_ID, anyBroadcast.id)
+                    if (allowNotify) {
+                        broadcastToShow = anyBroadcast
+                    }
+                }
+            }
+
+            editor.commit()
         }
 
-        editor.apply()
+        sensorAlerts.forEach { (q, isPowerOn, since) ->
+            showSensorNotification(ctx, q, isPowerOn, since)
+        }
+        broadcastToShow?.let { bc ->
+            showBroadcastNotification(ctx, bc.text)
+        }
 
         if (todayBlocks.size == 1) {
             val b = todayBlocks.first()

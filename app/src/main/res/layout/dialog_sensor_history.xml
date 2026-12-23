@@ -21,7 +21,7 @@
             android:layout_marginEnd="8dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_sensor"
-            app:tint="#2DD4BF" />
+            app:tint="#FBBF24" />
 
         <TextView
             android:id="@+id/tv_dialog_title"
@@ -43,7 +43,53 @@
         android:textColor="#8CFFFFFF"
         android:textSize="12sp" />
 
-    <!-- Выбор датчика для очереди 2.1 (2 точки в городе) -->
+    <!-- Переключатель: следить ли за датчиком для этой очереди -->
+    <LinearLayout
+        android:id="@+id/ll_sensor_tracking_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_glass_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/sensor_tracking_switch_title"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="@string/sensor_tracking_switch_desc"
+                android:textColor="#8CFFFFFF"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switch_sensor_tracking"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            app:thumbTint="@color/switch_thumb_aurora"
+            app:trackTint="@color/switch_track_aurora" />
+    </LinearLayout>
+
+    <!-- Выбор датчика для очередей с 2 точками в городе (1.2 и 2.1) -->
     <LinearLayout
         android:id="@+id/ll_sensor_picker_21"
         android:layout_width="match_parent"
@@ -147,7 +193,7 @@
         android:textColor="#FFFFFFFF"
         android:textSize="14sp"
         android:textStyle="bold"
-        app:backgroundTint="#14B8A6"
+        app:backgroundTint="#D97706"
         app:cornerRadius="12dp" />
 
 </LinearLayout>

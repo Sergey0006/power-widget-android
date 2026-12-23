@@ -36,6 +36,13 @@ data class RepairOutageItem(
     val end: String
 )
 
+/** Информационное объявление от разработчика (/broadcast). */
+data class BroadcastNotice(
+    val id: String,
+    val text: String,
+    val createdAt: String = ""
+)
+
 /**
  * Единая модель состояния электроснабжения для приложения и виджетов.
  */
@@ -63,7 +70,9 @@ data class PowerStatusData(
     val urgentNote: String = "",
     val scheduleUpdatedAt: String = "",
     val repairs: List<RepairOutageItem> = emptyList(),
-    val isSensorConfigured: Boolean = false
+    val isSensorConfigured: Boolean = false,
+    val secondarySensorHint: String = "",
+    val broadcast: BroadcastNotice? = null
 )
 
 /**
@@ -116,6 +125,7 @@ object PowerRepository {
     private const val KEY_SENSOR_HISTORY_PREFIX = "sensor_history_"
     private const val KEY_PREFERRED_SENSOR_2_1 = "preferred_sensor_2_1"
     private const val KEY_PREFERRED_SENSOR_1_2 = "preferred_sensor_1_2"
+    private const val KEY_SENSOR_TRACKING_PREFIX = "sensor_tracking_enabled_"
     private const val KEY_CHANNEL_SYNC_MS_PREFIX = "channel_hist_sync_ms_"
     private const val MAX_SENSOR_HISTORY_ITEMS = 30
 
@@ -145,6 +155,7 @@ object PowerRepository {
             .edit()
             .putString(KEY_PREFERRED_SENSOR_1_2, safe)
             .apply()
+        PowerNotificationManager.syncSensorNotifBaseline(context, "1.2")
     }
 
     fun getPreferredSensor21(context: Context): String {
@@ -159,6 +170,22 @@ object PowerRepository {
             .edit()
             .putString(KEY_PREFERRED_SENSOR_2_1, safe)
             .apply()
+        PowerNotificationManager.syncSensorNotifBaseline(context, "2.1")
+    }
+
+    /** Включено ли отслеживание датчика для конкретной очереди (по умолчанию true). */
+    fun isSensorTrackingEnabled(context: Context, queue: String): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SENSOR_TRACKING_PREFIX + queue, true)
+    }
+
+    /** Сохраняет выбор пользователя: учитывать датчик для очереди или ориентироваться только на график. */
+    fun setSensorTrackingEnabled(context: Context, queue: String, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SENSOR_TRACKING_PREFIX + queue, enabled)
+            .apply()
+        PowerNotificationManager.syncSensorNotifBaseline(context, queue)
     }
 
     fun historyStorageKey(context: Context, queue: String): String {
@@ -256,7 +283,7 @@ object PowerRepository {
             if (conn.responseCode != 200) return
             val html = conn.inputStream.bufferedReader().use { it.readText() }
             val kyivZone = ZoneId.of("Europe/Kyiv")
-            val todayIso = formatIsoDate(Calendar.getInstance())
+            val todayIso = formatIsoDate(kyivCalendar())
             val msgRegex = Regex("""<div class="tgme_widget_message_text[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL))
             val dtRegex = Regex("""<time datetime="([^"]+)"""")
             val eventRegex = Regex("""(🟢|🔴)\s*(\d{1,2}:\d{2})\s+Світло\s+(з['’ʼ]?явилося|зникло)""", RegexOption.IGNORE_CASE)
@@ -458,7 +485,7 @@ object PowerRepository {
         return buildCitySummaryFromStatuses(items, updatedHm, isFromCache = !isFreshOnline)
     }
 
-    internal fun buildCitySummaryFromStatuses(
+    fun buildCitySummaryFromStatuses(
         items: List<PowerStatusData>,
         updatedHm: String,
         isFromCache: Boolean
@@ -519,7 +546,7 @@ object PowerRepository {
     /** Возвращает актуальный закэшированный на сегодня список ремонтов ЦЕК по Жёлтым Водам. */
     fun getCachedRepairs(context: Context): List<RepairOutageItem> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cal = Calendar.getInstance()
+        val cal = kyivCalendar()
         val todayIso = formatIsoDate(cal)
         val cachedDate = prefs.getString(KEY_CACHED_ALL_DATE, null)
         if (cachedDate != todayIso) return emptyList()
@@ -534,7 +561,7 @@ object PowerRepository {
 
     private fun saveCache(context: Context, queue: String, rawJson: String, json: JSONObject? = null) {
         val cacheDate = json?.let { normalizeIsoDate(it.optString("date", "")) }
-            ?: formatIsoDate(Calendar.getInstance())
+            ?: formatIsoDate(kyivCalendar())
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_CACHED_JSON_PREFIX + queue, rawJson)
@@ -554,7 +581,7 @@ object PowerRepository {
 
     private fun recordSensorHistoryFromJson(context: Context, fallbackQueue: String, json: JSONObject) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val fallbackDate = normalizeIsoDate(json.optString("date", "")) ?: formatIsoDate(Calendar.getInstance())
+        val fallbackDate = normalizeIsoDate(json.optString("date", "")) ?: formatIsoDate(kyivCalendar())
         val allQueuesObj = json.optJSONObject("all_queues")
 
         if (allQueuesObj != null) {
@@ -636,7 +663,7 @@ object PowerRepository {
         }
 
         // Отсекаем фантомные записи «из будущего» (при рассинхроне дат / переходе через полночь)
-        val nowCal = Calendar.getInstance()
+        val nowCal = kyivCalendar()
         val todayIso = formatIsoDate(nowCal)
         val nowPlusGraceMin = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE) + 5
 
@@ -715,15 +742,22 @@ object PowerRepository {
         val ctx = LocaleHelper.wrap(context)
         val activeQ = resolveQueueJson(json, queue) ?: return null
         val sensorObj = resolveEffectiveSensorObj(context, queue, activeQ, json)
-        val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
-        val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
+        val rawHasSensor = sensorObj?.optBoolean("has_sensor", false) == true
+        val isSensorConfigured = rawHasSensor || (sensorObj?.optBoolean("configured", false) == true)
+        val isTrackingEnabled = isSensorTrackingEnabled(context, queue)
+        val hasSensor = rawHasSensor && isTrackingEnabled
 
         val sensorPower: Boolean?
         val sensorSince: String
         val sensorText: String
         val widgetSensorText: String
 
-        if (hasSensor && sensorObj != null) {
+        if (isSensorConfigured && !isTrackingEnabled) {
+            sensorPower = null
+            sensorSince = ""
+            sensorText = ctx.getString(R.string.sensor_tracking_disabled)
+            widgetSensorText = ""
+        } else if (hasSensor && sensorObj != null) {
             val sPower = if (sensorObj.isNull("power")) {
                 activeQ.optBoolean("power", true)
             } else {
@@ -761,54 +795,47 @@ object PowerRepository {
         val nowTime = json.optString("now", currentHm())
         val todayList = jsonArrayToList(activeQ.optJSONArray("schedule_today"))
         val tomorrowList = jsonArrayToList(activeQ.optJSONArray("schedule_tomorrow"))
-        val actualPowerOn = if (hasSensor && sensorPower != null) sensorPower else activeQ.optBoolean("power", true)
-        var nextEventType = activeQ.optString("next_event_type", "")
-        val rawNextTime = activeQ.optString("next_event_time", "")
-        var nextEventTime = Regex("\\d{1,2}:\\d{2}").find(rawNextTime)?.value?.let {
-            if (it.length == 4) "0$it" else it
-        } ?: ""
-        val rawNextText = activeQ.optString("next_event_text", "")
-        var isTomorrowEvent = activeQ.optBoolean("is_next_event_tomorrow", false) ||
-            rawNextTime.contains("завтра", ignoreCase = true) ||
-            rawNextText.contains("завтра", ignoreCase = true)
+        val nowMin = hmToMinutes(nowTime) ?: 0
 
-        // Клиентская защита: синхронизируем ближайшее событие с фактическим состоянием выбранного датчика
-        if (actualPowerOn && nextEventType == "on") {
-            val nowMin = hmToMinutes(nowTime) ?: 0
-            val nextToday = todayList.mapNotNull { parseInterval(it) }
-                .sortedBy { it.first }
-                .firstOrNull { it.first > nowMin }
-            if (nextToday != null) {
-                nextEventType = "off"
-                nextEventTime = String.format(Locale.US, "%02d:%02d", nextToday.first / 60, nextToday.first % 60)
-                isTomorrowEvent = false
-            } else {
-                val firstTomorrow = tomorrowList.mapNotNull { parseInterval(it) }
-                    .minByOrNull { it.first }
-                if (firstTomorrow != null) {
-                    nextEventType = "off"
-                    nextEventTime = String.format(Locale.US, "%02d:%02d", firstTomorrow.first / 60, firstTomorrow.first % 60)
-                    isTomorrowEvent = true
-                } else {
-                    nextEventType = ""
-                    nextEventTime = ""
-                    isTomorrowEvent = false
-                }
-            }
-        } else if (!actualPowerOn && nextEventType == "off") {
-            val nowMin = hmToMinutes(nowTime) ?: 0
-            val activeWindow = todayList.mapNotNull { parseInterval(it) }
-                .firstOrNull { nowMin in it.first until it.second }
-            if (activeWindow != null) {
-                val endMin = activeWindow.second % 1440
-                nextEventType = "on"
-                nextEventTime = String.format(Locale.US, "%02d:%02d", endMin / 60, endMin % 60)
-                isTomorrowEvent = false
-            } else {
-                nextEventType = ""
-                nextEventTime = ""
-                isTomorrowEvent = false
-            }
+        val actualPowerOn: Boolean
+        var nextEventType: String
+        var nextEventTime: String
+        var isTomorrowEvent: Boolean
+        val rawNextText = activeQ.optString("next_event_text", "")
+
+        if (isSensorConfigured && !isTrackingEnabled) {
+            // Пользователь отключил датчик: считаем статус и ближайшее событие строго по графику ЦЕК,
+            // игнорируя серверные поля power/next_event_*, в которые мог быть подмешан датчик.
+            val sched = computeScheduleEvent(nowMin, todayList, tomorrowList)
+            actualPowerOn = sched.isPowerOn
+            nextEventType = sched.nextEventType
+            nextEventTime = sched.nextEventTime
+            isTomorrowEvent = sched.isTomorrow
+        } else {
+            actualPowerOn = if (hasSensor && sensorPower != null) sensorPower else activeQ.optBoolean("power", true)
+            val rawType = activeQ.optString("next_event_type", "")
+            nextEventType = if (rawType == "on" || rawType == "off") rawType else ""
+            val rawNextTime = activeQ.optString("next_event_time", "")
+            nextEventTime = Regex("\\d{1,2}:\\d{2}").find(rawNextTime)?.value?.let {
+                if (it.length == 4) "0$it" else it
+            } ?: ""
+            isTomorrowEvent = activeQ.optBoolean("is_next_event_tomorrow", false) ||
+                rawNextTime.contains("завтра", ignoreCase = true) ||
+                rawNextText.contains("завтра", ignoreCase = true)
+
+            // Клиентская защита: синхронизируем ближайшее событие с фактическим состоянием выбранного датчика
+            val synced = syncNextEventWithPowerState(
+                actualPowerOn = actualPowerOn,
+                nowMin = nowMin,
+                todayList = todayList,
+                tomorrowList = tomorrowList,
+                nextEventType = nextEventType,
+                nextEventTime = nextEventTime,
+                isTomorrowEvent = isTomorrowEvent
+            )
+            nextEventType = synced.nextEventType
+            nextEventTime = synced.nextEventTime
+            isTomorrowEvent = synced.isTomorrow
         }
 
         val nextEventShort: String
@@ -832,6 +859,12 @@ object PowerRepository {
         val (isEmergency, emergencyText, urgentNote) = resolveQueueAlerts(queue, json, activeQ, allowTodayAlerts = true)
         val scheduleUpdatedAt = json.optString("schedule_updated_at", "").trim()
         val repairs = parseRepairs(json.optJSONArray("repairs"))
+        val broadcast = parseBroadcast(json.optJSONObject("broadcast"))
+        val secondaryHint = if (isTrackingEnabled) {
+            buildSecondarySensorHint(ctx, context, queue, activeQ, json, sensorPower)
+        } else {
+            ""
+        }
 
         return PowerStatusData(
             queue = queue,
@@ -857,14 +890,125 @@ object PowerRepository {
             urgentNote = urgentNote,
             scheduleUpdatedAt = scheduleUpdatedAt,
             repairs = repairs,
-            isSensorConfigured = isSensorConfigured
+            isSensorConfigured = isSensorConfigured,
+            secondarySensorHint = secondaryHint,
+            broadcast = broadcast
+        )
+    }
+
+    data class ScheduleEventCalc(
+        val isPowerOn: Boolean,
+        val nextEventType: String,
+        val nextEventTime: String,
+        val isTomorrow: Boolean
+    )
+
+    fun computeScheduleEvent(
+        nowMin: Int,
+        todayList: List<String>,
+        tomorrowList: List<String>
+    ): ScheduleEventCalc {
+        val parsedToday = todayList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
+        val parsedTomorrow = tomorrowList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
+        val activeOff = parsedToday.firstOrNull { (start, end) -> nowMin in start until end }
+        if (activeOff != null) {
+            var endMinTotal = activeOff.second
+            if (endMinTotal == 1440 && parsedTomorrow.isNotEmpty() && parsedTomorrow.first().first == 0) {
+                endMinTotal = 1440 + parsedTomorrow.first().second
+            }
+            val displayEndMin = endMinTotal % 1440
+            val displayEndHm = if (endMinTotal == 1440 && (parsedTomorrow.isEmpty() || parsedTomorrow.first().first != 0)) {
+                "00:00"
+            } else {
+                String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+            }
+            return ScheduleEventCalc(
+                isPowerOn = false,
+                nextEventType = "on",
+                nextEventTime = displayEndHm,
+                isTomorrow = false
+            )
+        }
+        val nextToday = parsedToday.firstOrNull { it.first > nowMin }
+        if (nextToday != null) {
+            val startHm = String.format(Locale.US, "%02d:%02d", nextToday.first / 60, nextToday.first % 60)
+            return ScheduleEventCalc(
+                isPowerOn = true,
+                nextEventType = "off",
+                nextEventTime = startHm,
+                isTomorrow = false
+            )
+        }
+        if (parsedTomorrow.isNotEmpty()) {
+            val nextTom = parsedTomorrow.first()
+            val startHm = String.format(Locale.US, "%02d:%02d", nextTom.first / 60, nextTom.first % 60)
+            return ScheduleEventCalc(
+                isPowerOn = true,
+                nextEventType = "off",
+                nextEventTime = startHm,
+                isTomorrow = true
+            )
+        }
+        return ScheduleEventCalc(isPowerOn = true, nextEventType = "", nextEventTime = "", isTomorrow = false)
+    }
+
+    fun syncNextEventWithPowerState(
+        actualPowerOn: Boolean,
+        nowMin: Int,
+        todayList: List<String>,
+        tomorrowList: List<String>,
+        nextEventType: String,
+        nextEventTime: String,
+        isTomorrowEvent: Boolean
+    ): ScheduleEventCalc {
+        if (actualPowerOn && nextEventType == "on") {
+            val nextToday = todayList.mapNotNull { parseInterval(it) }
+                .sortedBy { it.first }
+                .firstOrNull { it.first > nowMin }
+            if (nextToday != null) {
+                return ScheduleEventCalc(
+                    isPowerOn = true,
+                    nextEventType = "off",
+                    nextEventTime = String.format(Locale.US, "%02d:%02d", nextToday.first / 60, nextToday.first % 60),
+                    isTomorrow = false
+                )
+            }
+            val firstTomorrow = tomorrowList.mapNotNull { parseInterval(it) }.minByOrNull { it.first }
+            if (firstTomorrow != null) {
+                return ScheduleEventCalc(
+                    isPowerOn = true,
+                    nextEventType = "off",
+                    nextEventTime = String.format(Locale.US, "%02d:%02d", firstTomorrow.first / 60, firstTomorrow.first % 60),
+                    isTomorrow = true
+                )
+            }
+            return ScheduleEventCalc(isPowerOn = true, nextEventType = "", nextEventTime = "", isTomorrow = false)
+        } else if (!actualPowerOn && nextEventType == "off") {
+            val activeWindow = todayList.mapNotNull { parseInterval(it) }
+                .firstOrNull { nowMin in it.first until it.second }
+            if (activeWindow != null) {
+                val endMin = activeWindow.second % 1440
+                return ScheduleEventCalc(
+                    isPowerOn = false,
+                    nextEventType = "on",
+                    nextEventTime = String.format(Locale.US, "%02d:%02d", endMin / 60, endMin % 60),
+                    isTomorrow = false
+                )
+            }
+            return ScheduleEventCalc(isPowerOn = false, nextEventType = "", nextEventTime = "", isTomorrow = false)
+        }
+        return ScheduleEventCalc(
+            isPowerOn = actualPowerOn,
+            nextEventType = nextEventType,
+            nextEventTime = nextEventTime,
+            isTomorrow = isTomorrowEvent
         )
     }
 
     private fun recalculateOffline(context: Context, queue: String, json: JSONObject, cachedDate: String?): PowerStatusData? {
         val ctx = LocaleHelper.wrap(context)
         val activeQ = resolveQueueJson(json, queue) ?: return null
-        val cal = Calendar.getInstance()
+        val cal = kyivCalendar()
         val todayIso = formatIsoDate(cal)
         val yesterdayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
         val yesterdayIso = formatIsoDate(yesterdayCal)
@@ -939,9 +1083,12 @@ object PowerRepository {
         val totalOffStr = formatDuration(ctx, offMinutes)
 
         val sensorObj = resolveEffectiveSensorObj(context, queue, activeQ, json)
-        val hasSensor = sensorObj?.optBoolean("has_sensor", false) == true
-        val isSensorConfigured = hasSensor || (sensorObj?.optBoolean("configured", false) == true)
+        val rawHasSensor = sensorObj?.optBoolean("has_sensor", false) == true
+        val isSensorConfigured = rawHasSensor || (sensorObj?.optBoolean("configured", false) == true)
+        val isTrackingEnabled = isSensorTrackingEnabled(context, queue)
+        val hasSensor = rawHasSensor && isTrackingEnabled
         val sensorText = when {
+            isSensorConfigured && !isTrackingEnabled -> ctx.getString(R.string.sensor_tracking_disabled)
             hasSensor -> ctx.getString(R.string.sensor_offline_with_sensor)
             isSensorConfigured -> ctx.getString(R.string.sensor_waiting_signal_fmt, queue)
             else -> ctx.getString(R.string.sensor_offline_no_sensor)
@@ -989,6 +1136,54 @@ object PowerRepository {
             if (item.isNotEmpty()) list.add(item)
         }
         return list
+    }
+
+    private fun parseBroadcast(obj: JSONObject?): BroadcastNotice? {
+        if (obj == null) return null
+        val id = obj.optString("id", "").trim()
+        val text = obj.optString("text", "").trim()
+        if (id.isEmpty() || text.isEmpty()) return null
+        return BroadcastNotice(id = id, text = text, createdAt = obj.optString("created_at", "").trim())
+    }
+
+    /**
+     * Формирует короткую подсказку со второго датчика очереди (1.2 или 2.1),
+     * ТОЛЬКО если его статус расходится с выбранным основным датчиком.
+     */
+    private fun buildSecondarySensorHint(
+        ctx: Context,
+        rawContext: Context,
+        queue: String,
+        queueObj: JSONObject,
+        rootJson: JSONObject,
+        primaryPower: Boolean?
+    ): String {
+        if (primaryPower == null) return ""
+        val mapSensors = rootJson.optJSONArray("map_sensors")
+        val (otherObj, otherShortName) = when (queue) {
+            "2.1" -> {
+                if (getPreferredSensor21(rawContext) == SENSOR_2_1_MUDROHO) {
+                    queueObj.optJSONObject("sensor") to ctx.getString(R.string.sensor_short_hrush70)
+                } else {
+                    buildSensorObjFromMapPoint(mapSensors, SENSOR_2_1_MUDROHO) to ctx.getString(R.string.sensor_short_mudroho8)
+                }
+            }
+            "1.2" -> {
+                if (getPreferredSensor12(rawContext) == SENSOR_1_2_PHONE) {
+                    queueObj.optJSONObject("sensor") to ctx.getString(R.string.sensor_short_chornobyla15)
+                } else {
+                    queueObj.optJSONObject("custom_sensor") to ctx.getString(R.string.sensor_short_hrush72)
+                }
+            }
+            else -> return ""
+        }
+        if (otherObj == null || !otherObj.optBoolean("has_sensor", false) || otherObj.isNull("power")) {
+            return ""
+        }
+        val otherPower = otherObj.optBoolean("power", primaryPower)
+        if (otherPower == primaryPower) return ""
+        val fmtRes = if (otherPower) R.string.sensor_secondary_on_fmt else R.string.sensor_secondary_off_fmt
+        return ctx.getString(fmtRes, otherShortName)
     }
 
     private fun parseRepairs(arr: JSONArray?): List<RepairOutageItem> {
@@ -1100,7 +1295,7 @@ object PowerRepository {
     }
 
     /** Вычисляет общий суточный баланс и разбивку на прошедшую/будущую части дня. */
-    internal fun computeDayBreakdown(intervals: List<String>, nowMin: Int): DayBreakdownStats {
+    fun computeDayBreakdown(intervals: List<String>, nowMin: Int): DayBreakdownStats {
         val clampedNow = nowMin.coerceIn(0, 1440)
         var totalOff = 0
         var passedOff = 0
@@ -1145,7 +1340,7 @@ object PowerRepository {
     fun buildEffectiveScheduleForToday(context: Context, status: PowerStatusData): List<String> {
         if (!status.hasSensor || status.isFromCache) return status.scheduleToday
         val nowMin = hmToMinutes(status.nowTime) ?: return status.scheduleToday
-        val todayIso = formatIsoDate(Calendar.getInstance())
+        val todayIso = formatIsoDate(kyivCalendar())
         val historyList = getSensorHistory(context, status.queue)
         return computeEffectiveScheduleIntervals(
             plannedIntervals = status.scheduleToday,
@@ -1164,7 +1359,7 @@ object PowerRepository {
      *   или досрочное включение «съедают» текущее отключение динамически минута за минутой,
      *   не стирая весь оставшийся плановый интервал авансом.
      */
-    internal fun computeEffectiveScheduleIntervals(
+    fun computeEffectiveScheduleIntervals(
         plannedIntervals: List<String>,
         nowMin: Int,
         history: List<SensorHistoryItem>,
@@ -1261,7 +1456,7 @@ object PowerRepository {
     }
 
     /** Приводит время к виду HH:MM с ведущим нулём ("9:05" -> "09:05"); null, если время некорректно. */
-    internal fun normalizeHm(raw: String): String? {
+    fun normalizeHm(raw: String): String? {
         val mins = hmToMinutes(raw) ?: return null
         if (mins == 1440) return "24:00"
         return String.format(Locale.US, "%02d:%02d", mins / 60, mins % 60)
@@ -1387,7 +1582,7 @@ object PowerRepository {
      * Интервалы через полночь (22:00-02:00) здесь намеренно отбрасываются: массивы по минутам суток
      * и суточный баланс не должны получать значения больше 1440.
      */
-    internal fun parseInterval(interval: String): Pair<Int, Int>? {
+    fun parseInterval(interval: String): Pair<Int, Int>? {
         val parts = interval.split("-")
         if (parts.size != 2) return null
         val start = hmToMinutes(parts[0]) ?: return null
@@ -1402,7 +1597,7 @@ object PowerRepository {
      * больше 1440 (1320 to 1560). Использовать ТОЛЬКО для абсолютных меток времени (уведомления),
      * но не для массивов по минутам суток и подсчёта баланса.
      */
-    internal fun parseIntervalAcrossMidnight(interval: String): Pair<Int, Int>? {
+    fun parseIntervalAcrossMidnight(interval: String): Pair<Int, Int>? {
         val parts = interval.split("-")
         if (parts.size != 2) return null
         val start = hmToMinutes(parts[0]) ?: return null
@@ -1413,13 +1608,17 @@ object PowerRepository {
         return start to end
     }
 
+    fun kyivTimeZone(): TimeZone = TimeZone.getTimeZone(KYIV_TZ_ID)
+
+    fun kyivCalendar(): Calendar = Calendar.getInstance(kyivTimeZone())
+
     private fun parseIsoCalendar(isoDate: String): Calendar? {
         val parts = isoDate.split("-")
         if (parts.size != 3) return null
         val year = parts[0].toIntOrNull() ?: return null
         val month = parts[1].toIntOrNull() ?: return null
         val day = parts[2].toIntOrNull() ?: return null
-        return Calendar.getInstance().apply {
+        return kyivCalendar().apply {
             set(Calendar.YEAR, year)
             set(Calendar.MONTH, month - 1)
             set(Calendar.DAY_OF_MONTH, day)
@@ -1427,12 +1626,14 @@ object PowerRepository {
     }
 
     private fun formatIsoDate(cal: Calendar): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = kyivTimeZone()
+        }
         return sdf.format(cal.time)
     }
 
     private fun currentHm(): String {
-        val cal = Calendar.getInstance()
+        val cal = kyivCalendar()
         return String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
     }
 
@@ -1440,7 +1641,9 @@ object PowerRepository {
         val lang = LocaleHelper.getLanguage(ctx)
         val locale = LocaleHelper.getLocaleForCode(lang)
         val pattern = if (lang == LocaleHelper.LANG_EN) "EEEE, MMMM d" else "EEEE, d MMMM"
-        val raw = SimpleDateFormat(pattern, locale).format(cal.time)
+        val raw = SimpleDateFormat(pattern, locale).apply {
+            timeZone = kyivTimeZone()
+        }.format(cal.time)
         return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     }
 }

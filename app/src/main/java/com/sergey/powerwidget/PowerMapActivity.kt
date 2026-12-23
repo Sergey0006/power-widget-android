@@ -65,8 +65,8 @@ class PowerMapActivity : AppCompatActivity() {
         configureWebView()
 
         btnBack.setOnClickListener { finish() }
-        btnRefresh.setOnClickListener { reloadMap() }
-        btnRetry.setOnClickListener { reloadMap() }
+        btnRefresh.setOnClickListener { reloadMap(forceFresh = true) }
+        btnRetry.setOnClickListener { reloadMap(forceFresh = true) }
         btnBrowser.setOnClickListener {
             runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MAP_URL)))
@@ -166,11 +166,14 @@ class PowerMapActivity : AppCompatActivity() {
         }
     }
 
-    private fun reloadMap() {
+    private fun reloadMap(forceFresh: Boolean = false) {
         hasMainFrameError = false
         errorLayout.visibility = View.GONE
         progressBar.progress = 10
         progressBar.visibility = View.VISIBLE
+        if (forceFresh) {
+            webView.clearCache(false)
+        }
         if (webView.url == null) {
             webView.loadUrl(MAP_URL)
         } else {

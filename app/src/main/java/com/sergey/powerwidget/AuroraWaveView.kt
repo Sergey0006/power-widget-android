@@ -45,7 +45,7 @@ class AuroraWaveView @JvmOverloads constructor(
          * - 24ч: всегда [0..1440];
          * - 6ч / 12ч: центрирует [nowMin], ограничивая левую границу 00:00 и правую 24:00 (если завтра не опубликовано).
          */
-        internal fun computeWindowRange(
+        fun computeWindowRange(
             nowMin: Int?,
             windowHours: Int,
             hasTomorrow: Boolean

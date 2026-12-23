@@ -1,10 +1,26 @@
 package com.sergey.powerwidget
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
+import com.google.android.material.button.MaterialButton
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -157,17 +173,157 @@ object AppUpdater {
         return false
     }
 
+    /**
+     * Извлекает блок описания релиза для выбранного языка приложения (маркеры <!-- lang:ru/uk/en -->).
+     * Если маркеров нет (старые релизы), возвращает текст целиком.
+     */
+    fun extractLocalizedNotes(rawNotes: String, lang: String): String {
+        val markerRegex = Regex("<!--\\s*lang:([a-z]{2})\\s*-->", RegexOption.IGNORE_CASE)
+        val matches = markerRegex.findAll(rawNotes).toList()
+        if (matches.isEmpty()) return rawNotes.trim()
+
+        val sections = mutableMapOf<String, String>()
+        for (i in matches.indices) {
+            val code = matches[i].groupValues[1].lowercase()
+            val start = matches[i].range.last + 1
+            val end = if (i + 1 < matches.size) matches[i + 1].range.first else rawNotes.length
+            sections[code] = rawNotes.substring(start, end).trim()
+        }
+        val safeLang = lang.lowercase()
+        return sections[safeLang]
+            ?: sections["ru"]
+            ?: sections.values.firstOrNull()
+            ?: rawNotes.trim()
+    }
+
+    /** Преобразует простой Markdown (**жирный**, ### Заголовок, - пункт) в аккуратный Spannable-текст. */
+    private fun formatReleaseNotes(raw: String, accentColor: Int): CharSequence {
+        val sb = SpannableStringBuilder()
+        val boldRegex = Regex("\\*\\*(.+?)\\*\\*")
+        val lines = raw.replace("\r\n", "\n").lines()
+
+        lines.forEachIndexed { idx, origLine ->
+            val trimmed = origLine.trim()
+            if (trimmed.isEmpty()) {
+                if (sb.isNotEmpty() && !sb.endsWith("\n\n")) sb.append("\n")
+                return@forEachIndexed
+            }
+            if (sb.isNotEmpty() && !sb.endsWith("\n")) sb.append("\n")
+
+            if (trimmed.startsWith("#")) {
+                val heading = trimmed.trimStart('#').trim()
+                val start = sb.length
+                sb.append(heading)
+                sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(ForegroundColorSpan(accentColor), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.append("\n")
+                return@forEachIndexed
+            }
+
+            val lineBody = when {
+                trimmed.startsWith("- ") -> "• " + trimmed.substring(2)
+                trimmed.startsWith("* ") -> "• " + trimmed.substring(2)
+                else -> trimmed
+            }
+
+            var cursor = 0
+            for (m in boldRegex.findAll(lineBody)) {
+                if (m.range.first > cursor) {
+                    sb.append(lineBody.substring(cursor, m.range.first))
+                }
+                val bStart = sb.length
+                sb.append(m.groupValues[1])
+                sb.setSpan(StyleSpan(Typeface.BOLD), bStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(ForegroundColorSpan(Color.WHITE), bStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                cursor = m.range.last + 1
+            }
+            if (cursor < lineBody.length) {
+                sb.append(lineBody.substring(cursor))
+            }
+            if (idx < lines.lastIndex) {
+                sb.append("\n")
+            }
+        }
+        return sb.toString().let { if (it.isBlank()) raw else sb }
+    }
+
     private fun showUpdateDialog(context: Context, newVersion: String, notes: String, downloadUrl: String) {
         if (context is android.app.Activity && (context.isFinishing || context.isDestroyed)) return
         val ctx = LocaleHelper.wrap(context)
-        AlertDialog.Builder(context)
-            .setTitle(ctx.getString(R.string.update_available_title_fmt, newVersion))
-            .setMessage(ctx.getString(R.string.update_available_message_fmt, notes))
-            .setPositiveButton(ctx.getString(R.string.update_btn_now)) { _, _ ->
-                openDownloadInBrowser(context, downloadUrl)
+        val lang = LocaleHelper.getLanguage(context)
+        val palette = AppTheme.getPalette(context)
+        val density = ctx.resources.displayMetrics.density
+
+        val dialog = Dialog(context)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_app_update, null)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(
+                (ctx.resources.displayMetrics.widthPixels * 0.90).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val flIconBg = view.findViewById<FrameLayout>(R.id.fl_update_icon_bg)
+        val ivIcon = view.findViewById<ImageView>(R.id.iv_update_icon)
+        val tvTitle = view.findViewById<TextView>(R.id.tv_update_title)
+        val tvBadge = view.findViewById<TextView>(R.id.tv_update_version_badge)
+        val svNotes = view.findViewById<ScrollView>(R.id.sv_update_notes)
+        val tvNotes = view.findViewById<TextView>(R.id.tv_update_notes)
+        val btnLater = view.findViewById<MaterialButton>(R.id.btn_update_later)
+        val btnNow = view.findViewById<MaterialButton>(R.id.btn_update_now)
+
+        flIconBg.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x24),
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x55),
+            cornerDp = 12f,
+            strokeDp = 1f,
+            density = density
+        )
+        ivIcon.imageTintList = ColorStateList.valueOf(palette.powerOnAccent)
+
+        tvTitle.text = ctx.getString(R.string.update_available_title_fmt, newVersion)
+        tvBadge.text = "v$newVersion"
+        tvBadge.setTextColor(palette.powerOnAccent)
+        tvBadge.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(palette.powerOnAccent, 0x22),
+            strokeColor = AppTheme.withAlpha(palette.powerOnAccent, 0x4D),
+            cornerDp = 8f,
+            strokeDp = 1f,
+            density = density
+        )
+
+        tvNotes.background = AppTheme.makeRoundedDrawable(
+            fillColor = palette.cardBgColor,
+            strokeColor = palette.cardStrokeColor,
+            cornerDp = 14f,
+            strokeDp = 1f,
+            density = density
+        )
+
+        val localizedNotes = extractLocalizedNotes(notes, lang).ifBlank {
+            ctx.getString(R.string.update_default_notes)
+        }
+        tvNotes.text = formatReleaseNotes(localizedNotes, palette.powerOnAccent)
+        svNotes.post {
+            val maxH = (260 * density).toInt()
+            if (svNotes.height > maxH) {
+                svNotes.layoutParams = svNotes.layoutParams.apply { height = maxH }
             }
-            .setNegativeButton(ctx.getString(R.string.update_btn_later), null)
-            .show()
+        }
+
+        btnNow.backgroundTintList = ColorStateList.valueOf(palette.powerOnPrimaryFill)
+        btnNow.setTextColor(palette.powerOnPrimaryText)
+
+        btnLater.setOnClickListener { dialog.dismiss() }
+        btnNow.setOnClickListener {
+            dialog.dismiss()
+            openDownloadInBrowser(context, downloadUrl)
+        }
+
+        dialog.show()
     }
 
     /** Открывает прямую ссылку на скачивание APK в браузере (без разрешения REQUEST_INSTALL_PACKAGES). */

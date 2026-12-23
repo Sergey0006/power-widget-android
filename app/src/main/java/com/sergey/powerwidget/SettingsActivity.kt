@@ -65,8 +65,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var sectionOther: View
 
     // Пункты меню и переключатель темы
-    private lateinit var btnThemeLamp: MaterialButton
-    private lateinit var btnThemeAurora: MaterialButton
     private lateinit var menuItemQueues: View
     private lateinit var tvQueuesMenuSubtitle: TextView
     private lateinit var menuItemWidgets: View
@@ -203,8 +201,6 @@ class SettingsActivity : AppCompatActivity() {
         sectionRepairs = findViewById(R.id.section_repairs)
         sectionOther = findViewById(R.id.section_other)
 
-        btnThemeLamp = findViewById(R.id.btn_theme_lamp)
-        btnThemeAurora = findViewById(R.id.btn_theme_aurora)
 
         menuItemQueues = findViewById(R.id.menu_item_queues)
         tvQueuesMenuSubtitle = findViewById(R.id.tv_queues_menu_subtitle)
@@ -392,8 +388,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        btnThemeLamp.setOnClickListener { switchAppTheme(AppTheme.THEME_LAMP) }
-        btnThemeAurora.setOnClickListener { switchAppTheme(AppTheme.THEME_AURORA) }
 
         menuItemQueues.setOnClickListener { openSection(Section.QUEUES) }
         menuItemWidgets.setOnClickListener { openSection(Section.WIDGETS) }
@@ -676,28 +670,12 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
-    private fun switchAppTheme(themeId: String) {
-        AppTheme.setTheme(this, themeId)
-        applySettingsTheme()
-    }
-
-    /** Применяет выбранную визуальную тему к экрану настроек. */
+    /** Применяет единую палитру «Лампа» к экрану настроек. */
     private fun applySettingsTheme() {
-        val themeId = AppTheme.getTheme(this)
-        val palette = AppTheme.paletteFor(themeId)
+        val palette = AppTheme.getPalette(this)
         window.statusBarColor = palette.baseBgColor
-        if (themeId == AppTheme.THEME_AURORA) {
-            settingsScroll.setBackgroundResource(R.drawable.bg_aurora_screen)
-        } else {
-            settingsScroll.setBackgroundColor(palette.baseBgColor)
-        }
+        settingsScroll.setBackgroundColor(palette.baseBgColor)
 
-        applySegmentedButtonsStyle(
-            listOf(
-                btnThemeLamp to (themeId == AppTheme.THEME_LAMP),
-                btnThemeAurora to (themeId == AppTheme.THEME_AURORA)
-            )
-        )
         updateLeadButtonsUi()
 
         val fillTint = ColorStateList.valueOf(palette.powerOnPrimaryFill)

@@ -114,12 +114,6 @@
     <string name="settings_language_title">App language</string>
     <string name="dialog_language_title">App language</string>
     <string name="dialog_language_subtitle">Choose language for interface and notifications</string>
-    <string name="settings_sources_title">Data sources</string>
-    <string name="settings_sources_subtitle">CEK DSO and SvitloBot project</string>
-    <string name="settings_github_title">Project on GitHub</string>
-    <string name="settings_github_subtitle">Source code, releases and updates</string>
-    <string name="settings_contact_title">Contact</string>
-    <string name="settings_contact_subtitle">GitHub Issues and email</string>
     <string name="settings_check_updates">Check for app updates</string>
     <string name="version_fmt">Version: %1$s</string>
     <string name="disclaimer">Unofficial non-commercial reference app. Not affiliated with PrJSC PEEM CEK or SvitloBot. Official schedules — cek.dp.ua, sensor data — svitlobot.in.ua.</string>
@@ -162,7 +156,7 @@
     <string name="sources_cek_tg">Official Telegram @cek_info</string>
     <string name="sources_svitlo_title">Sensor data — SvitloBot</string>
     <string name="sources_svitlo_role">Volunteer power monitoring network</string>
-    <string name="sources_svitlo_desc">Live power presence at monitoring points is displayed from open public SvitloBot channels. The app does not conduct any fundraising on behalf of the project.</string>
+    <string name="sources_svitlo_desc">Live power status at several monitoring points is displayed from open public SvitloBot channels:\n• Queue 2.1 — Hrushevskoho St, 70 (@svitlobot_7037)\n• Queue 2.1 — Yaroslava Mudroho St, 8 (@svitlobot_ZhovtoVody)\n• Queue 4.1 — Avanhardna St, 125 (@svitlobot_Avangardna125)\n\nQueue 1.2 sensors (Heroiv Chornobyla St, 15 &amp; Hrushevskoho St, 72) are independent monitoring points. The app does not conduct any fundraising on behalf of the project.</string>
     <string name="sources_svitlo_site">Project website svitlobot.in.ua</string>
     <string name="sources_svitlo_map">Power map svitlobot.in.ua/map</string>
 
@@ -211,7 +205,6 @@
     <string name="notif_diff_delta_minus_fmt">📊 Without power: %1$s → %2$s (-%3$s)</string>
     <string name="notif_diff_delta_same_fmt">📊 Without power: unchanged (%1$s)</string>
     <string name="notif_sched_reason_fmt">📢 %1$s</string>
-    <string name="notif_sched_hours_fmt">🔌 %1$s</string>
 
     <string name="notif_sensor_on_title">Power restored!</string>
     <string name="notif_sensor_off_title">Power lost</string>
@@ -221,7 +214,6 @@
     <string name="update_latest_fmt">You have the latest version (%1$s)</string>
     <string name="update_check_failed_fmt">Failed to check updates: %1$s</string>
     <string name="update_available_title_fmt">Update v%1$s available</string>
-    <string name="update_available_message_fmt">What\'s new:\n%1$s\n\nDownload and update now?</string>
     <string name="update_btn_now">Update</string>
     <string name="update_btn_later">Later</string>
     <string name="update_install_error_fmt">Could not start installer: %1$s</string>
@@ -246,7 +238,6 @@
     <string name="schedule_note_banner_subtitle_time_fmt">Updated at %1$s • tap to see reason</string>
     <string name="schedule_note_dialog_title">CEK schedule update</string>
 
-    <string name="repairs_banner_title_fmt">Works in Zhovti Vody (%1$d)</string>
     <string name="repairs_banner_subtitle">CEK planned &amp; emergency works • tap</string>
     <string name="repairs_dialog_title">CEK works • Zhovti Vody</string>
     <string name="repairs_dialog_subtitle">Live data from cek.dp.ua (separate from outage schedule)</string>
@@ -255,18 +246,8 @@
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
 
     <string name="repairs_banner_match_title_fmt">⚠️ Maintenance at your address!</string>
-    <string name="repairs_banner_match_subtitle_fmt">Matches: %1$d • total works in city: %2$d</string>
-    <string name="repairs_banner_no_match_subtitle">Your address is clear • tap for full list</string>
     <string name="repair_match_badge_fmt">📍 YOUR ADDRESS: %1$s</string>
     <string name="btn_my_addresses">📍 My addresses</string>
-    <string name="btn_my_addresses_count_fmt">📍 My addresses (%1$d)</string>
-    <string name="settings_addresses_title">My addresses (works)</string>
-    <string name="settings_addresses_subtitle_empty">Highlight CEK works matching your streets</string>
-    <string name="settings_addresses_subtitle_fmt">Tracking: %1$s</string>
-    <string name="user_addresses_dialog_title">My addresses for works</string>
-    <string name="user_addresses_dialog_hint">Enter street and building number (one per line). Stored only on this device.\nExample:\nHrushevskoho 72\nSvobody 53</string>
-    <string name="user_addresses_input_hint">Street and building number...</string>
-    <string name="btn_clear">Clear</string>
     <string name="toast_addresses_saved">Addresses saved</string>
 
     <string name="settings_other_title">Other</string>
@@ -322,12 +303,7 @@
     <string name="queues_primary_header">★ PRIMARY QUEUE (FOR ALERTS)</string>
     <string name="queues_save_btn">Save favorites</string>
     <string name="toast_queues_saved">Favorite queues saved</string>
-    <string name="widget_all_queues_hint">All other CEK queues</string>
-    <string name="content_edit_favorites">Edit favorite queues</string>
 
-    <string name="theme_section_header">APP APPEARANCE</string>
-    <string name="theme_lamp_btn">💡 Lamp</string>
-    <string name="theme_aurora_btn">🌌 Aurora</string>
 
     <string name="queues_notif_header">🔔 NOTIFICATIONS PER QUEUE</string>
     <string name="queues_notif_desc">Tap to enable or mute schedule updates and emergency alerts for a queue</string>
@@ -373,7 +349,7 @@
     <string name="quick_view_queue_fmt">Queue %1$s</string>
     <string name="balance_pct_on_fmt">%1$d%% on</string>
     <string name="balance_dialog_title_fmt">Day balance • %1$s</string>
-    <string name="balance_dialog_totals_fmt">Power on: %1$s  •  Power off: %2$s</string>
+    <string name="balance_dialog_totals_fmt">Power on: %1$s • Power off: %2$s</string>
     <string name="balance_dialog_timeline_header">ELAPSED &amp; REMAINING UNTIL 24:00</string>
     <string name="balance_dialog_passed_fmt">Elapsed (since 00:00): %1$s on, %2$s off</string>
     <string name="balance_dialog_remaining_fmt">Until midnight: %1$s on, %2$s off</string>
@@ -395,11 +371,27 @@
     <string name="sensor_21_opt_hrush">Hrushevskoho, 70</string>
     <string name="sensor_21_opt_mudroho">Y. Mudroho, 8</string>
     <string name="sensor_12_picker_label">Sensor for queue 1.2:</string>
-    <string name="sensor_12_opt_repeater">Repeater</string>
-    <string name="sensor_12_opt_phone">Phone</string>
-    <string name="sensor_active_addr_12">Sensor: Heroiv Chornobyla St, 15</string>
-    <string name="sensor_active_addr_12_phone">Sensor: Hrushevskoho St, 72</string>
-    <string name="sensor_active_addr_41">Sensor: Avanhardna St, 125</string>
+    <string name="sensor_12_opt_repeater">Chornobyla, 15</string>
+    <string name="sensor_12_opt_phone">Hrushevskoho, 72</string>
+    <string name="sensor_active_addr_12">Heroiv Chornobyla St, 15 • Queue 1.2</string>
+    <string name="sensor_active_addr_12_phone">Hrushevskoho St, 72 • Queue 1.2</string>
+    <string name="sensor_active_addr_21_hrush">Hrushevskoho St, 70 • Queue 2.1</string>
+    <string name="sensor_active_addr_21_mudroho">Yaroslava Mudroho St, 8 • Queue 2.1</string>
+    <string name="sensor_active_addr_41">Avanhardna St, 125 • Queue 4.1</string>
+    <string name="sensor_tracking_switch_title">Use sensor data</string>
+    <string name="sensor_tracking_switch_desc">When off, status, widget &amp; alerts follow the CEK schedule</string>
+    <string name="sensor_tracking_disabled">Sensor disabled • Schedule only</string>
     <string name="queue_filter_zv">Zhovti Vody (4)</string>
     <string name="queue_filter_all">All CEK (12)</string>
+    <string name="sensor_home_match">📍 Sensor is in your building</string>
+    <string name="sensor_district_shift_note">Other areas of this queue may shift by 10–30 min</string>
+    <string name="sensor_secondary_on_fmt">• %1$s already has power</string>
+    <string name="sensor_secondary_off_fmt">• %1$s is already off</string>
+    <string name="sensor_short_hrush70">Hrushevskoho, 70</string>
+    <string name="sensor_short_mudroho8">Y. Mudroho, 8</string>
+    <string name="sensor_short_chornobyla15">Heroiv Chornobyla, 15</string>
+    <string name="sensor_short_hrush72">Hrushevskoho, 72</string>
+    <string name="notif_broadcast_title">📢 Announcement • Power Monitor</string>
+    <string name="broadcast_dialog_title">Announcement</string>
+    <string name="broadcast_btn_ok">Got it</string>
 </resources>

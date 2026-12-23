@@ -405,7 +405,7 @@ object AddressMatcher {
      * Слово блока совпадает с токеном, если равно ему или является его продолжением на 1–2 буквы
      * (падежные окончания). «ленин» не должно совпадать с «ленинградская».
      */
-    internal fun wordPrefixMatches(word: String, prefix: String): Boolean =
+    fun wordPrefixMatches(word: String, prefix: String): Boolean =
         word.startsWith(prefix) && word.length - prefix.length <= 2
 
     private fun blockMatchesTokens(tokens: List<String>, stems: List<String>, blockWords: List<String>, blockStems: List<String>): Boolean {

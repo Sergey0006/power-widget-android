@@ -27,6 +27,16 @@ enum class RiskLevel {
     HIGH
 }
 
+enum class VerdictType {
+    ACTIVE_OFF,
+    ACTIVE_ON,
+    ACTIVE_UNKNOWN,
+    LIKELY_OFF,
+    MAYBE_OFF,
+    UNLIKELY_OFF,
+    NO_MORE_TODAY
+}
+
 data class ForecastWindow(
     val interval: String,
     val risk: RiskLevel,
@@ -48,7 +58,10 @@ data class ForecastSnapshot(
     val tomorrowWindows: List<ForecastWindow>,
     val reasonKey: String, // "low_recent", "moderate_recent", "high_recent", "few_samples"
     val samplesCount: Int,
-    val isFromCache: Boolean
+    val isFromCache: Boolean,
+    val sensorPowerNow: Boolean? = null,
+    val verdictType: VerdictType = VerdictType.NO_MORE_TODAY,
+    val nextWindowInterval: String? = null
 )
 
 /**
@@ -123,6 +136,21 @@ object ForecastEngine {
             cal.get(Calendar.DAY_OF_MONTH)
         )
 
+        val activeSensorId = when (point.queue) {
+            "1.2" -> PowerRepository.getPreferredSensor12(context)
+            "2.1" -> PowerRepository.getPreferredSensor21(context)
+            "4.1" -> PowerRepository.SENSOR_4_1_AVANGARDNA
+            else -> null
+        }
+        val sensorPowerHint = if (status != null && status.hasSensor &&
+            PowerRepository.isSensorTrackingEnabled(context, point.queue) &&
+            activeSensorId == point.sensorId
+        ) {
+            status.sensorPower
+        } else {
+            null
+        }
+
         return computeForecast(
             queue = point.queue,
             todaySchedule = status?.scheduleToday.orEmpty(),
@@ -130,7 +158,8 @@ object ForecastEngine {
             events = events,
             nowMin = nowMin,
             todayIso = todayIso,
-            isFromCache = isFromCache
+            isFromCache = isFromCache,
+            sensorPowerOverride = sensorPowerHint
         )
     }
 
@@ -190,7 +219,8 @@ object ForecastEngine {
         events: List<SensorHistoryItem>,
         nowMin: Int,
         todayIso: String,
-        isFromCache: Boolean
+        isFromCache: Boolean,
+        sensorPowerOverride: Boolean? = null
     ): ForecastSnapshot {
         val todayPlannedMin = PowerRepository.totalOffMinutes(todaySchedule)
         val tomorrowPlannedMin = PowerRepository.totalOffMinutes(tomorrowSchedule)
@@ -304,6 +334,20 @@ object ForecastEngine {
             0 to 0
         }
 
+        val sensorPowerNow: Boolean? = sensorPowerOverride ?: sortedChrono.lastOrNull()?.third
+        val primaryWindow = todayWindows.firstOrNull()
+        val verdictType = when {
+            primaryWindow == null -> VerdictType.NO_MORE_TODAY
+            primaryWindow.isActiveNow -> when (sensorPowerNow) {
+                false -> VerdictType.ACTIVE_OFF
+                true -> VerdictType.ACTIVE_ON
+                null -> VerdictType.ACTIVE_UNKNOWN
+            }
+            primaryWindow.risk == RiskLevel.HIGH -> VerdictType.LIKELY_OFF
+            primaryWindow.risk == RiskLevel.MEDIUM -> VerdictType.MAYBE_OFF
+            else -> VerdictType.UNLIKELY_OFF
+        }
+
         return ForecastSnapshot(
             queue = queue,
             todayPlannedMin = todayPlannedMin,
@@ -318,15 +362,18 @@ object ForecastEngine {
             tomorrowWindows = tomorrowWindows,
             reasonKey = reasonKey,
             samplesCount = pastSampleCount,
-            isFromCache = isFromCache
+            isFromCache = isFromCache,
+            sensorPowerNow = sensorPowerNow,
+            verdictType = verdictType,
+            nextWindowInterval = primaryWindow?.interval
         )
     }
 
     private fun riskForWindow(recentRatio: Double, isNight: Boolean, active: Boolean): RiskLevel {
-        if (active && recentRatio >= 0.38) return RiskLevel.HIGH
+        if (active && recentRatio >= 0.45) return RiskLevel.HIGH
         return when {
-            recentRatio < 0.38 -> if (isNight) RiskLevel.LOW else RiskLevel.MEDIUM
-            recentRatio < 0.70 -> if (isNight) RiskLevel.LOW else RiskLevel.MEDIUM
+            recentRatio < 0.28 -> RiskLevel.LOW
+            recentRatio < 0.68 -> if (isNight) RiskLevel.LOW else RiskLevel.MEDIUM
             else -> if (isNight) RiskLevel.MEDIUM else RiskLevel.HIGH
         }
     }

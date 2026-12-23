@@ -31,6 +31,9 @@ class ExperimentsActivity : AppCompatActivity() {
     private lateinit var tabViews: List<TextView>
 
     private lateinit var tvSourcePill: TextView
+    private lateinit var verdictBox: View
+    private lateinit var tvVerdictTitle: TextView
+    private lateinit var tvVerdictSub: TextView
     private lateinit var tvTodayRange: TextView
     private lateinit var tvTodayPlan: TextView
     private lateinit var barPlanFill: View
@@ -75,6 +78,9 @@ class ExperimentsActivity : AppCompatActivity() {
         )
 
         tvSourcePill = findViewById(R.id.exp_tv_source_pill)
+        verdictBox = findViewById(R.id.exp_verdict_box)
+        tvVerdictTitle = findViewById(R.id.exp_tv_verdict_title)
+        tvVerdictSub = findViewById(R.id.exp_tv_verdict_sub)
         tvTodayRange = findViewById(R.id.exp_tv_today_range)
         tvTodayPlan = findViewById(R.id.exp_tv_today_plan)
         barPlanFill = findViewById(R.id.exp_bar_plan_fill)
@@ -194,6 +200,56 @@ class ExperimentsActivity : AppCompatActivity() {
             getString(R.string.exp_status_live_days_fmt, snap.samplesCount.coerceAtLeast(1))
         }
 
+        val steelNeutral = Color.parseColor("#CBD5E1")
+        val ivLabel = snap.nextWindowInterval ?: ""
+        val (verdictTitle, verdictSub, verdictAccent) = when (snap.verdictType) {
+            VerdictType.ACTIVE_OFF -> Triple(
+                getString(R.string.exp_verdict_active_off_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_off_sub),
+                palette.powerOffAccent
+            )
+            VerdictType.ACTIVE_ON -> Triple(
+                getString(R.string.exp_verdict_active_on_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_on_sub),
+                palette.powerOnAccent
+            )
+            VerdictType.ACTIVE_UNKNOWN -> Triple(
+                getString(R.string.exp_verdict_active_unknown_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_unknown_sub),
+                palette.powerOffAccent
+            )
+            VerdictType.LIKELY_OFF -> Triple(
+                getString(R.string.exp_verdict_likely_off_fmt, ivLabel),
+                getString(R.string.exp_verdict_likely_off_sub),
+                palette.powerOffAccent
+            )
+            VerdictType.MAYBE_OFF -> Triple(
+                getString(R.string.exp_verdict_maybe_off_fmt, ivLabel),
+                getString(R.string.exp_verdict_maybe_off_sub),
+                palette.powerOnAccent
+            )
+            VerdictType.UNLIKELY_OFF -> Triple(
+                getString(R.string.exp_verdict_unlikely_off_fmt, ivLabel),
+                getString(R.string.exp_verdict_unlikely_off_sub),
+                steelNeutral
+            )
+            VerdictType.NO_MORE_TODAY -> Triple(
+                getString(R.string.exp_verdict_none_today),
+                getString(R.string.exp_verdict_none_today_sub),
+                steelNeutral
+            )
+        }
+        tvVerdictTitle.text = verdictTitle
+        tvVerdictTitle.setTextColor(verdictAccent)
+        tvVerdictSub.text = verdictSub
+        verdictBox.background = AppTheme.makeRoundedDrawable(
+            fillColor = AppTheme.withAlpha(verdictAccent, 0x1A),
+            strokeColor = AppTheme.withAlpha(verdictAccent, 0x55),
+            cornerDp = 12f,
+            strokeDp = 1f,
+            density = density
+        )
+
         val rangeStr = formatHourRange(snap.todayLowHours, snap.todayHighHours)
         tvTodayRange.text = rangeStr
 
@@ -260,6 +316,16 @@ class ExperimentsActivity : AppCompatActivity() {
                 }
 
                 val (badgeText, badgeColor, badgeHintRes) = when {
+                    w.isActiveNow && snap.sensorPowerNow == false -> Triple(
+                        getString(R.string.exp_win_active_off),
+                        palette.powerOffAccent,
+                        R.string.exp_risk_hint_active_off
+                    )
+                    w.isActiveNow && snap.sensorPowerNow == true -> Triple(
+                        getString(R.string.exp_win_active_on),
+                        palette.powerOnAccent,
+                        R.string.exp_risk_hint_active_on
+                    )
                     w.isActiveNow -> Triple(
                         getString(R.string.exp_win_active_now),
                         palette.powerOffAccent,

@@ -319,6 +319,76 @@ object PowerNotificationManager {
             }
             editor.apply()
         }
+        PushTopicManager.syncSubscriptions(context)
+    }
+
+    /**
+     * Показывает мгновенное объявление (/broadcast), полученное через FCM push,
+     * и запоминает его id под stateLock, чтобы не продублировать при следующем открытии.
+     */
+    fun handlePushBroadcast(context: Context, broadcastId: String, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val shouldShow = synchronized(stateLock) {
+            val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val effectiveId = broadcastId.ifEmpty { "push_${clean.hashCode()}" }
+            val lastId = prefs.getString(KEY_LAST_BROADCAST_ID, null)
+            if (lastId == effectiveId) {
+                false
+            } else {
+                prefs.edit().putString(KEY_LAST_BROADCAST_ID, effectiveId).commit()
+                true
+            }
+        }
+        if (shouldShow) {
+            showBroadcastNotification(context, clean)
+        }
+    }
+
+    /**
+     * Резервный показ пуша от датчика напрямую из FCM payload, если fetchStatus не успел ответить.
+     * Проверяет все пользовательские фильтры и обновляет baseline, чтобы избежать дубля.
+     */
+    fun handlePushSensorFallback(
+        context: Context,
+        queue: String,
+        sensorId: String,
+        isPowerOn: Boolean,
+        since: String
+    ) {
+        val ctx = LocaleHelper.wrap(context)
+        if (!isSensorNotifEnabled(ctx)) return
+        if (!QueuePrefs.isQueueNotifEnabled(ctx, queue)) return
+        if (!PowerRepository.isSensorTrackingEnabled(ctx, queue)) return
+
+        val expectedSensorId = when (queue) {
+            "1.2" -> PowerRepository.getPreferredSensor12(ctx)
+            "2.1" -> PowerRepository.getPreferredSensor21(ctx)
+            "4.1" -> PowerRepository.SENSOR_4_1_AVANGARDNA
+            else -> ""
+        }
+        if (sensorId.isNotEmpty() && expectedSensorId.isNotEmpty() && sensorId != expectedSensorId) {
+            return
+        }
+
+        val shouldShow = synchronized(stateLock) {
+            val prefs = ctx.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+            val sensorKey = PowerRepository.historyStorageKey(ctx, queue)
+            val newState = if (isPowerOn) "on" else "off"
+            val savedPower = prefs.getString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, null)
+            if (savedPower == newState) {
+                false
+            } else {
+                prefs.edit()
+                    .putString(KEY_LAST_SENSOR_POWER_PREFIX + sensorKey, newState)
+                    .putString(KEY_LAST_SENSOR_SINCE_PREFIX + sensorKey, since)
+                    .commit()
+                true
+            }
+        }
+        if (shouldShow) {
+            showSensorNotification(ctx, queue, isPowerOn, since)
+        }
     }
 
     private fun processStatusesList(context: Context, statuses: List<PowerStatusData>, allowNotify: Boolean) {

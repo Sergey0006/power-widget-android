@@ -47,10 +47,11 @@ object NotificationScheduler {
         }
     }
 
-    /** Синхронизирует и локальные напоминания, и фоновую проверку сети. */
+    /** Синхронизирует локальные напоминания, фоновую проверку и FCM-подписки. */
     fun syncAll(context: Context) {
         scheduleReminders(context)
         syncBackgroundMonitor(context)
+        PushTopicManager.syncSubscriptions(context)
     }
 
     /** Планирует до 6 ближайших предупреждений за 15 или 30 минут по сохранённому графику. */

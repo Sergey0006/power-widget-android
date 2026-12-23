@@ -40,9 +40,12 @@ jobs:
           echo "tag=v$VER" >> $GITHUB_OUTPUT
           echo "name=PowerWidget v$VER" >> $GITHUB_OUTPUT
 
-      - name: Decode release keystore
+      - name: Decode release keystore & Firebase config
         run: |
           echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > app/release.jks
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > app/google-services.json
+          fi
 
       - name: Build APK with Gradle
         env:
@@ -52,9 +55,9 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
 
-      - name: Clean up keystore
+      - name: Clean up secrets
         if: always()
-        run: rm -f app/release.jks
+        run: rm -f app/release.jks app/google-services.json
 
       - name: Rename APK
         run: |

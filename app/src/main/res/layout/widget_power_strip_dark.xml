@@ -64,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="🟢 СВЕТ ЕСТЬ"
+                    android:text="🟢 СВІТЛО Є"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -85,7 +85,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="⏳ 15:00 (1ч 50м)"
+                android:text="⏳ 15:00 (1 год 50 хв)"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>

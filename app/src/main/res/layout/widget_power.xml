@@ -80,7 +80,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:paddingVertical="8dp"
-                android:text="🟢 СВЕТ ЕСТЬ"
+                android:text="🟢 СВІТЛО Є"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -93,7 +93,7 @@
             android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:text="⏳ Отключение в 15:00 (через 1 ч. 50 мин.)"
+            android:text="⏳ Відключення о 15:00 (через 1 год 50 хв)"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
 
@@ -104,7 +104,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="📡 По датчику: 🟢 Свет есть"
+            android:text="📡 За датчиком: 🟢 Світло є"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
 

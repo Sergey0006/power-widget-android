@@ -121,7 +121,6 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         findViewById<View>(R.id.onb_btn_lang_uk).setOnClickListener { pickLanguage(LocaleHelper.LANG_UK) }
-        findViewById<View>(R.id.onb_btn_lang_ru).setOnClickListener { pickLanguage(LocaleHelper.LANG_RU) }
         findViewById<View>(R.id.onb_btn_lang_en).setOnClickListener { pickLanguage(LocaleHelper.LANG_EN) }
 
         findViewById<View>(R.id.onb_btn_queues_back).setOnClickListener {

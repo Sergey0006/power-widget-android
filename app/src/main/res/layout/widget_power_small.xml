@@ -49,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:paddingVertical="6dp"
-                android:text="🟢 СВЕТ ЕСТЬ"
+                android:text="🟢 СВІТЛО Є"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -62,7 +62,7 @@
             android:ellipsize="end"
             android:gravity="center_horizontal"
             android:maxLines="2"
-            android:text="⏳ 24:00 (2 ч. 30 м.)"
+            android:text="⏳ 24:00 (2 год 30 хв)"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
     </LinearLayout>

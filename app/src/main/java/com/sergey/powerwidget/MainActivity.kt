@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
 
     private var currentQueue = "2.1"
     private var favoriteQueues = listOf("1.2", "2.1", "4.1")
-    private var appliedLang = LocaleHelper.LANG_RU
+    private var appliedLang = LocaleHelper.LANG_UK
     private var appliedTheme = AppTheme.THEME_LAMP
     private var refreshAnimator: ObjectAnimator? = null
     private var lastStatus: PowerStatusData? = null

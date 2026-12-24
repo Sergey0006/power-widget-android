@@ -488,7 +488,7 @@ class SettingsActivity : AppCompatActivity() {
         btnContactEmail.setOnClickListener { sendEmail() }
     }
 
-    /** Показывает диалог выбора языка (Русский / Українська / English). */
+    /** Показывает диалог выбора языка (Українська / English). */
     private fun showLanguagePickerDialog() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -502,8 +502,6 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         val currentLang = LocaleHelper.getLanguage(this)
-        dialog.findViewById<View>(R.id.iv_check_ru).visibility =
-            if (currentLang == LocaleHelper.LANG_RU) View.VISIBLE else View.GONE
         dialog.findViewById<View>(R.id.iv_check_uk).visibility =
             if (currentLang == LocaleHelper.LANG_UK) View.VISIBLE else View.GONE
         dialog.findViewById<View>(R.id.iv_check_en).visibility =
@@ -519,7 +517,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        dialog.findViewById<View>(R.id.row_lang_ru).setOnClickListener { applyLanguage(LocaleHelper.LANG_RU) }
         dialog.findViewById<View>(R.id.row_lang_uk).setOnClickListener { applyLanguage(LocaleHelper.LANG_UK) }
         dialog.findViewById<View>(R.id.row_lang_en).setOnClickListener { applyLanguage(LocaleHelper.LANG_EN) }
         dialog.findViewById<View>(R.id.btn_close_lang).setOnClickListener { dialog.dismiss() }

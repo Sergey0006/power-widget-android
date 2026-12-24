@@ -34,7 +34,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="💡 Свет есть"
+            android:text="💡 Світло є"
             android:textColor="@color/white"
             android:textSize="15sp"
             android:textStyle="bold" />
@@ -47,7 +47,7 @@
             android:ellipsize="end"
             android:gravity="center_horizontal"
             android:maxLines="2"
-            android:text="⏳ Загрузка..."
+            android:text="⏳ Завантаження…"
             android:textColor="#E6FFFFFF"
             android:textSize="11sp" />
     </LinearLayout>

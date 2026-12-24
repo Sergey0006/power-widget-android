@@ -86,7 +86,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="⏳ 15:00 (1ч 50м)"
+                android:text="⏳ 15:00 (1 год 50 хв)"
                 android:textColor="#E6FFFFFF"
                 android:textSize="11sp" />
         </LinearLayout>

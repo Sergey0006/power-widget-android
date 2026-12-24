@@ -282,7 +282,7 @@
     <string name="splash_version_fmt">Version %1$s</string>
 
     <string name="onb_step_fmt">Step %1$d of 3</string>
-    <string name="onb_lang_title">Оберіть мову\nВыберите язык\nChoose language</string>
+    <string name="onb_lang_title">Оберіть мову\nChoose language</string>
     <string name="onb_lang_subtitle">Tap a language to proceed straight to queue selection</string>
     <string name="onb_queues_title">Select CEK queues</string>
     <string name="onb_queues_subtitle">Pick up to 4 queues for quick access at the top of the home screen. 📡 marks queues with a live sensor.</string>

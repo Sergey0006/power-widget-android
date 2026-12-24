@@ -46,39 +46,6 @@
         android:layout_marginBottom="10dp"
         android:background="#1FFFFFFF" />
 
-    <!-- Русский -->
-    <LinearLayout
-        android:id="@+id/row_lang_ru"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_glass_card"
-        android:clickable="true"
-        android:focusable="true"
-        android:foreground="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Русский"
-            android:textColor="#FFFFFFFF"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <ImageView
-            android:id="@+id/iv_check_ru"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_check"
-            android:visibility="gone"
-            app:tint="#FBBF24" />
-    </LinearLayout>
-
     <!-- Українська -->
     <LinearLayout
         android:id="@+id/row_lang_uk"

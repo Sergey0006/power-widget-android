@@ -282,7 +282,7 @@
     <string name="splash_version_fmt">Версія %1$s</string>
 
     <string name="onb_step_fmt">Крок %1$d з 3</string>
-    <string name="onb_lang_title">Оберіть мову\nВыберите язык\nChoose language</string>
+    <string name="onb_lang_title">Оберіть мову\nChoose language</string>
     <string name="onb_lang_subtitle">Натисніть на мову — додаток одразу відкриє вибір черг</string>
     <string name="onb_queues_title">Оберіть черги ЦЕК</string>
     <string name="onb_queues_subtitle">Позначте до 4 черг для швидкого перемикання на головному екрані. Значок 📡 — є живий датчик.</string>

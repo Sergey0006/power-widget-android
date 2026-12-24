@@ -5,28 +5,28 @@ import android.content.res.Configuration
 import java.util.Locale
 
 /**
- * Помощник переключения языка приложения (Русский / Українська / English).
+ * Помощник переключения языка приложения (Українська / English).
+ * Если у пользователя ранее был сохранён другой код языка, автоматически переходит на украинский.
  */
 object LocaleHelper {
 
     const val KEY_APP_LANGUAGE = "app_language"
-    const val LANG_RU = "ru"
     const val LANG_UK = "uk"
     const val LANG_EN = "en"
 
     fun getLanguage(context: Context): String {
         val prefs = context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = prefs.getString(KEY_APP_LANGUAGE, LANG_RU) ?: LANG_RU
+        val saved = prefs.getString(KEY_APP_LANGUAGE, LANG_UK) ?: LANG_UK
         return when (saved) {
-            LANG_UK, LANG_EN, LANG_RU -> saved
-            else -> LANG_RU
+            LANG_UK, LANG_EN -> saved
+            else -> LANG_UK
         }
     }
 
     fun setLanguage(context: Context, langCode: String) {
         val safe = when (langCode) {
-            LANG_UK, LANG_EN, LANG_RU -> langCode
-            else -> LANG_RU
+            LANG_UK, LANG_EN -> langCode
+            else -> LANG_UK
         }
         context.getSharedPreferences(PowerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -45,17 +45,15 @@ object LocaleHelper {
 
     fun getLocaleForCode(langCode: String): Locale {
         return when (langCode) {
-            LANG_UK -> Locale("uk", "UA")
             LANG_EN -> Locale.ENGLISH
-            else -> Locale("ru", "RU")
+            else -> Locale("uk", "UA")
         }
     }
 
     fun getLanguageDisplayName(langCode: String): String {
         return when (langCode) {
-            LANG_UK -> "Українська"
             LANG_EN -> "English"
-            else -> "Русский"
+            else -> "Українська"
         }
     }
 }

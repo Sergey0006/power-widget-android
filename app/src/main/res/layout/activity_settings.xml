@@ -276,7 +276,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Русский"
+                        android:text="Українська"
                         android:textColor="#FBBF24"
                         android:textSize="12sp" />
                 </LinearLayout>

@@ -1,26 +1,13 @@
-<!-- lang:ru -->
-🚀 **Монитор Света v2.5.2**
-
-### Что нового:
-- 🔔 **Мгновенные фоновые push-уведомления (FCM):** уведомления о датчиках, изменениях графика ЦЕК, авариях (ГАВ/СГАВ) и объявлениях теперь приходят за пару секунд даже при закрытом приложении и сразу обновляют виджеты.
-- ✨ **Уведомления о новых версиях приложения:** когда выходит свежее обновление, в шторку один раз приходит аккуратное уведомление — по нажатию сразу открывается окно обновления.
-- 🧪 **Понятный вердикт в Прогнозисте (БЕТА):** вверху карточки сразу показан прямой ответ по ближайшему окну («скорее всего отключат», «50/50», «скорее всего не отключат») с учётом реального датчика.
-- 🛠 **Исправлено окно обновления:** починен сбой открытия нового диалога обновления на части устройств.
-
 <!-- lang:uk -->
-🚀 **Монітор Світла v2.5.2**
+### Що нового у v2.5.3
 
-### Що нового:
-- 🔔 **Миттєві фонові push-сповіщення (FCM):** повідомлення про датчики, зміни графіка ЦЕК, аварії (ГАВ/СГАВ) та оголошення тепер приходять за кілька секунд навіть при закритому додатку й одразу оновлюють віджети.
-- ✨ **Сповіщення про нові версії додатка:** коли виходить свіже оновлення, у шторку один раз приходить сповіщення — за натисканням одразу відкривається вікно оновлення.
-- 🧪 **Зрозумілий вердикт у Прогнозисті (БЕТА):** угорі картки одразу видно пряму відповідь щодо найближчого вікна («найімовірніше вимкнуть», «50/50», «найімовірніше не вимкнуть») з урахуванням живого датчика.
-- 🛠 **Виправлено вікно оновлення:** усунуто збій відкриття нового діалогу оновлення на частині пристроїв.
+- **Українська мова за замовчуванням:** застосунок, мапа, віджети та документація повністю переведені на українську мову (доступні **Українська** та **English**; російську мову повністю прибрано).
+- **Оновлена мапа із шарами (у стилі Google Maps):** перемикання режимів «Світло зараз», «Черги ЦЕК» і «Зони датчиків» + тумблери 3D-будинків, датчиків і світлої теми.
+- **Актуальні тимчасові зміни ЦЕК** та оновлена прозора Політика конфіденційності.
 
 <!-- lang:en -->
-🚀 **Power Monitor v2.5.2**
+### What's New in v2.5.3
 
-### What's new:
-- 🔔 **Instant background push notifications (FCM):** sensor alerts, CEK schedule changes, emergencies, and announcements now arrive in seconds even when the app is closed and refresh widgets immediately.
-- ✨ **App update notifications:** when a new release is available, you get a one-time notification that opens the update dialog on tap.
-- 🧪 **Clearer Forecaster verdict (BETA):** the top banner gives a plain answer for the next window ("likely OUTAGE", "50/50", "likely NO outage") and accounts for the live sensor.
-- 🛠 **Fixed update dialog:** resolved a theme crash that prevented the new update dialog from opening on some devices.
+- **Ukrainian by default:** the app, map, widget previews, and documentation now use Ukrainian as the primary language (**Ukrainian** and **English** supported; Russian language removed).
+- **Updated Map with Google Maps–style Layers:** switch between "Power Now", "CEK Queues", and "Sensor Zones", plus toggles for 3D buildings, sensors, and light theme.
+- **Up-to-date CEK temporary schedule adjustments** and refreshed Privacy Policy.

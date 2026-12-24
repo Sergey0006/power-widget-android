@@ -205,7 +205,7 @@ object AppUpdater {
         }
         val safeLang = lang.lowercase()
         return sections[safeLang]
-            ?: sections["ru"]
+            ?: sections["uk"]
             ?: sections.values.firstOrNull()
             ?: rawNotes.trim()
     }

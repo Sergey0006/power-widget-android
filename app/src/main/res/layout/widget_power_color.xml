@@ -82,7 +82,7 @@
                     android:id="@+id/widget_status_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Свет есть"
+                    android:text="Світло є"
                     android:textColor="@color/white"
                     android:textSize="19sp"
                     android:textStyle="bold" />
@@ -94,7 +94,7 @@
                     android:layout_marginTop="1dp"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:text="⏳ Загрузка..."
+                    android:text="⏳ Завантаження…"
                     android:textColor="#E6FFFFFF"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -118,7 +118,7 @@
             android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="📡 Датчик: проверяется..."
+            android:text="📡 Датчик: перевірка…"
             android:textColor="#D9FFFFFF"
             android:textSize="11sp" />
 

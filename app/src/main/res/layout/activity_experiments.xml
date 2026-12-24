@@ -282,7 +282,7 @@
                             android:id="@+id/exp_tv_today_range"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="~3–5 ч"
+                            android:text="~3–5 год"
                             android:textColor="#FFFFFFFF"
                             android:textSize="32sp"
                             android:textStyle="bold" />

@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
     /** Нужно ли сыграть каскад карточек при ближайшей отрисовке (вход на экран или смена очереди). */
     private var pendingCascade = true
     private var lastCascadeStartMs = 0L
+    private var loadRequestSeq = 0
 
     /** Предыдущие интервалы текущей очереди — чтобы подсвечивать только изменившиеся окна графика. */
     private var lastRenderedQueueForDiff: String? = null
@@ -547,8 +548,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         btnRefresh.setOnClickListener {
+            // Виджеты обновим сразу ПОСЛЕ сохранения свежего снимка, чтобы не слать дублирующие запросы
             loadStatusData(userInitiated = true)
-            refreshWidgets()
         }
 
         btnOpenSettings.setOnClickListener {
@@ -679,6 +680,7 @@ class MainActivity : AppCompatActivity() {
             scheduleNextForegroundSync()
         }
         val queue = currentQueue
+        val reqId = ++loadRequestSeq
         // Сначала мгновенно показываем пересчитанный офлайн-кэш, чтобы не мигал пустой экран
         PowerRepository.getCachedStatus(this, queue)?.let { cached ->
             if (queue == currentQueue) {
@@ -690,14 +692,28 @@ class MainActivity : AppCompatActivity() {
         thread {
             val outcome = PowerRepository.fetchStatus(this, queue, maxAttempts = 2)
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (reqId != loadRequestSeq || queue != currentQueue) return@runOnUiThread
                 hideLoadingState()
-                if (queue != currentQueue) return@runOnUiThread
 
                 val online = outcome.status
                 if (online != null) {
                     PowerNotificationManager.handleAllFavoritesUpdate(this, allowNotify = false)
                     NotificationScheduler.scheduleReminders(this)
+                    if (PushTopicManager.hasPendingChanges(this)) {
+                        PushTopicManager.syncSubscriptions(this)
+                    }
                     renderStatus(online)
+                    refreshWidgets()
+                    // Неблокирующая фоновая подгрузка истории для 4.1 и альтернативного датчика 2.1 (Мудрого, 8)
+                    val needDirectHist = queue == "4.1" ||
+                        (queue == "2.1" && PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO)
+                    if (needDirectHist) {
+                        val appCtx = applicationContext
+                        thread {
+                            PowerRepository.syncDirectSvitlobotHistoryIfNeeded(appCtx, queue, force = false)
+                        }
+                    }
                     // Ручное обновление: волна по карточкам, галочка ✓ на кнопке и лёгкий тактильный отклик
                     if (userInitiated) {
                         btnRefresh.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
@@ -1558,14 +1574,7 @@ class MainActivity : AppCompatActivity() {
 
         fun updateSubtitleForQueue() {
             val (addrRes, sensorMatchStrings) = when (queueSnapshot) {
-                "1.2" -> {
-                    val isPhone = PowerRepository.getPreferredSensor12(this) == PowerRepository.SENSOR_1_2_PHONE
-                    if (isPhone) {
-                        R.string.sensor_active_addr_12_phone to listOf("вул. Грушевського, 72", "ул. Грушевского, 72")
-                    } else {
-                        R.string.sensor_active_addr_12 to listOf("вул. Героїв Чорнобиля, 15", "ул. Героев Чернобыля, 15")
-                    }
-                }
+                "1.2" -> R.string.sensor_active_addr_12 to listOf("вул. Героїв Чорнобиля, 15", "ул. Героев Чернобыля, 15")
                 "2.1" -> {
                     val isMudroho = PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO
                     if (isMudroho) {
@@ -1624,7 +1633,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun renderPickerSelection() {
-            if (queueSnapshot != "2.1" && queueSnapshot != "1.2") {
+            if (queueSnapshot != "2.1") {
                 llPicker21.visibility = View.GONE
                 return
             }
@@ -1637,17 +1646,10 @@ class MainActivity : AppCompatActivity() {
                 strokeDp = 1f,
                 density = density
             )
-            val isSecondSelected = if (queueSnapshot == "1.2") {
-                tvPickerLabel.text = getString(R.string.sensor_12_picker_label)
-                btnHrush.text = getString(R.string.sensor_12_opt_repeater)
-                btnMudroho.text = getString(R.string.sensor_12_opt_phone)
-                PowerRepository.getPreferredSensor12(this) == PowerRepository.SENSOR_1_2_PHONE
-            } else {
-                tvPickerLabel.text = getString(R.string.sensor_21_picker_label)
-                btnHrush.text = getString(R.string.sensor_21_opt_hrush)
-                btnMudroho.text = getString(R.string.sensor_21_opt_mudroho)
-                PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO
-            }
+            tvPickerLabel.text = getString(R.string.sensor_21_picker_label)
+            btnHrush.text = getString(R.string.sensor_21_opt_hrush)
+            btnMudroho.text = getString(R.string.sensor_21_opt_mudroho)
+            val isSecondSelected = PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO
             listOf(btnHrush to !isSecondSelected, btnMudroho to isSecondSelected).forEach { (btn, selected) ->
                 if (selected) {
                     btn.background = AppTheme.makeRoundedDrawable(
@@ -1771,34 +1773,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        fun onSelectSensor12(targetSensorId: String) {
-            if (PowerRepository.getPreferredSensor12(this) == targetSensorId) return
-            PowerRepository.setPreferredSensor12(this, targetSensorId)
-            updateSubtitleForQueue()
-            renderPickerSelection()
-            populateHistoryRows()
-
-            val updated = PowerRepository.getFreshOnlineFromCache(this, "1.2", maxAgeMs = 600_000L)
-                ?: PowerRepository.getCachedStatus(this, "1.2")
-            if (updated != null && currentQueue == "1.2") {
-                renderStatus(updated)
-            }
-            refreshWidgets()
-        }
-
         btnHrush.setOnClickListener {
-            if (queueSnapshot == "1.2") {
-                onSelectSensor12(PowerRepository.SENSOR_1_2_REPEATER)
-            } else {
-                onSelectSensor21(PowerRepository.SENSOR_2_1_HRUSHEVSKOHO)
-            }
+            onSelectSensor21(PowerRepository.SENSOR_2_1_HRUSHEVSKOHO)
         }
         btnMudroho.setOnClickListener {
-            if (queueSnapshot == "1.2") {
-                onSelectSensor12(PowerRepository.SENSOR_1_2_PHONE)
-            } else {
-                onSelectSensor21(PowerRepository.SENSOR_2_1_MUDROHO)
-            }
+            onSelectSensor21(PowerRepository.SENSOR_2_1_MUDROHO)
         }
 
         renderPickerSelection()

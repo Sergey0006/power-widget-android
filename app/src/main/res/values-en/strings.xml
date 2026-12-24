@@ -156,7 +156,7 @@
     <string name="sources_cek_tg">Official Telegram @cek_info</string>
     <string name="sources_svitlo_title">Sensor data — SvitloBot</string>
     <string name="sources_svitlo_role">Volunteer power monitoring network</string>
-    <string name="sources_svitlo_desc">Live power status at several monitoring points is displayed from open public SvitloBot channels:\n• Queue 2.1 — Hrushevskoho St, 70 (@svitlobot_7037)\n• Queue 2.1 — Yaroslava Mudroho St, 8 (@svitlobot_ZhovtoVody)\n• Queue 4.1 — Avanhardna St, 125 (@svitlobot_Avangardna125)\n\nQueue 1.2 sensors (Heroiv Chornobyla St, 15 &amp; Hrushevskoho St, 72) are independent monitoring points. The app does not conduct any fundraising on behalf of the project.</string>
+    <string name="sources_svitlo_desc">Live power status at several monitoring points is displayed from open public SvitloBot channels:\n• Queue 2.1 — Hrushevskoho St, 70 (@svitlobot_7037)\n• Queue 2.1 — Yaroslava Mudroho St, 8 (@svitlobot_ZhovtoVody)\n• Queue 4.1 — Avanhardna St, 125 (@svitlobot_Avangardna125)\n\nQueue 1.2 sensor (Heroiv Chornobyla St, 15) is an independent monitoring point. The app does not conduct any fundraising on behalf of the project.</string>
     <string name="sources_svitlo_site">Project website svitlobot.in.ua</string>
     <string name="sources_svitlo_map">Power map svitlobot.in.ua/map</string>
 
@@ -370,11 +370,7 @@
     <string name="sensor_21_picker_label">Sensor for queue 2.1:</string>
     <string name="sensor_21_opt_hrush">Hrushevskoho, 70</string>
     <string name="sensor_21_opt_mudroho">Y. Mudroho, 8</string>
-    <string name="sensor_12_picker_label">Sensor for queue 1.2:</string>
-    <string name="sensor_12_opt_repeater">Chornobyla, 15</string>
-    <string name="sensor_12_opt_phone">Hrushevskoho, 72</string>
     <string name="sensor_active_addr_12">Heroiv Chornobyla St, 15 • Queue 1.2</string>
-    <string name="sensor_active_addr_12_phone">Hrushevskoho St, 72 • Queue 1.2</string>
     <string name="sensor_active_addr_21_hrush">Hrushevskoho St, 70 • Queue 2.1</string>
     <string name="sensor_active_addr_21_mudroho">Yaroslava Mudroho St, 8 • Queue 2.1</string>
     <string name="sensor_active_addr_41">Avanhardna St, 125 • Queue 4.1</string>
@@ -390,7 +386,6 @@
     <string name="sensor_short_hrush70">Hrushevskoho, 70</string>
     <string name="sensor_short_mudroho8">Y. Mudroho, 8</string>
     <string name="sensor_short_chornobyla15">Heroiv Chornobyla, 15</string>
-    <string name="sensor_short_hrush72">Hrushevskoho, 72</string>
     <string name="notif_broadcast_title">📢 Announcement • Power Monitor</string>
     <string name="notif_app_update_title_fmt">✨ Update available: v%1$s</string>
     <string name="notif_app_update_body">Tap to view what\'s new and update the app</string>
@@ -430,6 +425,9 @@
     <string name="exp_win_active_now">Active now</string>
     <string name="exp_win_active_off">Power is OFF now</string>
     <string name="exp_win_active_on">Planned OFF, power is ON</string>
+    <string name="exp_win_active_on_low">Power ON · unlikely OFF</string>
+    <string name="exp_win_active_on_med">Power ON · 50/50</string>
+    <string name="exp_win_active_on_high">Power ON · high risk</string>
     <string name="exp_risk_high">Likely OFF</string>
     <string name="exp_risk_medium">50/50</string>
     <string name="exp_risk_low">Unlikely OFF</string>
@@ -437,6 +435,8 @@
     <string name="exp_risk_hint_active">A scheduled CEK outage window is currently active.</string>
     <string name="exp_risk_hint_active_off">Sensor confirms power is currently off at this point.</string>
     <string name="exp_risk_hint_active_on">A planned window is active, but the sensor shows power is still on (it may be delayed or skipped).</string>
+    <string name="exp_risk_hint_active_on_low">Power is ON now and based on recent days and remaining time, this window is likely skipped.</string>
+    <string name="exp_risk_hint_active_on_high">Power is still ON, but risk is high — a delayed outage may start before this window ends.</string>
     <string name="exp_risk_hint_high">Likely OFF: recent outages at this point closely followed the CEK schedule.</string>
     <string name="exp_risk_hint_medium">50/50: uncertain — the window may be delayed, shortened, or skipped.</string>
     <string name="exp_risk_hint_low">Unlikely OFF: probability is low based on recent days, but not a 100% guarantee.</string>
@@ -444,6 +444,12 @@
     <string name="exp_verdict_active_off_sub">Sensor confirms an outage at this point. Waiting for restoration on schedule or earlier.</string>
     <string name="exp_verdict_active_on_fmt">Window %1$s • planned OFF, power is ON</string>
     <string name="exp_verdict_active_on_sub">Power is currently on here — the outage may start later or be skipped.</string>
+    <string name="exp_verdict_active_on_low_fmt">Now %1$s — power ON, unlikely to cut</string>
+    <string name="exp_verdict_active_on_low_sub">Power has stayed ON and recent risk for the rest of this window is low. No 100% guarantee.</string>
+    <string name="exp_verdict_active_on_med_fmt">Now %1$s — power ON, 50/50 chance</string>
+    <string name="exp_verdict_active_on_med_sub">Power is ON for now, but an outage could still start later in this window — keep a backup charge.</string>
+    <string name="exp_verdict_active_on_high_fmt">Now %1$s — power ON, HIGH risk</string>
+    <string name="exp_verdict_active_on_high_sub">Recent days had frequent outages — power may still be cut at any moment before the window ends.</string>
     <string name="exp_verdict_active_unknown_fmt">Scheduled window %1$s is active now</string>
     <string name="exp_verdict_active_unknown_sub">Check the main screen — no fresh sensor reading yet.</string>
     <string name="exp_verdict_likely_off_fmt">Next %1$s — likely OUTAGE</string>

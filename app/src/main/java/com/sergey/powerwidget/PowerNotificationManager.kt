@@ -408,7 +408,7 @@ object PowerNotificationManager {
         if (!PowerRepository.isSensorTrackingEnabled(ctx, queue)) return
 
         val expectedSensorId = when (queue) {
-            "1.2" -> PowerRepository.getPreferredSensor12(ctx)
+            "1.2" -> PowerRepository.SENSOR_1_2_REPEATER
             "2.1" -> PowerRepository.getPreferredSensor21(ctx)
             "4.1" -> PowerRepository.SENSOR_4_1_AVANGARDNA
             else -> ""

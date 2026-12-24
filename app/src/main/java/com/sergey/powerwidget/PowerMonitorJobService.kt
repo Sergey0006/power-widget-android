@@ -21,6 +21,8 @@ class PowerMonitorJobService : JobService() {
                 if (status != null) {
                     PowerNotificationManager.handleAllFavoritesUpdate(appCtx, allowNotify = true)
                     NotificationScheduler.scheduleReminders(appCtx)
+                    // Самовосстановление FCM-подписок при появлении сети
+                    PushTopicManager.syncSubscriptions(appCtx)
                     // Обновляем все активные виджеты свежими данными из фоновой синхронизации
                     listOf(
                         PowerWidgetProvider::class.java,

@@ -36,10 +36,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         if (appWidgetIds.isEmpty()) return
         val pendingResult = goAsync()
-        val remaining = AtomicInteger(appWidgetIds.size)
-        for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId, pendingResult, remaining)
-        }
+        updateWidgetsBatch(context, appWidgetManager, appWidgetIds, pendingResult)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -60,10 +57,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
             val allIds = appWidgetManager.getAppWidgetIds(thisWidget)
             if (allIds.isEmpty()) return
             val pendingResult = goAsync()
-            val remaining = AtomicInteger(allIds.size)
-            for (id in allIds) {
-                updateAppWidget(context, appWidgetManager, id, pendingResult, remaining)
-            }
+            updateWidgetsBatch(context, appWidgetManager, allIds, pendingResult)
         }
     }
 
@@ -80,6 +74,125 @@ class PowerWidgetProvider : AppWidgetProvider() {
         editor.apply()
     }
 
+    private data class WidgetConfigSnapshot(
+        val appWidgetId: Int,
+        val queue: String,
+        val showSensor: Boolean,
+        val showTimer: Boolean,
+        val showTimeline: Boolean,
+        val alphaInt: Int,
+        val options: Bundle,
+        val cached: PowerStatusData?
+    )
+
+    private fun readWidgetConfigSnapshot(
+        context: Context,
+        ctx: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        overrideOptions: Bundle? = null
+    ): WidgetConfigSnapshot {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val queue = prefs.getString("${KEY_QUEUE}_$appWidgetId",
+            prefs.getString(KEY_QUEUE, DEFAULT_QUEUE) ?: DEFAULT_QUEUE) ?: DEFAULT_QUEUE
+        val showSensor = prefs.getBoolean("widget_show_sensor_$appWidgetId",
+            prefs.getBoolean("widget_show_sensor_global", true))
+        val showTimer = prefs.getBoolean("widget_show_timer_$appWidgetId",
+            prefs.getBoolean("widget_show_timer_global", true))
+        val showTimeline = prefs.getBoolean("widget_show_timeline_$appWidgetId",
+            prefs.getBoolean("widget_show_timeline_global", true))
+        val transparency = prefs.getInt("widget_transparency_$appWidgetId",
+            prefs.getInt(KEY_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)).coerceIn(0, 100)
+        val options = overrideOptions ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+        val alphaInt = (255 * (100 - transparency)) / 100
+        val cached = PowerRepository.getCachedStatus(ctx, queue)
+        return WidgetConfigSnapshot(
+            appWidgetId = appWidgetId,
+            queue = queue,
+            showSensor = showSensor,
+            showTimer = showTimer,
+            showTimeline = showTimeline,
+            alphaInt = alphaInt,
+            options = options,
+            cached = cached
+        )
+    }
+
+    /**
+     * Обновляет все виджеты этого типа одним фоновым запросом (снимок all_queues),
+     * чтобы не создавать шторм запросов и гарантированно уложиться в лимит BroadcastReceiver.goAsync() (~10 с).
+     */
+    private fun updateWidgetsBatch(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        pendingResult: BroadcastReceiver.PendingResult
+    ) {
+        val ctx = LocaleHelper.wrap(context)
+        val snapshots = appWidgetIds.map { id ->
+            val snap = readWidgetConfigSnapshot(context, ctx, appWidgetManager, id)
+            val initialViews = buildDarkViews(
+                context = context,
+                ctx = ctx,
+                appWidgetId = snap.appWidgetId,
+                options = snap.options,
+                status = snap.cached,
+                showTimer = snap.showTimer,
+                showSensor = snap.showSensor,
+                showTimeline = snap.showTimeline,
+                alphaInt = snap.alphaInt,
+                showUpdatingLabel = true
+            )
+            appWidgetManager.updateAppWidget(snap.appWidgetId, initialViews)
+            snap
+        }
+
+        val primaryWidgetQueue = snapshots.first().queue
+        thread {
+            try {
+                val freshShared = PowerRepository.getFreshOnlineFromCache(ctx, primaryWidgetQueue, maxAgeMs = 20_000L)
+                val fetchedOnline = if (freshShared == null) {
+                    PowerRepository.fetchStatus(
+                        context = ctx,
+                        queue = primaryWidgetQueue,
+                        maxAttempts = 1,
+                        connectTimeoutMs = 3500,
+                        readTimeoutMs = 4000
+                    ).status
+                } else {
+                    null
+                }
+                if (fetchedOnline != null) {
+                    PowerNotificationManager.handleAllFavoritesUpdate(ctx, allowNotify = true)
+                    NotificationScheduler.scheduleReminders(ctx)
+                }
+                for (snap in snapshots) {
+                    val status = PowerRepository.getFreshOnlineFromCache(ctx, snap.queue, maxAgeMs = 30_000L)
+                        ?: PowerRepository.getCachedStatus(ctx, snap.queue)
+                        ?: snap.cached
+                    val updatedViews = buildDarkViews(
+                        context = context,
+                        ctx = ctx,
+                        appWidgetId = snap.appWidgetId,
+                        options = snap.options,
+                        status = status,
+                        showTimer = snap.showTimer,
+                        showSensor = snap.showSensor,
+                        showTimeline = snap.showTimeline,
+                        alphaInt = snap.alphaInt,
+                        showNetworkError = (status == null)
+                    )
+                    appWidgetManager.updateAppWidget(snap.appWidgetId, updatedViews)
+                }
+            } finally {
+                try {
+                    pendingResult.finish()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     private fun updateAppWidget(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -88,67 +201,55 @@ class PowerWidgetProvider : AppWidgetProvider() {
         remaining: AtomicInteger? = null,
         overrideOptions: Bundle? = null
     ) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-        val queue = prefs.getString("${KEY_QUEUE}_$appWidgetId",
-            prefs.getString(KEY_QUEUE, DEFAULT_QUEUE) ?: DEFAULT_QUEUE) ?: DEFAULT_QUEUE
-
-        val showSensor = prefs.getBoolean("widget_show_sensor_$appWidgetId",
-            prefs.getBoolean("widget_show_sensor_global", true))
-        val showTimer = prefs.getBoolean("widget_show_timer_$appWidgetId",
-            prefs.getBoolean("widget_show_timer_global", true))
-        val showTimeline = prefs.getBoolean("widget_show_timeline_$appWidgetId",
-            prefs.getBoolean("widget_show_timeline_global", true))
-
-        val transparency = prefs.getInt("widget_transparency_$appWidgetId",
-            prefs.getInt(KEY_WIDGET_TRANSPARENCY, DEFAULT_WIDGET_TRANSPARENCY)).coerceIn(0, 100)
-
-        val options = overrideOptions ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
-        val alphaInt = (255 * (100 - transparency)) / 100
         val ctx = LocaleHelper.wrap(context)
-
-        val cached = PowerRepository.getCachedStatus(ctx, queue)
+        val snap = readWidgetConfigSnapshot(context, ctx, appWidgetManager, appWidgetId, overrideOptions)
         val initialViews = buildDarkViews(
             context = context,
             ctx = ctx,
-            appWidgetId = appWidgetId,
-            options = options,
-            status = cached,
-            showTimer = showTimer,
-            showSensor = showSensor,
-            showTimeline = showTimeline,
-            alphaInt = alphaInt,
+            appWidgetId = snap.appWidgetId,
+            options = snap.options,
+            status = snap.cached,
+            showTimer = snap.showTimer,
+            showSensor = snap.showSensor,
+            showTimeline = snap.showTimeline,
+            alphaInt = snap.alphaInt,
             showUpdatingLabel = true
         )
-        appWidgetManager.updateAppWidget(appWidgetId, initialViews)
+        appWidgetManager.updateAppWidget(snap.appWidgetId, initialViews)
 
-        // Фоновый запрос к серверу с удержанием BroadcastReceiver через goAsync()
+        // Одиночный фоновый запрос с жёсткими таймаутами, чтобы не подвесить виджет и не поймать ANR
         thread {
             try {
-                val freshShared = PowerRepository.getFreshOnlineFromCache(ctx, queue, maxAgeMs = 15_000L)
+                val freshShared = PowerRepository.getFreshOnlineFromCache(ctx, snap.queue, maxAgeMs = 20_000L)
                 val outcome = if (freshShared != null) {
                     FetchOutcome(status = freshShared)
                 } else {
-                    PowerRepository.fetchStatus(ctx, queue)
+                    PowerRepository.fetchStatus(
+                        context = ctx,
+                        queue = snap.queue,
+                        maxAttempts = 1,
+                        connectTimeoutMs = 3500,
+                        readTimeoutMs = 4000
+                    )
                 }
                 if (outcome.status != null && freshShared == null) {
-                    PowerNotificationManager.handleStatusUpdate(ctx, outcome.status, allowNotify = true)
+                    PowerNotificationManager.handleAllFavoritesUpdate(ctx, allowNotify = true)
                     NotificationScheduler.scheduleReminders(ctx)
                 }
-                val status = outcome.status ?: cached
+                val status = outcome.status ?: snap.cached
                 val updatedViews = buildDarkViews(
                     context = context,
                     ctx = ctx,
-                    appWidgetId = appWidgetId,
-                    options = options,
+                    appWidgetId = snap.appWidgetId,
+                    options = snap.options,
                     status = status,
-                    showTimer = showTimer,
-                    showSensor = showSensor,
-                    showTimeline = showTimeline,
-                    alphaInt = alphaInt,
+                    showTimer = snap.showTimer,
+                    showSensor = snap.showSensor,
+                    showTimeline = snap.showTimeline,
+                    alphaInt = snap.alphaInt,
                     showNetworkError = (status == null)
                 )
-                appWidgetManager.updateAppWidget(appWidgetId, updatedViews)
+                appWidgetManager.updateAppWidget(snap.appWidgetId, updatedViews)
             } finally {
                 if (pendingResult != null && (remaining == null || remaining.decrementAndGet() <= 0)) {
                     try {

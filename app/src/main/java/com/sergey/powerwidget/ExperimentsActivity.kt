@@ -208,10 +208,20 @@ class ExperimentsActivity : AppCompatActivity() {
                 getString(R.string.exp_verdict_active_off_sub),
                 palette.powerOffAccent
             )
-            VerdictType.ACTIVE_ON -> Triple(
-                getString(R.string.exp_verdict_active_on_fmt, ivLabel),
-                getString(R.string.exp_verdict_active_on_sub),
+            VerdictType.ACTIVE_ON_LOW -> Triple(
+                getString(R.string.exp_verdict_active_on_low_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_on_low_sub),
+                steelNeutral
+            )
+            VerdictType.ACTIVE_ON_MEDIUM -> Triple(
+                getString(R.string.exp_verdict_active_on_med_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_on_med_sub),
                 palette.powerOnAccent
+            )
+            VerdictType.ACTIVE_ON_HIGH -> Triple(
+                getString(R.string.exp_verdict_active_on_high_fmt, ivLabel),
+                getString(R.string.exp_verdict_active_on_high_sub),
+                palette.powerOffAccent
             )
             VerdictType.ACTIVE_UNKNOWN -> Triple(
                 getString(R.string.exp_verdict_active_unknown_fmt, ivLabel),
@@ -321,8 +331,18 @@ class ExperimentsActivity : AppCompatActivity() {
                         palette.powerOffAccent,
                         R.string.exp_risk_hint_active_off
                     )
+                    w.isActiveNow && snap.sensorPowerNow == true && w.risk == RiskLevel.LOW -> Triple(
+                        getString(R.string.exp_win_active_on_low),
+                        Color.parseColor("#94A3B8"),
+                        R.string.exp_risk_hint_active_on_low
+                    )
+                    w.isActiveNow && snap.sensorPowerNow == true && w.risk == RiskLevel.HIGH -> Triple(
+                        getString(R.string.exp_win_active_on_high),
+                        palette.powerOffAccent,
+                        R.string.exp_risk_hint_active_on_high
+                    )
                     w.isActiveNow && snap.sensorPowerNow == true -> Triple(
-                        getString(R.string.exp_win_active_on),
+                        getString(R.string.exp_win_active_on_med),
                         palette.powerOnAccent,
                         R.string.exp_risk_hint_active_on
                     )

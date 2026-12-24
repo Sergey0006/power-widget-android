@@ -65,13 +65,22 @@ object NotificationScheduler {
         if (targetQueues.isEmpty()) return
 
         val leadMinutes = PowerNotificationManager.getLeadMinutes(context)
-        val todayStartCal = Calendar.getInstance(TimeZone.getTimeZone(PowerRepository.KYIV_TZ_ID)).apply {
+        val kyivTz = TimeZone.getTimeZone(PowerRepository.KYIV_TZ_ID)
+        val todayBaseCal = Calendar.getInstance(kyivTz).apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        val todayStartMillis = todayStartCal.timeInMillis
+        // DST-безопасный перевод абсолютных минут от начала суток по киевскому времени
+        fun absMinToKyivMillis(absMin: Int): Long {
+            val cal = todayBaseCal.clone() as Calendar
+            cal.add(Calendar.DAY_OF_YEAR, absMin / 1440)
+            val minOfDay = ((absMin % 1440) + 1440) % 1440
+            cal.set(Calendar.HOUR_OF_DAY, minOfDay / 60)
+            cal.set(Calendar.MINUTE, minOfDay % 60)
+            return cal.timeInMillis
+        }
         val nowMillis = System.currentTimeMillis()
         val events = mutableListOf<TransitionEvent>()
 
@@ -103,7 +112,7 @@ object NotificationScheduler {
             }
 
             for ((startMin, endMin) in merged) {
-                val offEventMillis = todayStartMillis + startMin * 60_000L
+                val offEventMillis = absMinToKyivMillis(startMin)
                 val offNotifyMillis = offEventMillis - leadMinutes * 60_000L
                 if (offNotifyMillis > nowMillis + 5_000L) {
                     events.add(
@@ -117,7 +126,7 @@ object NotificationScheduler {
                     )
                 }
 
-                val onEventMillis = todayStartMillis + endMin * 60_000L
+                val onEventMillis = absMinToKyivMillis(endMin)
                 val onNotifyMillis = onEventMillis - leadMinutes * 60_000L
                 if (onNotifyMillis > nowMillis + 5_000L) {
                     events.add(

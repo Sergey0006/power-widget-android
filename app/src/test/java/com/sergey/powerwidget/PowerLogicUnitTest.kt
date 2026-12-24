@@ -380,4 +380,90 @@ class PowerLogicUnitTest {
         // Если маркеров нет — отдаёт текст целиком
         assertEquals("Plain release notes", AppUpdater.extractLocalizedNotes("Plain release notes", "uk"))
     }
+
+    @Test
+    fun forecastEngine_mildScheduleUsesActualPlanInsteadOfHardcoded12Hours() {
+        // График стал мягким: 4 часа в сутки (14:00-18:00), но все прошлые 3 дня реально отключали по 4 часа
+        val events = listOf(
+            SensorHistoryItem(isPowerOn = false, time = "14:00", date = "2026-12-21"),
+            SensorHistoryItem(isPowerOn = true, time = "18:00", date = "2026-12-21"),
+            SensorHistoryItem(isPowerOn = false, time = "14:00", date = "2026-12-22"),
+            SensorHistoryItem(isPowerOn = true, time = "18:00", date = "2026-12-22"),
+            SensorHistoryItem(isPowerOn = false, time = "14:00", date = "2026-12-23"),
+            SensorHistoryItem(isPowerOn = true, time = "18:00", date = "2026-12-23")
+        )
+        val snap = ForecastEngine.computeForecast(
+            queue = "2.1",
+            todaySchedule = listOf("14:00-18:00"),
+            tomorrowSchedule = emptyList(),
+            events = events,
+            nowMin = 10 * 60,
+            todayIso = "2026-12-24",
+            isFromCache = false,
+            sensorPowerOverride = true
+        )
+        assertEquals(3, snap.samplesCount)
+        assertEquals(VerdictType.LIKELY_OFF, snap.verdictType)
+        assertEquals(RiskLevel.HIGH, snap.todayWindows.first().risk)
+    }
+
+    @Test
+    fun forecastEngine_countsQuietDaysWithZeroOutagesInAverage() {
+        // 20-го отключали 10 ч и включили свет; 21, 22, 23 декабря свет был все сутки (0 событий, 0 мин отключений)
+        val events = listOf(
+            SensorHistoryItem(isPowerOn = false, time = "08:00", date = "2026-12-20"),
+            SensorHistoryItem(isPowerOn = true, time = "18:00", date = "2026-12-20")
+        )
+        val snap = ForecastEngine.computeForecast(
+            queue = "1.2",
+            todaySchedule = listOf("10:00-20:00"),
+            tomorrowSchedule = emptyList(),
+            events = events,
+            nowMin = 8 * 60,
+            todayIso = "2026-12-24",
+            isFromCache = false,
+            sensorPowerOverride = true
+        )
+        // Должно учитываться 4 дня (20..23), а не только один «плохой» день 20.12
+        assertEquals(4, snap.samplesCount)
+        assertEquals("low_recent", snap.reasonKey)
+        assertEquals(VerdictType.UNLIKELY_OFF, snap.verdictType)
+    }
+
+    @Test
+    fun forecastEngine_activeWindowWithPowerOnReflectsRemainingTimeAndRisk() {
+        val heavyEvents = listOf(
+            SensorHistoryItem(isPowerOn = false, time = "08:00", date = "2026-12-22"),
+            SensorHistoryItem(isPowerOn = true, time = "20:00", date = "2026-12-22"),
+            SensorHistoryItem(isPowerOn = false, time = "08:00", date = "2026-12-23"),
+            SensorHistoryItem(isPowerOn = true, time = "20:00", date = "2026-12-23")
+        )
+        // Начало активного окна 14:00-18:00 (14:15, осталось > 60 мин, свет пока есть) -> ACTIVE_ON_HIGH
+        val startSnap = ForecastEngine.computeForecast(
+            queue = "4.1",
+            todaySchedule = listOf("14:00-18:00"),
+            tomorrowSchedule = emptyList(),
+            events = heavyEvents,
+            nowMin = 14 * 60 + 15,
+            todayIso = "2026-12-24",
+            isFromCache = false,
+            sensorPowerOverride = true
+        )
+        assertEquals(VerdictType.ACTIVE_ON_HIGH, startSnap.verdictType)
+        assertEquals(RiskLevel.HIGH, startSnap.todayWindows.first().risk)
+
+        // Конец активного окна 14:00-18:00 (17:20, осталось <= 60 мин, свет есть) -> ACTIVE_ON_LOW
+        val endSnap = ForecastEngine.computeForecast(
+            queue = "4.1",
+            todaySchedule = listOf("14:00-18:00"),
+            tomorrowSchedule = emptyList(),
+            events = heavyEvents,
+            nowMin = 17 * 60 + 20,
+            todayIso = "2026-12-24",
+            isFromCache = false,
+            sensorPowerOverride = true
+        )
+        assertEquals(VerdictType.ACTIVE_ON_LOW, endSnap.verdictType)
+        assertEquals(RiskLevel.LOW, endSnap.todayWindows.first().risk)
+    }
 }

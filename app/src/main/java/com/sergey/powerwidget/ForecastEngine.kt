@@ -29,7 +29,9 @@ enum class RiskLevel {
 
 enum class VerdictType {
     ACTIVE_OFF,
-    ACTIVE_ON,
+    ACTIVE_ON_LOW,
+    ACTIVE_ON_MEDIUM,
+    ACTIVE_ON_HIGH,
     ACTIVE_UNKNOWN,
     LIKELY_OFF,
     MAYBE_OFF,
@@ -137,7 +139,7 @@ object ForecastEngine {
         )
 
         val activeSensorId = when (point.queue) {
-            "1.2" -> PowerRepository.getPreferredSensor12(context)
+            "1.2" -> PowerRepository.SENSOR_1_2_REPEATER
             "2.1" -> PowerRepository.getPreferredSensor21(context)
             "4.1" -> PowerRepository.SENSOR_4_1_AVANGARDNA
             else -> null
@@ -164,8 +166,9 @@ object ForecastEngine {
     }
 
     private fun fetchRemoteEvents(sensorId: String): Pair<String, List<SensorHistoryItem>>? {
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = (URL("${HISTORY_API_BASE}${sensorId}&limit=60").openConnection() as HttpURLConnection).apply {
+            conn = (URL("${HISTORY_API_BASE}${sensorId}&limit=60").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 6000
                 readTimeout = 8000
@@ -179,6 +182,8 @@ object ForecastEngine {
             arr.toString() to parsed
         } catch (_: Exception) {
             null
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -274,14 +279,34 @@ object ForecastEngine {
         }
 
         val todayPassedOffMin = (offMinByDay[todayAbsDay] ?: 0).coerceIn(0, 1440)
-        val pastDays = seenDays.filter { it < todayAbsDay }.sortedDescending().take(6)
+        // Учитываем в том числе спокойные дни с 0 отключений внутри наблюдаемого периода истории
+        val pastDays = if (sortedChrono.isNotEmpty()) {
+            val oldestDay = sortedChrono.first().first / 1440L
+            val fromDay = maxOf(oldestDay, todayAbsDay - 6L)
+            val candidateDays = mutableListOf<Long>()
+            for (d in fromDay until todayAbsDay) {
+                val dayStart = d * 1440L
+                val lastBeforeDay = sortedChrono.lastOrNull { it.first < dayStart }
+                val hasActivityOrOff = d in seenDays || (offMinByDay[d] ?: 0) > 0
+                val wasOnAllDay = lastBeforeDay != null && lastBeforeDay.third
+                if (hasActivityOrOff || wasOnAllDay) {
+                    candidateDays.add(d)
+                }
+            }
+            candidateDays.sortedDescending().take(6)
+        } else {
+            emptyList()
+        }
         val pastSampleCount = pastDays.size
 
-        // Оцениваем типичную долю реальных отключений относительно типичного плана (~14-15 ч/сутки)
+        // Оцениваем типичную долю реальных отключений относительно актуального плана ЦЕК
         val recentRatio = if (pastSampleCount >= 1) {
             val avgPastOffMin = pastDays.sumOf { offMinByDay[it] ?: 0 } / pastSampleCount.toDouble()
-            // Базовый ориентир дневного плана ЦЕК в текущем периоде
-            val refPlanMin = maxOf(todayPlannedMin, 12 * 60).toDouble()
+            val refPlanMin = when {
+                todayPlannedMin >= 180 -> todayPlannedMin
+                tomorrowPlannedMin >= 180 -> tomorrowPlannedMin
+                else -> maxOf(todayPlannedMin, tomorrowPlannedMin, 6 * 60)
+            }.toDouble()
             (avgPastOffMin / refPlanMin).coerceIn(0.18, 0.95)
         } else {
             0.55
@@ -294,15 +319,26 @@ object ForecastEngine {
             else -> "high_recent"
         }
 
-        // Остаток плановых окон на сегодня (прошедшие убираем — показываем только следующие часы!)
+        val sensorPowerNow: Boolean? = sensorPowerOverride ?: sortedChrono.lastOrNull()?.third
+
+        // Остаток плановых окон на сегодня (прошедшие убираем — показываем текущее и следующие часы!)
         val todayWindows = todaySchedule.mapNotNull { iv ->
             val (s, e) = PowerRepository.parseInterval(iv) ?: return@mapNotNull null
             if (e <= nowMin) return@mapNotNull null
             val active = nowMin in s until e
             val isNight = s >= 22 * 60 || e <= 6 * 60 + 30
+            val elapsedMin = if (active) (nowMin - s).coerceAtLeast(0) else 0
+            val leftMin = if (active) (e - nowMin).coerceAtLeast(0) else (e - s)
             ForecastWindow(
                 interval = iv.replace("-", " – "),
-                risk = riskForWindow(recentRatio, isNight, active),
+                risk = riskForWindow(
+                    recentRatio = recentRatio,
+                    isNight = isNight,
+                    active = active,
+                    sensorPowerNow = sensorPowerNow,
+                    elapsedMin = elapsedMin,
+                    leftMin = leftMin
+                ),
                 isActiveNow = active,
                 isNight = isNight
             )
@@ -334,13 +370,16 @@ object ForecastEngine {
             0 to 0
         }
 
-        val sensorPowerNow: Boolean? = sensorPowerOverride ?: sortedChrono.lastOrNull()?.third
         val primaryWindow = todayWindows.firstOrNull()
         val verdictType = when {
             primaryWindow == null -> VerdictType.NO_MORE_TODAY
             primaryWindow.isActiveNow -> when (sensorPowerNow) {
                 false -> VerdictType.ACTIVE_OFF
-                true -> VerdictType.ACTIVE_ON
+                true -> when (primaryWindow.risk) {
+                    RiskLevel.HIGH -> VerdictType.ACTIVE_ON_HIGH
+                    RiskLevel.MEDIUM -> VerdictType.ACTIVE_ON_MEDIUM
+                    RiskLevel.LOW -> VerdictType.ACTIVE_ON_LOW
+                }
                 null -> VerdictType.ACTIVE_UNKNOWN
             }
             primaryWindow.risk == RiskLevel.HIGH -> VerdictType.LIKELY_OFF
@@ -369,13 +408,34 @@ object ForecastEngine {
         )
     }
 
-    private fun riskForWindow(recentRatio: Double, isNight: Boolean, active: Boolean): RiskLevel {
-        if (active && recentRatio >= 0.45) return RiskLevel.HIGH
-        return when {
-            recentRatio < 0.28 -> RiskLevel.LOW
+    private fun riskForWindow(
+        recentRatio: Double,
+        isNight: Boolean,
+        active: Boolean,
+        sensorPowerNow: Boolean? = null,
+        elapsedMin: Int = 0,
+        leftMin: Int = 180
+    ): RiskLevel {
+        val base = when {
+            recentRatio < 0.30 -> RiskLevel.LOW
             recentRatio < 0.68 -> if (isNight) RiskLevel.LOW else RiskLevel.MEDIUM
             else -> if (isNight) RiskLevel.MEDIUM else RiskLevel.HIGH
         }
+        if (!active) return base
+        if (sensorPowerNow == false) return RiskLevel.HIGH
+        if (sensorPowerNow == true) {
+            // Если до конца текущего окна осталось <= 60 мин и свет так и не выключили — шанс отключения низкий
+            if (leftMin <= 60) return RiskLevel.LOW
+            // Если окно уже идёт >= 90 мин со светом — снижаем риск на ступень (при умеренном/низком recentRatio)
+            if (elapsedMin >= 90) {
+                return when (base) {
+                    RiskLevel.HIGH -> RiskLevel.MEDIUM
+                    RiskLevel.MEDIUM -> if (recentRatio < 0.48) RiskLevel.LOW else RiskLevel.MEDIUM
+                    RiskLevel.LOW -> RiskLevel.LOW
+                }
+            }
+        }
+        return base
     }
 
     private fun toHonestHourRange(expectedMin: Int, planMin: Int, floorMin: Int): Pair<Int, Int> {

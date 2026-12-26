@@ -993,7 +993,7 @@ class SettingsActivity : AppCompatActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_input_aurora)
+                setBackgroundResource(R.drawable.bg_input_dark)
                 setPadding(hPad, vPad, (8 * density).toInt(), vPad)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1040,94 +1040,12 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         tvSettingsRepairsEmpty.visibility = View.GONE
-        val density = resources.displayMetrics.density
-        val vPad = (10 * density).toInt()
-        val matchPad = (12 * density).toInt()
-        val smallGap = (4 * density).toInt()
 
         val paired = cachedRepairs.map { item ->
             item to AddressMatcher.findMatchingUserAddresses(this, item.addresses)
         }.sortedByDescending { it.second.isNotEmpty() }
 
-        paired.forEachIndexed { index, (item, matches) ->
-            val isMatch = matches.isNotEmpty()
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                if (isMatch) {
-                    setBackgroundResource(R.drawable.bg_repair_match_card)
-                    setPadding(matchPad, vPad, matchPad, vPad)
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = (6 * density).toInt()
-                        bottomMargin = (4 * density).toInt()
-                    }
-                } else {
-                    setPadding(0, vPad, 0, vPad)
-                }
-            }
-
-            if (isMatch) {
-                val tvBadge = TextView(this).apply {
-                    text = getString(R.string.repair_match_badge_fmt, matches.joinToString(", "))
-                    textSize = 12f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#FBBF24"))
-                    setPadding(0, 0, 0, smallGap)
-                }
-                card.addView(tvBadge)
-            }
-
-            val tvType = TextView(this).apply {
-                text = getString(if (item.isAccident) R.string.repair_type_accident else R.string.repair_type_planned)
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor(if (item.isAccident) "#F87171" else "#38BDF8"))
-            }
-            card.addView(tvType)
-
-            if (item.start.isNotEmpty() || item.end.isNotEmpty()) {
-                val tvPeriod = TextView(this).apply {
-                    text = getString(R.string.repair_period_fmt, item.start, item.end)
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#FDE68A"))
-                    setPadding(0, smallGap, 0, 0)
-                }
-                card.addView(tvPeriod)
-            }
-
-            val tvAddr = TextView(this).apply {
-                text = item.addresses
-                textSize = 13f
-                setTextColor(Color.parseColor("#F2FFFFFF"))
-                setPadding(0, smallGap, 0, 0)
-            }
-            card.addView(tvAddr)
-
-            if (item.reason.isNotEmpty()) {
-                val tvReason = TextView(this).apply {
-                    text = item.reason
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#99FFFFFF"))
-                    setPadding(0, smallGap, 0, 0)
-                }
-                card.addView(tvReason)
-            }
-
-            llSettingsRepairsContainer.addView(card)
-
-            if (index < paired.lastIndex && !isMatch) {
-                val divider = View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        (1 * density).toInt().coerceAtLeast(1)
-                    )
-                    setBackgroundColor(Color.parseColor("#1AFFFFFF"))
-                }
-                llSettingsRepairsContainer.addView(divider)
-            }
-        }
+        RepairCardHelper.populateRepairsList(this, llSettingsRepairsContainer, paired)
     }
 
     private fun requestNotificationPermissionOrOpenSettings() {
@@ -1212,7 +1130,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val CONTACT_EMAIL = "sergejgardubej49@gmail.com"
+        private const val CONTACT_EMAIL = "s.progrram@gmail.com"
         const val EXTRA_OPEN_SECTION = "open_section"
         const val SECTION_REPAIRS = "repairs"
         const val SECTION_QUEUES = "queues"

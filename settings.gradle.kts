@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PowerWidget"
+rootProject.name = "MonitorSvitla"
 include(":app")

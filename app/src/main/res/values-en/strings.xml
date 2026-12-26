@@ -244,6 +244,8 @@
     <string name="repair_type_accident">🚨 Emergency outage</string>
     <string name="repair_type_planned">🔧 Planned maintenance</string>
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
+    <string name="repair_btn_show_full">Show full list</string>
+    <string name="repair_btn_collapse">Collapse</string>
 
     <string name="repairs_banner_match_title_fmt">⚠️ Maintenance at your address!</string>
     <string name="repair_match_badge_fmt">📍 YOUR ADDRESS: %1$s</string>

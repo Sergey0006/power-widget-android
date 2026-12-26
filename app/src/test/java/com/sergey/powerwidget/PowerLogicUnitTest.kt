@@ -193,19 +193,19 @@ class PowerLogicUnitTest {
     @Test
     fun waveWindowRange_centersWhenPossibleAndClampsAtDayEdges() {
         // 24ч — всегда полные сутки
-        assertEquals(0 to 1440, AuroraWaveView.computeWindowRange(1030, 24, hasTomorrow = true))
+        assertEquals(0 to 1440, DayWaveView.computeWindowRange(1030, 24, hasTomorrow = true))
 
         // 6ч днём (17:15 = 1035): 14:15..20:15, текущее время строго по центру
-        assertEquals(855 to 1215, AuroraWaveView.computeWindowRange(1035, 6, hasTomorrow = false))
+        assertEquals(855 to 1215, DayWaveView.computeWindowRange(1035, 6, hasTomorrow = false))
 
         // 12ч ночью (02:00 = 120): прижимается к 00:00..12:00
-        assertEquals(0 to 720, AuroraWaveView.computeWindowRange(120, 12, hasTomorrow = true))
+        assertEquals(0 to 720, DayWaveView.computeWindowRange(120, 12, hasTomorrow = true))
 
         // 6ч поздно вечером (22:30 = 1350) БЕЗ завтра: прижимается к 18:00..24:00
-        assertEquals(1080 to 1440, AuroraWaveView.computeWindowRange(1350, 6, hasTomorrow = false))
+        assertEquals(1080 to 1440, DayWaveView.computeWindowRange(1350, 6, hasTomorrow = false))
 
         // 6ч поздно вечером (22:30 = 1350) С завтра: уходит в завтра 19:30..01:30 по центру
-        assertEquals(1170 to 1530, AuroraWaveView.computeWindowRange(1350, 6, hasTomorrow = true))
+        assertEquals(1170 to 1530, DayWaveView.computeWindowRange(1350, 6, hasTomorrow = true))
     }
 
     @Test
@@ -465,5 +465,131 @@ class PowerLogicUnitTest {
         )
         assertEquals(VerdictType.ACTIVE_ON_LOW, endSnap.verdictType)
         assertEquals(RiskLevel.LOW, endSnap.todayWindows.first().risk)
+    }
+
+    @Test
+    fun bugB1_recomputeEventForLiveTime_recoversWhenCachedOnlineCrossesWindowBoundary() {
+        // Кэш сохранён в 15:58: свет есть, отключение в 16:00. Сейчас уже 16:01!
+        val staleOnline = PowerStatusData(
+            queue = "2.1",
+            isPowerOn = true,
+            nowTime = "15:58",
+            dayRu = "Четвер, 24 грудня",
+            nextEventTime = "16:00",
+            nextEventType = "off",
+            nextEventText = "Вимкнення о 16:00 (через 0 год. 2 хв.)",
+            scheduleToday = listOf("16:00-19:00"),
+            scheduleTomorrow = emptyList(),
+            totalOffToday = "3 год. 0 хв.",
+            hasSensor = false,
+            sensorText = "",
+            isFromCache = false,
+            isNextEventTomorrow = false
+        )
+        val fixed = PowerRepository.recomputeEventForLiveTime(staleOnline, "16:01")
+        assertFalse(fixed.isPowerOn)
+        assertEquals("on", fixed.nextEventType)
+        assertEquals("19:00", fixed.nextEventTime)
+        assertEquals(179, PowerRepository.remainingMinutes("16:01", fixed.nextEventTime, fixed.isNextEventTomorrow))
+
+        // Edge case: конец сегодняшнего окна "00:00" в 23:55 НЕ считается прошедшим
+        val midnightEnd = staleOnline.copy(
+            isPowerOn = false,
+            nowTime = "23:50",
+            nextEventType = "on",
+            nextEventTime = "00:00",
+            scheduleToday = listOf("20:00-24:00"),
+            isNextEventTomorrow = false
+        )
+        val unchanged = PowerRepository.recomputeEventForLiveTime(midnightEnd, "23:55")
+        assertFalse(unchanged.isPowerOn)
+        assertEquals("on", unchanged.nextEventType)
+        assertEquals("00:00", unchanged.nextEventTime)
+        assertEquals(5, PowerRepository.remainingMinutes("23:55", unchanged.nextEventTime, unchanged.isNextEventTomorrow))
+    }
+
+    @Test
+    fun bugB2_remainingMinutes_andAlarmMillis_respectKyivDstTransitions() {
+        val springDst = java.time.LocalDate.of(2026, 3, 29) // Europe/Kiev: 03:00 -> 04:00 (23 ч)
+        val autumnDst = java.time.LocalDate.of(2026, 10, 25) // Europe/Kiev: 04:00 -> 03:00 (25 ч)
+
+        assertEquals(180, PowerRepository.remainingMinutes("01:00", "05:00", isTomorrow = false, baseDate = springDst))
+        assertEquals(300, PowerRepository.remainingMinutes("01:00", "05:00", isTomorrow = false, baseDate = autumnDst))
+
+        // Переход через полночь на сутки весеннего перевода: 23:00 (28.03) -> 05:00 (29.03) = 5 ч (300 мин)
+        assertEquals(
+            300,
+            PowerRepository.remainingMinutes("23:00", "05:00", isTomorrow = true, baseDate = springDst.minusDays(1))
+        )
+
+        // Осенний повтор часа 03:30: будильник должен выбрать первое (летнее, UTC+3) 03:30
+        val kyiv = java.time.ZoneId.of(PowerRepository.KYIV_TZ_ID)
+        val expectedFirst0330 = java.time.ZonedDateTime.of(2026, 10, 25, 3, 30, 0, 0, kyiv)
+            .withEarlierOffsetAtOverlap().toInstant().toEpochMilli()
+        assertEquals(expectedFirst0330, NotificationScheduler.absMinToKyivMillis(autumnDst, 3 * 60 + 30, kyiv))
+    }
+
+    @Test
+    fun bugB3_midnightMergedOutage_setsIsTomorrowAndWorksInSyncNextEvent() {
+        // 1) Длинное отключение через полночь: сегодня 18:00-24:00, завтра 00:00-19:00, сейчас 18:30
+        val longMerge = PowerRepository.computeScheduleEvent(
+            nowMin = 18 * 60 + 30,
+            todayList = listOf("18:00-24:00"),
+            tomorrowList = listOf("00:00-19:00")
+        )
+        assertEquals("19:00", longMerge.nextEventTime)
+        assertTrue(longMerge.isTomorrow)
+        assertEquals(1470, PowerRepository.remainingMinutes("18:30", longMerge.nextEventTime, longMerge.isTomorrow))
+
+        // 2) Полный стык до конца завтрашнего дня: 22:00-24:00 + 00:00-24:00 -> "24:00" и isTomorrow=true
+        val fullTomorrowMerge = PowerRepository.computeScheduleEvent(
+            nowMin = 23 * 60,
+            todayList = listOf("22:00-24:00"),
+            tomorrowList = listOf("00:00-24:00")
+        )
+        assertEquals("24:00", fullTomorrowMerge.nextEventTime)
+        assertTrue(fullTomorrowMerge.isTomorrow)
+        assertEquals(1500, PowerRepository.remainingMinutes("23:00", fullTomorrowMerge.nextEventTime, fullTomorrowMerge.isTomorrow))
+
+        // 3) syncNextEventWithPowerState при !actualPowerOn и стыке через полночь
+        val synced = PowerRepository.syncNextEventWithPowerState(
+            actualPowerOn = false,
+            nowMin = 23 * 60,
+            todayList = listOf("22:00-24:00"),
+            tomorrowList = listOf("00:00-04:00"),
+            nextEventType = "off",
+            nextEventTime = "00:00",
+            isTomorrowEvent = false
+        )
+        assertEquals("04:00", synced.nextEventTime)
+        assertTrue(synced.isTomorrow)
+    }
+
+    @Test
+    fun bugB4_midnightSvitlobotPostDate_andYesterdaySensorSince() {
+        // 1) Пост "🔴 23:59" опубликован Telegram в 00:00:04 следующего дня
+        val resolvedDate = PowerRepository.resolvePostDateForTime("2026-12-25T00:00:04+02:00", "23:59")
+        assertEquals("2026-12-24", resolvedDate)
+
+        // 2) Утром 08:30 свет горит со вчерашних 23:10, история пуста, план 06:00-09:00
+        val effective = PowerRepository.computeEffectiveScheduleIntervals(
+            plannedIntervals = listOf("06:00-09:00"),
+            nowMin = 8 * 60 + 30,
+            history = emptyList(),
+            todayIso = "2026-12-24",
+            sensorPower = true,
+            sensorSince = "23:10"
+        )
+        assertEquals(listOf("08:30-09:00"), effective)
+    }
+
+    @Test
+    fun bugB5_compactRemainingFormat_neverDuplicatesNextEventShort() {
+        val remMin = PowerRepository.remainingMinutes("13:10", "15:00", isTomorrow = false)
+        assertEquals("1г 50хв", WidgetLayoutHelper.formatCompactRemaining(remMin, "г", "хв"))
+        assertEquals("45хв", WidgetLayoutHelper.formatCompactRemaining(45, "г", "хв"))
+        assertEquals("2г", WidgetLayoutHelper.formatCompactRemaining(120, "г", "хв"))
+        val tomMin = PowerRepository.remainingMinutes("23:00", "01:30", isTomorrow = true)
+        assertEquals("2г 30хв", WidgetLayoutHelper.formatCompactRemaining(tomMin, "г", "хв"))
     }
 }

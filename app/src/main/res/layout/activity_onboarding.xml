@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_aurora_screen"
+    android:background="@drawable/bg_app_screen"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -263,7 +263,7 @@
                     android:id="@+id/onb_et_street"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_input_aurora"
+                    android:background="@drawable/bg_input_dark"
                     android:hint="@string/street_input_hint"
                     android:inputType="textCapWords"
                     android:maxLines="1"
@@ -277,7 +277,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_input_aurora"
+                    android:background="@drawable/bg_input_dark"
                     android:orientation="vertical"
                     android:visibility="gone" />
 
@@ -286,7 +286,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_input_aurora"
+                    android:background="@drawable/bg_input_dark"
                     android:hint="@string/house_input_hint"
                     android:inputType="text"
                     android:maxLines="1"

@@ -5,8 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.sergey.powerwidget.AuroraBackgroundLayout
-        android:id="@+id/aurora_root"
+    <com.sergey.powerwidget.LampBackgroundLayout
+        android:id="@+id/lamp_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
@@ -559,8 +559,8 @@
                 android:textColor="#80FFFFFF"
                 android:textSize="11.5sp" />
 
-            <com.sergey.powerwidget.AuroraWaveView
-                android:id="@+id/aurora_wave"
+            <com.sergey.powerwidget.DayWaveView
+                android:id="@+id/day_wave"
                 android:layout_width="match_parent"
                 android:layout_height="90dp"
                 android:layout_marginTop="4dp" />
@@ -847,7 +847,7 @@
         </LinearLayout>
 
         </LinearLayout>
-    </com.sergey.powerwidget.AuroraBackgroundLayout>
+    </com.sergey.powerwidget.LampBackgroundLayout>
 
     <include layout="@layout/layout_all_queues_drawer" />
 

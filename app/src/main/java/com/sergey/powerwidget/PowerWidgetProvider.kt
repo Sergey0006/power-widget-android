@@ -46,7 +46,32 @@ class PowerWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        updateAppWidget(context, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val ctx = LocaleHelper.wrap(context)
+        val snap = readWidgetConfigSnapshot(context, ctx, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val views = buildDarkViews(
+            context = context,
+            ctx = ctx,
+            appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
+            options = snap.options,
+            status = snap.cached,
+            showTimer = snap.showTimer,
+            showSensor = snap.showSensor,
+            showTimeline = snap.showTimeline,
+            alphaInt = snap.alphaInt,
+            showUpdatingLabel = (snap.cached == null)
+        )
+        appWidgetManager.updateAppWidget(snap.appWidgetId, views)
+        if (snap.cached == null) {
+            val pendingResult = goAsync()
+            updateAppWidget(
+                context = context.applicationContext,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                pendingResult = pendingResult,
+                overrideOptions = newOptions
+            )
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -135,6 +160,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
                 context = context,
                 ctx = ctx,
                 appWidgetId = snap.appWidgetId,
+                queue = snap.queue,
                 options = snap.options,
                 status = snap.cached,
                 showTimer = snap.showTimer,
@@ -174,6 +200,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
                         context = context,
                         ctx = ctx,
                         appWidgetId = snap.appWidgetId,
+                        queue = snap.queue,
                         options = snap.options,
                         status = status,
                         showTimer = snap.showTimer,
@@ -207,6 +234,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
             context = context,
             ctx = ctx,
             appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
             options = snap.options,
             status = snap.cached,
             showTimer = snap.showTimer,
@@ -241,6 +269,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
                     context = context,
                     ctx = ctx,
                     appWidgetId = snap.appWidgetId,
+                    queue = snap.queue,
                     options = snap.options,
                     status = status,
                     showTimer = snap.showTimer,
@@ -265,6 +294,7 @@ class PowerWidgetProvider : AppWidgetProvider() {
         context: Context,
         ctx: Context,
         appWidgetId: Int,
+        queue: String,
         options: Bundle,
         status: PowerStatusData?,
         showTimer: Boolean,
@@ -337,6 +367,33 @@ class PowerWidgetProvider : AppWidgetProvider() {
             applyStatusToViews(ctx, views, layoutId, plan, status, showTimer, showSensor, showTimeline, alphaInt)
             if (showUpdatingLabel && layoutId != R.layout.widget_power_small) {
                 views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+            }
+        } else {
+            val queueLabel = if (layoutId == R.layout.widget_power_strip_dark) {
+                queue
+            } else if (plan.shortQueueTitle) {
+                "⚡️ ${ctx.getString(R.string.queue_short_fmt, queue)}"
+            } else {
+                "⚡️ ${ctx.getString(R.string.queue_fmt, queue)}"
+            }
+            views.setTextViewText(R.id.widget_queue_title, queueLabel)
+            val emptyText = ctx.getString(if (showUpdatingLabel) R.string.widget_updating else R.string.widget_network_error)
+            views.setTextViewText(R.id.widget_status_text, emptyText)
+            views.setViewVisibility(R.id.widget_next_event, View.GONE)
+            when (layoutId) {
+                R.layout.widget_power_strip_dark -> {
+                    views.setViewVisibility(R.id.widget_sensor_badge, View.GONE)
+                }
+                R.layout.widget_power -> {
+                    views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+                    views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+                }
+                R.layout.widget_power_large -> {
+                    views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+                    views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+                    views.setViewVisibility(R.id.widget_balance_line, View.GONE)
+                    views.setViewVisibility(R.id.widget_tomorrow_layout, View.GONE)
+                }
             }
         }
 

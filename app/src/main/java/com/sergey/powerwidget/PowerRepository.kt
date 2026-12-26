@@ -8,6 +8,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.Calendar
@@ -130,6 +133,7 @@ object PowerRepository {
 
     /** Часовой пояс графиков ЦЕК; 'Europe/Kiev' есть во всех версиях tzdata, включая старые Android. */
     const val KYIV_TZ_ID = "Europe/Kiev"
+    private val kyivZoneId: ZoneId = ZoneId.of(KYIV_TZ_ID)
 
     const val SENSOR_1_2_REPEATER = "xiaomi_1_2"
 
@@ -229,38 +233,111 @@ object PowerRepository {
     }
 
     /**
-     * Тихо подгружает последние события истории напрямую из публичной веб-страницы канала Світлобота
-     * для альтернативного датчика 2.1 (Ярослава Мудрого, 8) и датчика 4.1 (Авангардна, 125).
+     * Подгружает актуальную историю срабатываний датчика из Neon DB API (/api/sensors/history)
+     * для всех очередей с датчиками (1.2, оба датчика 2.1, 4.1 Авангардна 125).
+     * Если БД временно недоступна — тихо использует резервный разбор t.me/s/<channel>.
+     * Возвращает true, если удалось получить и обновить события.
      */
-    fun syncDirectSvitlobotHistoryIfNeeded(context: Context, queue: String, force: Boolean = false) {
-        if (!isSensorTrackingEnabled(context, queue)) return
-        val (channel, storageKey) = when {
-            queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO ->
-                SENSOR_2_1_MUDROHO to "2.1_mudroho"
-            queue == "4.1" ->
-                SENSOR_4_1_AVANGARDNA to STORAGE_KEY_4_1_AVANGARDNA
-            else -> return
+    fun syncDirectSvitlobotHistoryIfNeeded(context: Context, queue: String, force: Boolean = false): Boolean {
+        if (!isSensorTrackingEnabled(context, queue)) return false
+        val sensorId: String
+        val storageKey: String
+        val tgChannel: String?
+        when {
+            queue == "1.2" -> {
+                sensorId = SENSOR_1_2_REPEATER
+                storageKey = "1.2"
+                tgChannel = null
+            }
+            queue == "2.1" && getPreferredSensor21(context) == SENSOR_2_1_MUDROHO -> {
+                sensorId = SENSOR_2_1_MUDROHO
+                storageKey = "2.1_mudroho"
+                tgChannel = SENSOR_2_1_MUDROHO
+            }
+            queue == "2.1" -> {
+                sensorId = SENSOR_2_1_HRUSHEVSKOHO
+                storageKey = "2.1"
+                tgChannel = SENSOR_2_1_HRUSHEVSKOHO
+            }
+            queue == "4.1" -> {
+                sensorId = SENSOR_4_1_AVANGARDNA
+                storageKey = historyStorageKey(context, queue)
+                tgChannel = SENSOR_4_1_AVANGARDNA
+            }
+            else -> return false
         }
-        if (!isNetworkAvailable(context)) return
+        if (!isNetworkAvailable(context)) return false
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastSync = prefs.getLong(KEY_CHANNEL_SYNC_MS_PREFIX + storageKey, 0L)
         val existing = readSensorHistory(prefs, storageKey)
         if (!force && existing.size >= 3 && (System.currentTimeMillis() - lastSync) in 0..180_000L) {
-            return
+            return false
         }
 
+        val todayIso = formatIsoDate(kyivCalendar())
+        val historyArr = fetchSensorHistoryFromNeonApi(sensorId)
+            ?: (if (tgChannel != null) fetchSensorHistoryFromTelegramChannel(tgChannel, todayIso) else null)
+            ?: return false
+
+        if (historyArr.length() == 0) return false
+
+        val syntheticQ = JSONObject().put(
+            "sensor",
+            JSONObject().put("has_sensor", true).put("history", historyArr)
+        )
+        appendSensorHistoryForQueue(prefs, storageKey, syntheticQ, todayIso)
+        prefs.edit().putLong(KEY_CHANNEL_SYNC_MS_PREFIX + storageKey, System.currentTimeMillis()).apply()
+        return true
+    }
+
+    /** Загружает чистую JSON-историю датчика из нашего сервера (Neon PostgreSQL). */
+    private fun fetchSensorHistoryFromNeonApi(sensorId: String): JSONArray? {
         var conn: HttpURLConnection? = null
-        try {
+        return try {
+            val url = "https://pm-schedule-bot.onrender.com/api/sensors/history?sensor_id=$sensorId&limit=30"
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 7000
+                useCaches = false
+                setRequestProperty("User-Agent", "PowerWidgetAndroid")
+            }
+            if (conn.responseCode != 200) return null
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(raw)
+            if (!json.optBoolean("ok", false)) return null
+            val events = json.optJSONArray("events") ?: return null
+            if (events.length() == 0) return null
+            val out = JSONArray()
+            for (i in 0 until events.length()) {
+                val ev = events.optJSONObject(i) ?: continue
+                val hm = normalizeHm(ev.optString("event_time", "").trim()) ?: continue
+                val date = normalizeIsoDate(ev.optString("event_date", "")) ?: continue
+                out.put(JSONObject().apply {
+                    put("power", ev.optBoolean("is_on", true))
+                    put("time", hm)
+                    put("date", date)
+                })
+            }
+            if (out.length() > 0) out else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /** Резервный разбор публичной страницы канала Світлобота (на случай недоступности Neon API). */
+    private fun fetchSensorHistoryFromTelegramChannel(channel: String, todayIso: String): JSONArray? {
+        var conn: HttpURLConnection? = null
+        return try {
             conn = (URL("https://t.me/s/$channel").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4000
                 readTimeout = 5000
                 useCaches = false
                 setRequestProperty("User-Agent", "Mozilla/5.0")
             }
-            if (conn.responseCode != 200) return
+            if (conn.responseCode != 200) return null
             val html = conn.inputStream.bufferedReader().use { it.readText() }
-            val kyivZone = ZoneId.of(KYIV_TZ_ID)
-            val todayIso = formatIsoDate(kyivCalendar())
             val msgRegex = Regex("""<div class="tgme_widget_message_text[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL))
             val dtRegex = Regex("""<time datetime="([^"]+)"""")
             val eventRegex = Regex("""(🟢|🔴)\s*(\d{1,2}:\d{2})\s+Світло\s+(з['’ʼ]?явилося|зникло)""", RegexOption.IGNORE_CASE)
@@ -270,7 +347,14 @@ object PowerRepository {
             val chunks = html.split("tgme_widget_message_wrap")
             for (chunk in chunks.drop(1)) {
                 val txtRaw = msgRegex.find(chunk)?.groupValues?.get(1) ?: continue
-                val cleanTxt = tagStrip.replace(txtRaw.replace("<br/>", "\n").replace("<br>", "\n"), " ")
+                val decoded = txtRaw
+                    .replace("<br/>", "\n")
+                    .replace("<br>", "\n")
+                    .replace("&#39;", "'")
+                    .replace("&#x27;", "'")
+                    .replace("&apos;", "'")
+                    .replace("&nbsp;", " ")
+                val cleanTxt = tagStrip.replace(decoded, " ")
                 val evMatch = eventRegex.find(cleanTxt) ?: continue
                 val icon = evMatch.groupValues[1]
                 var hm = evMatch.groupValues[2].trim()
@@ -279,7 +363,7 @@ object PowerRepository {
                 val dtIso = dtRegex.find(chunk)?.groupValues?.get(1).orEmpty()
                 val evDate = try {
                     if (dtIso.isNotEmpty()) {
-                        OffsetDateTime.parse(dtIso).atZoneSameInstant(kyivZone).toLocalDate().toString()
+                        resolvePostDateForTime(dtIso, hm)
                     } else todayIso
                 } catch (_: Exception) {
                     todayIso
@@ -290,15 +374,9 @@ object PowerRepository {
                     put("date", evDate)
                 })
             }
-            if (historyArr.length() > 0) {
-                val syntheticQ = JSONObject().put(
-                    "sensor",
-                    JSONObject().put("has_sensor", true).put("history", historyArr)
-                )
-                appendSensorHistoryForQueue(prefs, storageKey, syntheticQ, todayIso)
-                prefs.edit().putLong(KEY_CHANNEL_SYNC_MS_PREFIX + storageKey, System.currentTimeMillis()).apply()
-            }
+            if (historyArr.length() > 0) historyArr else null
         } catch (_: Exception) {
+            null
         } finally {
             conn?.disconnect()
         }
@@ -492,13 +570,51 @@ object PowerRepository {
     ): PowerStatusData? {
         if (parsed == null) return null
         val ctx = LocaleHelper.wrap(context)
-        val refreshedText = if (parsed.nextEventType.isNotEmpty() && parsed.nextEventTime.isNotEmpty()) {
-            val rem = remainingMinutes(liveNow, parsed.nextEventTime, parsed.isNextEventTomorrow) ?: 0
-            buildWidgetEventText(ctx, parsed.nextEventType, parsed.nextEventTime, rem, parsed.isNextEventTomorrow)
+        val adjusted = recomputeEventForLiveTime(parsed, liveNow)
+        val refreshedShort = if (adjusted.nextEventType.isNotEmpty() && adjusted.nextEventTime.isNotEmpty()) {
+            buildShortEventText(ctx, adjusted.nextEventType, adjusted.nextEventTime, adjusted.isNextEventTomorrow)
         } else {
-            parsed.nextEventText
+            ""
         }
-        return parsed.copy(nowTime = liveNow, nextEventText = refreshedText)
+        val refreshedText = if (adjusted.nextEventType.isNotEmpty() && adjusted.nextEventTime.isNotEmpty()) {
+            val rem = remainingMinutes(liveNow, adjusted.nextEventTime, adjusted.isNextEventTomorrow) ?: 0
+            buildWidgetEventText(ctx, adjusted.nextEventType, adjusted.nextEventTime, rem, adjusted.isNextEventTomorrow)
+        } else {
+            ""
+        }
+        return adjusted.copy(
+            nowTime = liveNow,
+            nextEventShort = refreshedShort,
+            nextEventText = refreshedText
+        )
+    }
+
+    /** Пересчитывает закэшированный онлайн-статус, если за время жизни кэша пройдена граница окна графика. */
+    fun recomputeEventForLiveTime(parsed: PowerStatusData, liveNow: String): PowerStatusData {
+        val liveMin = hmToMinutes(liveNow) ?: return parsed
+        val rawTargetMin = hmToMinutes(parsed.nextEventTime)
+        // Конец сегодняшнего окна "00:00" соответствует 1440 мин, а не 0 мин — иначе в 23:55 сработал бы ложный пересчёт.
+        val effectiveTargetMin = if (rawTargetMin == 0 && !parsed.isNextEventTomorrow) 1440 else rawTargetMin
+        val crossedBoundary = !parsed.isNextEventTomorrow && effectiveTargetMin != null && liveMin >= effectiveTargetMin
+        if (!crossedBoundary) return parsed
+
+        val sched = computeScheduleEvent(liveMin, parsed.scheduleToday, parsed.scheduleTomorrow)
+        val actualOn = if (parsed.hasSensor && parsed.sensorPower != null) parsed.sensorPower else sched.isPowerOn
+        val synced = syncNextEventWithPowerState(
+            actualPowerOn = actualOn,
+            nowMin = liveMin,
+            todayList = parsed.scheduleToday,
+            tomorrowList = parsed.scheduleTomorrow,
+            nextEventType = sched.nextEventType,
+            nextEventTime = sched.nextEventTime,
+            isTomorrowEvent = sched.isTomorrow
+        )
+        return parsed.copy(
+            isPowerOn = actualOn,
+            nextEventType = synced.nextEventType,
+            nextEventTime = synced.nextEventTime,
+            isNextEventTomorrow = synced.isTomorrow
+        )
     }
 
     /**
@@ -893,17 +1009,19 @@ object PowerRepository {
             if (endMinTotal == 1440 && parsedTomorrow.isNotEmpty() && parsedTomorrow.first().first == 0) {
                 endMinTotal = 1440 + parsedTomorrow.first().second
             }
-            val displayEndMin = endMinTotal % 1440
-            val displayEndHm = if (endMinTotal == 1440 && (parsedTomorrow.isEmpty() || parsedTomorrow.first().first != 0)) {
-                "00:00"
-            } else {
-                String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+            val displayEndHm = when (endMinTotal) {
+                1440 -> "00:00"
+                2880 -> "24:00"
+                else -> {
+                    val displayEndMin = endMinTotal % 1440
+                    String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+                }
             }
             return ScheduleEventCalc(
                 isPowerOn = false,
                 nextEventType = "on",
                 nextEventTime = displayEndHm,
-                isTomorrow = false
+                isTomorrow = endMinTotal > 1440
             )
         }
         val nextToday = parsedToday.firstOrNull { it.first > nowMin }
@@ -961,15 +1079,27 @@ object PowerRepository {
             }
             return ScheduleEventCalc(isPowerOn = true, nextEventType = "", nextEventTime = "", isTomorrow = false)
         } else if (!actualPowerOn && nextEventType == "off") {
-            val activeWindow = todayList.mapNotNull { parseInterval(it) }
-                .firstOrNull { nowMin in it.first until it.second }
+            val parsedToday = todayList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
+            val parsedTomorrow = tomorrowList.mapNotNull { parseInterval(it) }.sortedBy { it.first }
+            val activeWindow = parsedToday.firstOrNull { nowMin in it.first until it.second }
             if (activeWindow != null) {
-                val endMin = activeWindow.second % 1440
+                var endMinTotal = activeWindow.second
+                if (endMinTotal == 1440 && parsedTomorrow.isNotEmpty() && parsedTomorrow.first().first == 0) {
+                    endMinTotal = 1440 + parsedTomorrow.first().second
+                }
+                val displayEndHm = when (endMinTotal) {
+                    1440 -> "00:00"
+                    2880 -> "24:00"
+                    else -> {
+                        val displayEndMin = endMinTotal % 1440
+                        String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+                    }
+                }
                 return ScheduleEventCalc(
                     isPowerOn = false,
                     nextEventType = "on",
-                    nextEventTime = String.format(Locale.US, "%02d:%02d", endMin / 60, endMin % 60),
-                    isTomorrow = false
+                    nextEventTime = displayEndHm,
+                    isTomorrow = endMinTotal > 1440
                 )
             }
             return ScheduleEventCalc(isPowerOn = false, nextEventType = "", nextEventTime = "", isTomorrow = false)
@@ -1025,16 +1155,19 @@ object PowerRepository {
             if (endMinTotal == 1440 && parsedTomorrow.isNotEmpty() && parsedTomorrow.first().first == 0) {
                 endMinTotal = 1440 + parsedTomorrow.first().second
             }
-            val displayEndMin = endMinTotal % 1440
-            val displayEndHm = if (endMinTotal == 1440 && (parsedTomorrow.isEmpty() || parsedTomorrow.first().first != 0)) {
-                "00:00"
-            } else {
-                String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+            isTomorrowEvent = endMinTotal > 1440
+            val displayEndHm = when (endMinTotal) {
+                1440 -> "00:00"
+                2880 -> "24:00"
+                else -> {
+                    val displayEndMin = endMinTotal % 1440
+                    String.format(Locale.US, "%02d:%02d", displayEndMin / 60, displayEndMin % 60)
+                }
             }
             nextEventTime = displayEndHm
-            val remaining = (endMinTotal - nowMin).coerceAtLeast(0)
-            nextEventText = buildWidgetEventText(ctx, "on", displayEndHm, remaining, isTomorrow = false)
-            nextEventShort = buildShortEventText(ctx, "on", displayEndHm, isTomorrow = false)
+            val remaining = remainingMinutes(nowHm, displayEndHm, isTomorrowEvent) ?: (endMinTotal - nowMin).coerceAtLeast(0)
+            nextEventText = buildWidgetEventText(ctx, "on", displayEndHm, remaining, isTomorrow = isTomorrowEvent)
+            nextEventShort = buildShortEventText(ctx, "on", displayEndHm, isTomorrow = isTomorrowEvent)
         } else {
             val nextToday = parsedToday.firstOrNull { it.first > nowMin }
             if (nextToday != null) {
@@ -1246,11 +1379,8 @@ object PowerRepository {
         }
     }
 
-    fun formatRemainingTimer(nowHm: String, targetHm: String): String {
-        if (targetHm.isBlank()) return "--:--"
-        val nowMin = hmToMinutes(nowHm) ?: return "--:--"
-        val targetMin = hmToMinutes(targetHm) ?: return "--:--"
-        val diff = ((targetMin - nowMin) + 1440) % 1440
+    fun formatRemainingTimer(nowHm: String, targetHm: String, isTomorrow: Boolean = false): String {
+        val diff = remainingMinutes(nowHm, targetHm, isTomorrow) ?: return "--:--"
         if (diff == 0) return "00:00"
         return String.format(Locale.US, "%02d:%02d", diff / 60, diff % 60)
     }
@@ -1351,7 +1481,14 @@ object PowerRepository {
                 it.time == sensorSince && it.isPowerOn == sensorPower
             }
             if (!alreadyPresent) {
-                historyList.add(SensorHistoryItem(isPowerOn = sensorPower, time = sensorSince, date = todayIso))
+                val sinceMin = hmToMinutes(sensorSince)
+                // Если время начала состояния позже текущей минуты, значит событие произошло минимум вчера
+                val inferredDate = if (sinceMin != null && sinceMin > nowMin) {
+                    runCatching { LocalDate.parse(todayIso).minusDays(1).toString() }.getOrDefault("0000-01-01")
+                } else {
+                    todayIso
+                }
+                historyList.add(SensorHistoryItem(isPowerOn = sensorPower, time = sensorSince, date = inferredDate))
             }
         }
         if (historyList.isEmpty()) return plannedIntervals
@@ -1442,15 +1579,43 @@ object PowerRepository {
         return h * 60 + m
     }
 
-    fun remainingMinutes(nowHm: String, targetHm: String, isTomorrow: Boolean = false): Int? {
+    /** Корректирует дату Telegram-поста СвітлоБота при публикации сразу после полуночи для события 23:xx. */
+    fun resolvePostDateForTime(dtIso: String, eventHm: String): String {
+        val postZdt = OffsetDateTime.parse(dtIso).atZoneSameInstant(kyivZoneId)
+        val postDate = postZdt.toLocalDate()
+        val evMin = hmToMinutes(eventHm) ?: return postDate.toString()
+        val postMin = postZdt.hour * 60 + postZdt.minute
+        return when {
+            evMin - postMin > 720 -> postDate.minusDays(1).toString()
+            postMin - evMin > 720 -> postDate.plusDays(1).toString()
+            else -> postDate.toString()
+        }
+    }
+
+    fun remainingMinutes(
+        nowHm: String,
+        targetHm: String,
+        isTomorrow: Boolean = false,
+        baseDate: LocalDate = LocalDate.now(kyivZoneId)
+    ): Int? {
         if (targetHm.isBlank()) return null
         val nowMin = hmToMinutes(nowHm) ?: return null
         val targetMin = hmToMinutes(targetHm) ?: return null
-        return if (isTomorrow) {
-            (1440 - nowMin) + targetMin
-        } else {
-            ((targetMin - nowMin) + 1440) % 1440
+        val nowDate = if (nowMin == 1440) baseDate.plusDays(1) else baseDate
+        val nowTime = LocalTime.of((nowMin % 1440) / 60, nowMin % 60)
+        val nowZdt = nowDate.atTime(nowTime).atZone(kyivZoneId).withEarlierOffsetAtOverlap()
+
+        val targetDayOffset = when {
+            isTomorrow && targetMin == 1440 -> 2L
+            isTomorrow -> 1L
+            targetMin == 1440 -> 1L
+            targetMin < nowMin -> 1L
+            else -> 0L
         }
+        val targetDate = baseDate.plusDays(targetDayOffset)
+        val targetTime = LocalTime.of((targetMin % 1440) / 60, targetMin % 60)
+        val targetZdt = targetDate.atTime(targetTime).atZone(kyivZoneId).withEarlierOffsetAtOverlap()
+        return Duration.between(nowZdt, targetZdt).toMinutes().toInt().coerceAtLeast(0)
     }
 
     private val subQueueRegex = Regex("(?<!\\d)([1-6]\\.[12])(?!\\d)")

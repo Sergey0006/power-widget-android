@@ -4,7 +4,7 @@
     android:id="@+id/settings_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_aurora_screen"
+    android:background="@drawable/bg_app_screen"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -802,8 +802,8 @@
                         android:text="@string/switch_sensor_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -834,8 +834,8 @@
                         android:text="@string/switch_timer_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -866,8 +866,8 @@
                         android:text="@string/switch_timeline_label"
                         android:textColor="#FFFFFFFF"
                         android:textSize="14sp"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -968,7 +968,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_input_aurora"
+                    android:background="@drawable/bg_input_dark"
                     android:hint="@string/street_input_hint"
                     android:importantForAutofill="no"
                     android:inputType="textCapWords"
@@ -985,7 +985,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_input_aurora"
+                    android:background="@drawable/bg_input_dark"
                     android:orientation="vertical"
                     android:paddingVertical="4dp"
                     android:visibility="gone" />
@@ -1003,7 +1003,7 @@
                         android:layout_height="46dp"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_input_aurora"
+                        android:background="@drawable/bg_input_dark"
                         android:hint="@string/house_input_hint"
                         android:importantForAutofill="no"
                         android:inputType="text"
@@ -1678,8 +1678,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <!-- Выбор интервала 15 / 30 минут -->
@@ -1761,8 +1761,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="false"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -1814,8 +1814,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -1867,8 +1867,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
 
                 <View
@@ -1920,8 +1920,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        app:thumbTint="@color/switch_thumb_aurora"
-                        app:trackTint="@color/switch_track_aurora" />
+                        app:thumbTint="@color/switch_thumb_app"
+                        app:trackTint="@color/switch_track_app" />
                 </LinearLayout>
             </LinearLayout>
 

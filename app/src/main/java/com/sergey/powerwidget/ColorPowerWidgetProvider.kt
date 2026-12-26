@@ -19,6 +19,7 @@ internal fun buildColorViews(
     ctx: Context,
     providerClass: Class<*>,
     appWidgetId: Int,
+    queue: String,
     options: Bundle,
     status: PowerStatusData?,
     showTimer: Boolean,
@@ -96,6 +97,10 @@ internal fun buildColorViews(
     if (status != null) {
         if (layoutId == R.layout.widget_power_strip) {
             StripPowerWidgetProvider.bindStripViews(ctx, views, plan, status, showTimer, showSensor, alphaInt)
+            if (showUpdatingLabel && plan.widthDp >= 250) {
+                views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+                views.setViewVisibility(R.id.widget_updated_at, View.VISIBLE)
+            }
         } else {
             ColorPowerWidgetProvider.bindExpandedOrSmallColorViews(
                 ctx = ctx,
@@ -110,6 +115,38 @@ internal fun buildColorViews(
             )
             if (showUpdatingLabel && layoutId != R.layout.widget_power_color_small) {
                 views.setTextViewText(R.id.widget_updated_at, ctx.getString(R.string.widget_updating))
+            }
+        }
+    } else {
+        val queueLabel = if (layoutId == R.layout.widget_power_strip) {
+            queue
+        } else if (plan.shortQueueTitle) {
+            "⚡️ ${ctx.getString(R.string.queue_short_fmt, queue)}"
+        } else {
+            "⚡️ ${ctx.getString(R.string.queue_fmt, queue)}"
+        }
+        views.setTextViewText(R.id.widget_queue_title, queueLabel)
+        val emptyText = ctx.getString(if (showUpdatingLabel) R.string.widget_updating else R.string.widget_network_error)
+        views.setTextViewText(R.id.widget_status_text, emptyText)
+        views.setViewVisibility(R.id.widget_next_event, View.GONE)
+        when (layoutId) {
+            R.layout.widget_power_strip -> {
+                views.setViewVisibility(R.id.widget_status_icon, View.GONE)
+                views.setViewVisibility(R.id.widget_sensor_badge, View.GONE)
+            }
+            R.layout.widget_power_color -> {
+                views.setViewVisibility(R.id.widget_status_icon, View.GONE)
+                views.setViewVisibility(R.id.widget_progress, View.GONE)
+                views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+            }
+            R.layout.widget_power_color_large -> {
+                views.setViewVisibility(R.id.widget_status_icon, View.GONE)
+                views.setViewVisibility(R.id.widget_progress, View.GONE)
+                views.setViewVisibility(R.id.widget_sensor_line, View.GONE)
+                views.setViewVisibility(R.id.widget_timeline_layout, View.GONE)
+                views.setViewVisibility(R.id.widget_balance_line, View.GONE)
+                views.setViewVisibility(R.id.widget_tomorrow_layout, View.GONE)
             }
         }
     }
@@ -329,7 +366,37 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        updateAppWidget(context, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val ctx = LocaleHelper.wrap(context)
+        val snap = readWidgetConfigSnapshot(context, ctx, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val views = buildColorViews(
+            context = context,
+            ctx = ctx,
+            providerClass = ColorPowerWidgetProvider::class.java,
+            appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
+            options = snap.options,
+            status = snap.cached,
+            showTimer = snap.showTimer,
+            showSensor = snap.showSensor,
+            showTimeline = snap.showTimeline,
+            alphaInt = snap.alphaInt,
+            preferStripWhenShort = false,
+            defaultW = 260,
+            defaultH = 120,
+            requestOffset = 1000,
+            showUpdatingLabel = (snap.cached == null)
+        )
+        appWidgetManager.updateAppWidget(snap.appWidgetId, views)
+        if (snap.cached == null) {
+            val pendingResult = goAsync()
+            updateAppWidget(
+                context = context.applicationContext,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                pendingResult = pendingResult,
+                overrideOptions = newOptions
+            )
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -430,6 +497,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                 ctx = ctx,
                 providerClass = ColorPowerWidgetProvider::class.java,
                 appWidgetId = snap.appWidgetId,
+                queue = snap.queue,
                 options = snap.options,
                 status = snap.cached,
                 showTimer = snap.showTimer,
@@ -474,6 +542,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                         ctx = ctx,
                         providerClass = ColorPowerWidgetProvider::class.java,
                         appWidgetId = snap.appWidgetId,
+                        queue = snap.queue,
                         options = snap.options,
                         status = status,
                         showTimer = snap.showTimer,
@@ -512,6 +581,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
             ctx = ctx,
             providerClass = ColorPowerWidgetProvider::class.java,
             appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
             options = snap.options,
             status = snap.cached,
             showTimer = snap.showTimer,
@@ -550,6 +620,7 @@ class ColorPowerWidgetProvider : AppWidgetProvider() {
                     ctx = ctx,
                     providerClass = ColorPowerWidgetProvider::class.java,
                     appWidgetId = snap.appWidgetId,
+                    queue = snap.queue,
                     options = snap.options,
                     status = status,
                     showTimer = snap.showTimer,

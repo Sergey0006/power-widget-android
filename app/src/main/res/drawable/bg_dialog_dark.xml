@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Фон диалоговых окон в стиле «Аврора Glass» -->
+<!-- Тёмный фон диалоговых окон приложения -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="#F2101726" />

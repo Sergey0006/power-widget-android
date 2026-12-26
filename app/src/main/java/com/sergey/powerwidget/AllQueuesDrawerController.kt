@@ -139,7 +139,7 @@ class AllQueuesDrawerController(
 
     fun isOpen(): Boolean = ::drawerLayout.isInitialized && drawerLayout.isDrawerOpen(GravityCompat.START)
 
-    /** Обновляет цвета панели и сводки в соответствии с выбранной темой («Лампа» / «Аврора»). */
+    /** Обновляет цвета панели и сводки в соответствии с палитрой темы «Ночная лампа». */
     fun applyTheme() {
         if (!::drawerPanelRoot.isInitialized) return
         val palette = AppTheme.getPalette(activity)

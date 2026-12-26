@@ -8,9 +8,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import java.util.Calendar
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.Locale
-import java.util.TimeZone
 
 /**
  * Планировщик локальных предупреждений (AlarmManager, работает без интернета)
@@ -65,22 +66,8 @@ object NotificationScheduler {
         if (targetQueues.isEmpty()) return
 
         val leadMinutes = PowerNotificationManager.getLeadMinutes(context)
-        val kyivTz = TimeZone.getTimeZone(PowerRepository.KYIV_TZ_ID)
-        val todayBaseCal = Calendar.getInstance(kyivTz).apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        // DST-безопасный перевод абсолютных минут от начала суток по киевскому времени
-        fun absMinToKyivMillis(absMin: Int): Long {
-            val cal = todayBaseCal.clone() as Calendar
-            cal.add(Calendar.DAY_OF_YEAR, absMin / 1440)
-            val minOfDay = ((absMin % 1440) + 1440) % 1440
-            cal.set(Calendar.HOUR_OF_DAY, minOfDay / 60)
-            cal.set(Calendar.MINUTE, minOfDay % 60)
-            return cal.timeInMillis
-        }
+        val kyivZone = ZoneId.of(PowerRepository.KYIV_TZ_ID)
+        val todayDate = LocalDate.now(kyivZone)
         val nowMillis = System.currentTimeMillis()
         val events = mutableListOf<TransitionEvent>()
 
@@ -112,7 +99,7 @@ object NotificationScheduler {
             }
 
             for ((startMin, endMin) in merged) {
-                val offEventMillis = absMinToKyivMillis(startMin)
+                val offEventMillis = absMinToKyivMillis(todayDate, startMin, kyivZone)
                 val offNotifyMillis = offEventMillis - leadMinutes * 60_000L
                 if (offNotifyMillis > nowMillis + 5_000L) {
                     events.add(
@@ -126,7 +113,7 @@ object NotificationScheduler {
                     )
                 }
 
-                val onEventMillis = absMinToKyivMillis(endMin)
+                val onEventMillis = absMinToKyivMillis(todayDate, endMin, kyivZone)
                 val onNotifyMillis = onEventMillis - leadMinutes * 60_000L
                 if (onNotifyMillis > nowMillis + 5_000L) {
                     events.add(
@@ -223,6 +210,19 @@ object NotificationScheduler {
     private fun parseIntervalMinutes(raw: String, dayOffsetMinutes: Int): Pair<Int, Int>? {
         val (s, e) = PowerRepository.parseIntervalAcrossMidnight(raw) ?: return null
         return (dayOffsetMinutes + s) to (dayOffsetMinutes + e)
+    }
+
+    /** DST-безопасный перевод абсолютных минут от начала суток в миллисекунды по Киеву. */
+    fun absMinToKyivMillis(
+        baseDate: LocalDate,
+        absMin: Int,
+        kyivZone: ZoneId = ZoneId.of(PowerRepository.KYIV_TZ_ID)
+    ): Long {
+        val dayOffset = Math.floorDiv(absMin, 1440).toLong()
+        val minOfDay = Math.floorMod(absMin, 1440)
+        val targetDate = baseDate.plusDays(dayOffset)
+        val targetTime = LocalTime.of(minOfDay / 60, minOfDay % 60)
+        return targetDate.atTime(targetTime).atZone(kyivZone).withEarlierOffsetAtOverlap().toInstant().toEpochMilli()
     }
 
     private fun formatAbsMinuteHm(absMinute: Int): String {

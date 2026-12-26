@@ -38,8 +38,8 @@ import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var auroraRoot: AuroraBackgroundLayout
-    private lateinit var auroraWave: AuroraWaveView
+    private lateinit var lampRoot: LampBackgroundLayout
+    private lateinit var dayWave: DayWaveView
     private lateinit var tvDate: TextView
     private lateinit var tvStatusBadge: TextView
     private lateinit var tvTimerCaption: TextView
@@ -344,8 +344,8 @@ class MainActivity : AppCompatActivity() {
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
         window.statusBarColor = palette.baseBgColor
-        auroraRoot.setThemePalette(palette)
-        auroraWave.setThemeColors(palette.powerOnAccent, palette.waveMidColor, palette.powerOffAccent)
+        lampRoot.setThemePalette(palette)
+        dayWave.setThemeColors(palette.powerOnAccent, palette.waveMidColor, palette.powerOffAccent)
         updateWaveRangeUi()
         if (::drawerController.isInitialized) {
             drawerController.applyTheme()
@@ -382,8 +382,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
-        auroraRoot = findViewById(R.id.aurora_root)
-        auroraWave = findViewById(R.id.aurora_wave)
+        lampRoot = findViewById(R.id.lamp_root)
+        dayWave = findViewById(R.id.day_wave)
         cardFavoritesBar = findViewById(R.id.card_favorites_bar)
         cardHeroCockpit = findViewById(R.id.card_hero_cockpit)
         ivWaveIcon = findViewById(R.id.iv_wave_icon)
@@ -580,7 +580,7 @@ class MainActivity : AppCompatActivity() {
         btnWave12h.setOnClickListener { setWaveWindowHours(12) }
         btnWave24h.setOnClickListener { setWaveWindowHours(24) }
 
-        auroraWave.onScrubListener = { info ->
+        dayWave.onScrubListener = { info ->
             if (info != null) {
                 val pal = AppTheme.getPalette(this)
                 val statusText = getString(if (info.isPowerOn) R.string.power_on_title else R.string.power_off_title)
@@ -606,7 +606,7 @@ class MainActivity : AppCompatActivity() {
         tvWaveInspect.setTextColor(Color.parseColor("#80FFFFFF"))
         lastStatus?.let { status ->
             val effective = PowerRepository.buildEffectiveScheduleForToday(this, status)
-            auroraWave.setData(effective, status.nowTime, status.isPowerOn, status.scheduleTomorrow, waveWindowHours)
+            dayWave.setData(effective, status.nowTime, status.isPowerOn, status.scheduleTomorrow, waveWindowHours)
         }
     }
 
@@ -665,7 +665,7 @@ class MainActivity : AppCompatActivity() {
             refreshAnimator?.start()
         }
         if (tvStatusBadge.text.isNullOrBlank() || tvStatusBadge.text.toString() == getString(R.string.loading_upper)) {
-            auroraRoot.setPowerState(null)
+            lampRoot.setPowerState(null)
         }
     }
 
@@ -705,13 +705,23 @@ class MainActivity : AppCompatActivity() {
                     }
                     renderStatus(online)
                     refreshWidgets()
-                    // Неблокирующая фоновая подгрузка истории для 4.1 и альтернативного датчика 2.1 (Мудрого, 8)
-                    val needDirectHist = queue == "4.1" ||
-                        (queue == "2.1" && PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO)
-                    if (needDirectHist) {
+                    // Неблокирующая фоновая подгрузка полной истории датчика из Neon DB для «Волны суток» и диалога
+                    if (queue in QueuePrefs.SENSOR_QUEUES) {
                         val appCtx = applicationContext
+                        val qForHist = queue
                         thread {
-                            PowerRepository.syncDirectSvitlobotHistoryIfNeeded(appCtx, queue, force = false)
+                            val updatedHist = PowerRepository.syncDirectSvitlobotHistoryIfNeeded(
+                                appCtx,
+                                qForHist,
+                                force = userInitiated
+                            )
+                            if (updatedHist) {
+                                runOnUiThread {
+                                    if (!isFinishing && !isDestroyed && currentQueue == qForHist) {
+                                        lastStatus?.let { renderStatus(it) }
+                                    }
+                                }
+                            }
                         }
                     }
                     // Ручное обновление: волна по карточкам, галочка ✓ на кнопке и лёгкий тактильный отклик
@@ -790,7 +800,7 @@ class MainActivity : AppCompatActivity() {
 
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
-        auroraRoot.setPowerState(isPower)
+        lampRoot.setPowerState(isPower)
         cardHeroCockpit?.background = AppTheme.makeRoundedDrawable(
             fillColor = palette.heroCardBgColor,
             strokeColor = if (isPower) palette.heroStrokeOnColor else palette.heroStrokeOffColor,
@@ -832,7 +842,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        auroraWave.setData(effectiveTodayList, nowTime, isPower, tomorrowList, waveWindowHours)
+        dayWave.setData(effectiveTodayList, nowTime, isPower, tomorrowList, waveWindowHours)
 
         val qShort = getString(R.string.queue_short_fmt, currentQueue)
         if (isOffline) {
@@ -944,7 +954,7 @@ class MainActivity : AppCompatActivity() {
      * (с кнопкой обновления) и панели избранных очередей (чтобы нажатая вкладка не мигала).
      */
     private fun collectAnimatedCards(): List<View> {
-        val content = auroraRoot.getChildAt(0) as? ViewGroup ?: return emptyList()
+        val content = lampRoot.getChildAt(0) as? ViewGroup ?: return emptyList()
         var favoritesTop: View? = llFavoriteQueues
         while (favoritesTop != null && favoritesTop.parent !== content) {
             favoritesTop = favoritesTop.parent as? View
@@ -1149,8 +1159,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Создаёт диалог в едином стиле «Аврора Glass» на 90% ширины экрана. */
-    private fun createAuroraDialog(layoutRes: Int): Dialog {
+    /** Создаёт диалог в едином тёмном стиле приложения на 90% ширины экрана. */
+    private fun createAppDialog(layoutRes: Int): Dialog {
         return Dialog(this).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setContentView(layoutRes)
@@ -1191,7 +1201,7 @@ class MainActivity : AppCompatActivity() {
         val status = lastStatus ?: return
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
-        val dialog = createAuroraDialog(R.layout.dialog_day_balance)
+        val dialog = createAppDialog(R.layout.dialog_day_balance)
 
         val effectiveToday = lastEffectiveTodayList.ifEmpty { status.scheduleToday }
         val nowMin = PowerRepository.hmToMinutes(status.nowTime) ?: 0
@@ -1304,7 +1314,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Показывает модальное окно с текстом экстренных / аварийных отключений ЦЕК. */
     private fun showEmergencyDialog() {
-        val dialog = createAuroraDialog(R.layout.dialog_emergency_info)
+        val dialog = createAppDialog(R.layout.dialog_emergency_info)
         val tvBody = dialog.findViewById<TextView>(R.id.tv_emergency_body)
         val btnClose = dialog.findViewById<MaterialButton>(R.id.btn_close_emergency)
 
@@ -1320,7 +1330,7 @@ class MainActivity : AppCompatActivity() {
         val raw = lastStatus?.urgentNote.orEmpty().replace(Regex("<[^>]*>"), "").trim()
         if (raw.isEmpty()) return
 
-        val dialog = createAuroraDialog(R.layout.dialog_emergency_info)
+        val dialog = createAppDialog(R.layout.dialog_emergency_info)
         val ivIcon = dialog.findViewById<ImageView>(R.id.iv_emergency_icon)
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_emergency_title)
         val tvBody = dialog.findViewById<TextView>(R.id.tv_emergency_body)
@@ -1372,7 +1382,7 @@ class MainActivity : AppCompatActivity() {
             item to AddressMatcher.findMatchingUserAddresses(this, item.addresses)
         }.sortedByDescending { it.second.isNotEmpty() }
 
-        val dialog = createAuroraDialog(R.layout.dialog_repairs_info)
+        val dialog = createAppDialog(R.layout.dialog_repairs_info)
         val svRepairs = dialog.findViewById<ScrollView>(R.id.sv_repairs)
         val llContainer = dialog.findViewById<LinearLayout>(R.id.ll_repairs_container)
         val btnManageAddresses = dialog.findViewById<MaterialButton>(R.id.btn_manage_addresses)
@@ -1387,89 +1397,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val vPad = (10 * density).toInt()
-        val matchPad = (12 * density).toInt()
-        val smallGap = (4 * density).toInt()
-
-        paired.forEachIndexed { index, (item, matches) ->
-            val isMatch = matches.isNotEmpty()
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                if (isMatch) {
-                    setBackgroundResource(R.drawable.bg_repair_match_card)
-                    setPadding(matchPad, vPad, matchPad, vPad)
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = (6 * density).toInt()
-                        bottomMargin = (4 * density).toInt()
-                    }
-                } else {
-                    setPadding(0, vPad, 0, vPad)
-                }
-            }
-
-            if (isMatch) {
-                val tvBadge = TextView(this).apply {
-                    text = getString(R.string.repair_match_badge_fmt, matches.joinToString(", "))
-                    textSize = 12f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#FBBF24"))
-                    setPadding(0, 0, 0, smallGap)
-                }
-                card.addView(tvBadge)
-            }
-
-            val tvType = TextView(this).apply {
-                text = getString(if (item.isAccident) R.string.repair_type_accident else R.string.repair_type_planned)
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor(if (item.isAccident) "#F87171" else "#38BDF8"))
-            }
-            card.addView(tvType)
-
-            if (item.start.isNotEmpty() || item.end.isNotEmpty()) {
-                val tvPeriod = TextView(this).apply {
-                    text = getString(R.string.repair_period_fmt, item.start, item.end)
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#FDE68A"))
-                    setPadding(0, smallGap, 0, 0)
-                }
-                card.addView(tvPeriod)
-            }
-
-            val tvAddr = TextView(this).apply {
-                text = item.addresses
-                textSize = 13f
-                setTextColor(Color.parseColor("#F2FFFFFF"))
-                setPadding(0, smallGap, 0, 0)
-            }
-            card.addView(tvAddr)
-
-            if (item.reason.isNotEmpty()) {
-                val tvReason = TextView(this).apply {
-                    text = item.reason
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#99FFFFFF"))
-                    setPadding(0, smallGap, 0, 0)
-                }
-                card.addView(tvReason)
-            }
-
-            llContainer.addView(card)
-
-            if (index < paired.lastIndex && !isMatch) {
-                val divider = View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        (1 * density).toInt().coerceAtLeast(1)
-                    )
-                    setBackgroundColor(Color.parseColor("#1AFFFFFF"))
-                }
-                llContainer.addView(divider)
-            }
-        }
+        RepairCardHelper.populateRepairsList(this, llContainer, paired)
 
         btnManageAddresses.setOnClickListener {
             dialog.dismiss()
@@ -1494,7 +1422,7 @@ class MainActivity : AppCompatActivity() {
 
         val palette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
-        val dialog = createAuroraDialog(R.layout.dialog_app_update)
+        val dialog = createAppDialog(R.layout.dialog_app_update)
         val flIconBg = dialog.findViewById<android.widget.FrameLayout>(R.id.fl_update_icon_bg)
         val ivIcon = dialog.findViewById<ImageView>(R.id.iv_update_icon)
         val tvTitle = dialog.findViewById<TextView>(R.id.tv_update_title)
@@ -1545,7 +1473,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSensorHistoryDialog() {
-        val dialog = createAuroraDialog(R.layout.dialog_sensor_history)
+        val dialog = createAppDialog(R.layout.dialog_sensor_history)
         val dialogPalette = AppTheme.getPalette(this)
         val density = resources.displayMetrics.density
 
@@ -1783,10 +1711,10 @@ class MainActivity : AppCompatActivity() {
         renderPickerSelection()
         populateHistoryRows()
 
-        // Фоновая подгрузка полной истории для 2.1 (Мудрого, 8) или 4.1 (Авангардна, 125)
-        if (queueSnapshot == "4.1" || (queueSnapshot == "2.1" && PowerRepository.getPreferredSensor21(this) == PowerRepository.SENSOR_2_1_MUDROHO)) {
+        // Фоновая подгрузка полной истории датчика из Neon DB при открытии окна истории
+        if (queueSnapshot in QueuePrefs.SENSOR_QUEUES) {
             thread {
-                PowerRepository.syncDirectSvitlobotHistoryIfNeeded(this, queueSnapshot, force = false)
+                PowerRepository.syncDirectSvitlobotHistoryIfNeeded(this, queueSnapshot, force = true)
                 runOnUiThread {
                     if (dialog.isShowing) {
                         populateHistoryRows()

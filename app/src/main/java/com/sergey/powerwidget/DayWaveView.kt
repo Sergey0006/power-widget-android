@@ -29,7 +29,7 @@ data class WaveScrubInfo(
  * В режимах 6 ч и 12 ч центрирует окно вокруг текущего времени (с переходом в завтра при наличии графика),
  * а кривая, маркер текущего времени, курсор скраббинга и подписи оси вычисляются в единой сетке.
  */
-class AuroraWaveView @JvmOverloads constructor(
+class DayWaveView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0

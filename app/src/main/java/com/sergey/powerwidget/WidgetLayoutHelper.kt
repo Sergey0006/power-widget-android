@@ -291,20 +291,43 @@ object WidgetLayoutHelper {
             return ctx.getString(R.string.widget_emergency_text)
         }
         if (ultraCompact && status.nextEventTime.isNotEmpty()) {
-            val remaining = status.nextEventShort.ifBlank {
-                PowerRepository.formatRemainingTimer(status.nowTime, status.nextEventTime)
-            }
+            val remMin = PowerRepository.remainingMinutes(
+                status.nowTime,
+                status.nextEventTime,
+                status.isNextEventTomorrow
+            )
+            val remaining = formatCompactRemaining(
+                remMin = remMin,
+                hUnit = ctx.getString(R.string.unit_h_short),
+                mUnit = ctx.getString(R.string.unit_m_short)
+            )
             val prefix = if (status.isNextEventTomorrow) {
                 ctx.getString(R.string.widget_tomorrow_short_prefix)
             } else {
                 ""
             }
-            return "⏳ $prefix${status.nextEventTime} ($remaining)"
+            return if (remaining.isNotEmpty()) {
+                "⏳ $prefix${status.nextEventTime} ($remaining)"
+            } else {
+                "⏳ $prefix${status.nextEventTime}"
+            }
         }
         if (status.nextEventText.isNotEmpty()) {
             return "⏳ ${status.nextEventText}"
         }
         return ""
+    }
+
+    fun formatCompactRemaining(remMin: Int?, hUnit: String, mUnit: String): String {
+        if (remMin == null) return ""
+        val safe = remMin.coerceAtLeast(0)
+        val h = safe / 60
+        val m = safe % 60
+        return when {
+            h > 0 && m > 0 -> "${h}${hUnit} ${m}${mUnit}"
+            h > 0 -> "${h}${hUnit}"
+            else -> "${m}${mUnit}"
+        }
     }
 
     fun formatDayBalanceLine(ctx: Context, status: PowerStatusData): String {

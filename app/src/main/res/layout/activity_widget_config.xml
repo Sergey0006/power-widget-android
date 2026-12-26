@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_aurora_screen"
+    android:background="@drawable/bg_app_screen"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -95,8 +95,8 @@
                     android:text="@string/switch_sensor_label"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
-                    app:thumbTint="@color/switch_thumb_aurora"
-                    app:trackTint="@color/switch_track_aurora" />
+                    app:thumbTint="@color/switch_thumb_app"
+                    app:trackTint="@color/switch_track_app" />
             </LinearLayout>
 
             <View
@@ -127,8 +127,8 @@
                     android:text="@string/switch_timer_label"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
-                    app:thumbTint="@color/switch_thumb_aurora"
-                    app:trackTint="@color/switch_track_aurora" />
+                    app:thumbTint="@color/switch_thumb_app"
+                    app:trackTint="@color/switch_track_app" />
             </LinearLayout>
 
             <View
@@ -159,8 +159,8 @@
                     android:text="@string/switch_timeline_label"
                     android:textColor="#FFFFFFFF"
                     android:textSize="14sp"
-                    app:thumbTint="@color/switch_thumb_aurora"
-                    app:trackTint="@color/switch_track_aurora" />
+                    app:thumbTint="@color/switch_thumb_app"
+                    app:trackTint="@color/switch_track_app" />
             </LinearLayout>
 
             <View

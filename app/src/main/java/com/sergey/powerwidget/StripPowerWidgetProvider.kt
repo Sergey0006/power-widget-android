@@ -115,7 +115,37 @@ class StripPowerWidgetProvider : AppWidgetProvider() {
         newOptions: Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        updateAppWidget(context, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val ctx = LocaleHelper.wrap(context)
+        val snap = readWidgetConfigSnapshot(context, ctx, appWidgetManager, appWidgetId, overrideOptions = newOptions)
+        val views = buildColorViews(
+            context = context,
+            ctx = ctx,
+            providerClass = StripPowerWidgetProvider::class.java,
+            appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
+            options = snap.options,
+            status = snap.cached,
+            showTimer = snap.showTimer,
+            showSensor = snap.showSensor,
+            showTimeline = snap.showTimeline,
+            alphaInt = snap.alphaInt,
+            preferStripWhenShort = true,
+            defaultW = 320,
+            defaultH = 56,
+            requestOffset = 3000,
+            showUpdatingLabel = (snap.cached == null)
+        )
+        appWidgetManager.updateAppWidget(snap.appWidgetId, views)
+        if (snap.cached == null) {
+            val pendingResult = goAsync()
+            updateAppWidget(
+                context = context.applicationContext,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                pendingResult = pendingResult,
+                overrideOptions = newOptions
+            )
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -216,6 +246,7 @@ class StripPowerWidgetProvider : AppWidgetProvider() {
                 ctx = ctx,
                 providerClass = StripPowerWidgetProvider::class.java,
                 appWidgetId = snap.appWidgetId,
+                queue = snap.queue,
                 options = snap.options,
                 status = snap.cached,
                 showTimer = snap.showTimer,
@@ -260,6 +291,7 @@ class StripPowerWidgetProvider : AppWidgetProvider() {
                         ctx = ctx,
                         providerClass = StripPowerWidgetProvider::class.java,
                         appWidgetId = snap.appWidgetId,
+                        queue = snap.queue,
                         options = snap.options,
                         status = status,
                         showTimer = snap.showTimer,
@@ -298,6 +330,7 @@ class StripPowerWidgetProvider : AppWidgetProvider() {
             ctx = ctx,
             providerClass = StripPowerWidgetProvider::class.java,
             appWidgetId = snap.appWidgetId,
+            queue = snap.queue,
             options = snap.options,
             status = snap.cached,
             showTimer = snap.showTimer,
@@ -336,6 +369,7 @@ class StripPowerWidgetProvider : AppWidgetProvider() {
                     ctx = ctx,
                     providerClass = StripPowerWidgetProvider::class.java,
                     appWidgetId = snap.appWidgetId,
+                    queue = snap.queue,
                     options = snap.options,
                     status = status,
                     showTimer = snap.showTimer,

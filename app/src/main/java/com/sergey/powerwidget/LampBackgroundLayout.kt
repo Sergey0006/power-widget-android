@@ -10,9 +10,9 @@ import android.util.AttributeSet
 import android.widget.ScrollView
 
 /**
- * Контейнер с атмосферным фоном экрана: поддержка палитр «Ночная лампа», «Строгий Графит» и «Аврора».
+ * Контейнер с атмосферным фоном экрана в теме «Ночная лампа».
  */
-class AuroraBackgroundLayout @JvmOverloads constructor(
+class LampBackgroundLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : ScrollView(context, attrs) {

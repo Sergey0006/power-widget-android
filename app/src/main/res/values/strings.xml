@@ -244,6 +244,8 @@
     <string name="repair_type_accident">🚨 Аварійне відключення</string>
     <string name="repair_type_planned">🔧 Планові роботи</string>
     <string name="repair_period_fmt">⏰ %1$s — %2$s</string>
+    <string name="repair_btn_show_full">Показати повністю</string>
+    <string name="repair_btn_collapse">Згорнути</string>
 
     <string name="repairs_banner_match_title_fmt">⚠️ Ремонт за вашою адресою!</string>
     <string name="repair_match_badge_fmt">📍 ВАША АДРЕСА: %1$s</string>
@@ -386,7 +388,7 @@
     <string name="sensor_short_hrush70">Грушевського, 70</string>
     <string name="sensor_short_mudroho8">Я. Мудрого, 8</string>
     <string name="sensor_short_chornobyla15">Героїв Чорнобиля, 15</string>
-    <string name="notif_broadcast_title">📢 Оголошення • Монітор світла</string>
+    <string name="notif_broadcast_title">📢 Оголошення • Монітор Світла</string>
     <string name="notif_app_update_title_fmt">✨ Доступне оновлення v%1$s</string>
     <string name="notif_app_update_body">Натисніть, щоб переглянути зміни та оновити додаток</string>
     <string name="broadcast_dialog_title">Оголошення</string>
